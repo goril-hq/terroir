@@ -5,7 +5,9 @@ using System.Security.Principal;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Apdlc.Core;
+using Apdlc.Core.Hooks;
 using Apdlc.Core.Platform;
+using Apdlc.Core.Projects;
 using Apdlc.Core.Rules;
 
 namespace Apdlc.Cli;
@@ -112,6 +114,23 @@ internal static class Doctor
         catch (InvalidOperationException e)
         {
             Error("data root", e.Message);
+        }
+
+        if (serviceInstall)
+        {
+            try
+            {
+                var settings = ServiceSettings.Load(ServiceClient.ConfigFile(host) ?? "");
+                var locator = new ProjectLocator(new DefaultPathResolver(PathMap.FromEnvironment(host), host.Os));
+                foreach (var finding in ProjectFindings(settings.Projects, locator))
+                {
+                    Error("projects", finding);
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or InvalidOperationException)
+            {
+                Line("projects", "not checked: the service's config file cannot be read here");
+            }
         }
 
         ServiceClient client;
@@ -345,6 +364,18 @@ internal static class Doctor
 
         return errors == 0 ? Program.Ok : Program.Found;
     }
+
+    /// <summary>
+    /// A registered Project that <c>kill</c> and <c>revoke</c> cannot name: no <c>project.id</c>, or a
+    /// <c>project.json</c> that cannot be read. One line each, never the path (doctor may be run by a session).
+    /// </summary>
+    internal static IReadOnlyList<string> ProjectFindings(IEnumerable<string> roots, ProjectLocator locator) =>
+        Service.ReadProjectIds(roots, locator)
+            .Where(p => p.Id is null)
+            .Select(p => p.Unreadable
+                ? "a registered Project's project.json cannot be read: kill and revoke cannot name it"
+                : "a registered Project has no project.id: kill and revoke cannot name it")
+            .ToList();
 
     /// <summary>The excluded range of netsh's text that holds <paramref name="port"/>, or null.</summary>
     internal static (int Start, int End)? ExcludedRange(string netsh, int port)

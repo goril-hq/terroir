@@ -101,6 +101,7 @@ public sealed class LocalAnswerTests : IAsyncLifetime
         _transcripts = Path.Combine(_dir.Path, "transcripts-xyz");
         Directory.CreateDirectory(Path.Combine(_root, "sub"));
         Directory.CreateDirectory(_transcripts);
+        _dir.Write("proj-root-xyz/.agentic/project.json", "{ \"project\": { \"id\": \"fresh-id\" } }");
         var data = Path.Combine(_dir.Path, "data");
         var control = new ControlStore(data);
         control.Change("kill", Id, null, "someone", "test");
@@ -202,6 +203,53 @@ public sealed class LocalAnswerTests : IAsyncLifetime
 
         var (_, all) = await Post("/control/kill", "{}");
         Assert.Equal("{\"kill\":\"all\"}", all);
+    }
+
+    [Fact]
+    public async Task A_revoke_of_a_mistyped_pack_is_refused_with_the_reason()
+    {
+        var (status, body) = await Post("/control/revoke", "{\"project\":\"fresh-id\",\"integration\":\"githb\"}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Contains("githb is not a pack (azure-devops, tfvc, github, gitlab) or mcp:<server>.", body);
+        Assert.DoesNotContain("fresh-id", body);
+        Assert.DoesNotContain("githb", (await Get("/control?project=fresh-id")).Body);
+    }
+
+    [Fact]
+    public async Task A_revoke_stores_the_canonical_pack_name()
+    {
+        var (status, body) = await Post("/control/revoke", "{\"project\":\"fresh-id\",\"integration\":\"GitHub\"}");
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains("github", body);
+        Assert.DoesNotContain("GitHub", body);
+    }
+
+    [Theory]
+    [InlineData("kill", "{\"project\":\"unknown-id\"}")]
+    [InlineData("revoke", "{\"project\":\"unknown-id\",\"integration\":\"github\"}")]
+    public async Task A_kill_or_revoke_of_an_unknown_Project_is_refused_and_names_no_other_Project(string action, string json)
+    {
+        var (status, body) = await Post("/control/" + action, json);
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Contains("no registered Project has this id.", body);
+        Assert.Contains("apdlc kill with no --project always works", body);
+        Assert.DoesNotContain("fresh-id", body);
+        Assert.DoesNotContain(Id, body);
+        Assert.DoesNotContain(Other, body);
+        Assert.DoesNotContain("proj-root-xyz", body);
+        Assert.Contains("\"killed\":false", (await Get("/control?project=unknown-id")).Body);
+    }
+
+    [Fact]
+    public async Task A_kill_with_no_Project_is_never_refused()
+    {
+        var (status, body) = await Post("/control/kill", "{}");
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal("{\"kill\":\"all\"}", body);
     }
 
     [Fact]

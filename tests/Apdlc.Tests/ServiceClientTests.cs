@@ -209,6 +209,30 @@ public sealed class ServiceClientTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_kill_or_revoke_of_an_unknown_Project_prints_the_services_refusal_and_exits_1()
+    {
+        var socket = SocketPath();
+        var serviceData = Path.Combine(_dir.Path, "service-data");
+        _dir.Write("proj/.agentic/project.json", "{ \"project\": { \"id\": \"example\" } }");
+        var app = Service.Build(new FakeHost(HostOs.Linux, "/home/someone", new() { [DataRoot.OverrideVariable] = serviceData }),
+            new ServiceListen(socket, null), ServiceInstall.Service, [Path.Combine(_dir.Path, "proj")], null, null);
+        _apps.Add(app);
+        await app.StartAsync();
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["APDLC_SOCKET"] = socket });
+
+        var killed = Cli(host, "kill", "--project", "exmaple");
+        var revoked = Cli(host, "revoke", "github", "--project", "exmaple");
+        var fine = Cli(host, "revoke", "GitHub", "--project", "Example");
+
+        Assert.Equal(Program.Found, killed.Code);
+        Assert.Contains("no registered Project has this id. apdlc kill with no --project always works", killed.Error);
+        Assert.Equal(Program.Found, revoked.Code);
+        Assert.Contains("no registered Project has this id.", revoked.Error);
+        Assert.True(fine.Code == Program.Ok, fine.Error);
+        Assert.False(File.Exists(Path.Combine(serviceData, "control.json")) && File.ReadAllText(Path.Combine(serviceData, "control.json")).Contains("exmaple", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task The_service_has_no_loosening_endpoint()
     {
         var socket = SocketPath();

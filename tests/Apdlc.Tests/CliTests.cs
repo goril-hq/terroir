@@ -71,6 +71,62 @@ public class CliTests
         Assert.Contains("data root  /nonexistent/apdlc-data (not created yet)", output);
     }
 
+    private const string NoRegistryNote = "note: no Project registry here, the Project id was not checked";
+
+    [Fact]
+    public void A_revoke_of_a_mistyped_pack_is_refused_and_changes_nothing()
+    {
+        using var data = new TempDir();
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_DATA"] = data.Path });
+
+        var (code, output, error) = Run(host, "revoke", "githb", "--project", "example");
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("githb is not a pack (azure-devops, tfvc, github, gitlab) or mcp:<server>.", error);
+        Assert.DoesNotContain("done", output);
+        Assert.False(File.Exists(Path.Combine(data.Path, "control.json")), "the refused revoke wrote the control state");
+    }
+
+    [Fact]
+    public void A_restore_of_dotnet_is_refused()
+    {
+        using var data = new TempDir();
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_DATA"] = data.Path });
+
+        var (code, _, error) = Run(host, "restore", "dotnet", "--project", "example");
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("dotnet brings no remote-write check: revoking it would stop nothing.", error);
+    }
+
+    [Fact]
+    public void Without_a_Project_registry_the_id_is_not_checked_and_the_command_says_so()
+    {
+        using var data = new TempDir();
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_DATA"] = data.Path });
+
+        var (code, output, error) = Run(host, "revoke", "GitHub", "--project", "example");
+
+        Assert.True(code == Program.Ok, error);
+        Assert.Contains(NoRegistryNote, output);
+        Assert.Contains("revoked: github for example", output);
+        var (killCode, killOutput, _) = Run(host, "kill", "--project", "example");
+        Assert.Equal(Program.Ok, killCode);
+        Assert.Contains(NoRegistryNote, killOutput);
+    }
+
+    [Fact]
+    public void A_kill_of_everything_needs_no_registry_and_prints_no_note()
+    {
+        using var data = new TempDir();
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_DATA"] = data.Path });
+
+        var (code, output, _) = Run(host, "kill");
+
+        Assert.Equal(Program.Ok, code);
+        Assert.DoesNotContain(NoRegistryNote, output);
+    }
+
     [Fact]
     public void Doctor_says_macos_is_untested()
     {

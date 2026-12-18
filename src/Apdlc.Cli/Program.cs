@@ -1,4 +1,5 @@
 using Apdlc.Core;
+using Apdlc.Core.Control;
 using Apdlc.Core.Platform;
 using Apdlc.Core.Privacy;
 using Apdlc.Core.Projects;
@@ -110,11 +111,30 @@ public static class Program
             return UsageError(error, $"{action} takes no integration");
         }
 
+        // A target that stops nothing is refused before anything is written (CTRL-04); a pack is stored
+        // under its canonical name.
+        if (perIntegration)
+        {
+            if (ControlTargets.IntegrationProblem(integration!, out var canonical) is { } integrationProblem)
+            {
+                error.WriteLine($"{ProductInfo.Name}: {action}: {integrationProblem}");
+                return Found;
+            }
+
+            integration = canonical;
+        }
+
         var done = $"{action} {(integration is null ? "" : integration + " ")}{(project is null ? "(all)" : "for " + project)}: done";
         // The layout's install first: there the environment cannot turn the kill switch into a local
         // write (or an error) by naming another config file.
         if (!ServiceClient.InstalledHere(host) && !ServiceClient.IsServiceInstall(host))
         {
+            // No service, so no list of registered Projects: the id cannot be checked.
+            if (project is not null)
+            {
+                output.WriteLine(NoRegistryNote);
+            }
+
             try
             {
                 new Apdlc.Core.Control.ControlStore(DataRoot.Resolve(host)).Change(action, project, integration, by ?? "user", reason ?? "", out var lockNote);
@@ -138,7 +158,8 @@ public static class Program
         if (action is "kill" or "revoke")
         {
             var body = new ControlRequest(project, integration, reason, by ?? "user").ToJson();
-            if (Ask(host, error, c => c.PostAsync($"/control/{action}", body), installed: true) is not { } json)
+            // The service's own 400 is the refusal (an unknown Project id): its text, whole, then exit 1.
+            if (Ask(host, error, c => PostControl(c, action, body), installed: true) is not { } json)
             {
                 return Found;
             }
@@ -157,7 +178,31 @@ public static class Program
                 output.WriteLine($"note: {note}");
             }
 
-            state = new Apdlc.Core.Control.ControlStore(root).Change(action, project, integration, by ?? "user", reason ?? "");
+            var store = new Apdlc.Core.Control.ControlStore(root);
+            // A Project id the control state already holds stays liftable, whatever the registry says
+            // (a switch set before ids were checked must not become permanent).
+            var ids = RegisteredProjectIds(host);
+            if (ids is not null && project is not null)
+            {
+                var held = store.Read();
+                if (held.KillProjects.Keys.Concat(held.Revoked.Keys).Contains(project, StringComparer.OrdinalIgnoreCase))
+                {
+                    ids = [.. ids, project];
+                }
+            }
+
+            if (ids is null && project is not null)
+            {
+                output.WriteLine(NoRegistryNote);
+            }
+
+            if (ControlTargets.ProjectProblem(project, ids) is { } projectProblem)
+            {
+                error.WriteLine($"{ProductInfo.Name}: {action}: {projectProblem}");
+                return Found;
+            }
+
+            state = store.Change(action, project, integration, by ?? "user", reason ?? "");
         }
         catch (UnauthorizedAccessException)
         {
@@ -172,6 +217,43 @@ public static class Program
 
         output.WriteLine(done);
         return WriteControl(output, state);
+    }
+
+    private const string NoRegistryNote = "note: no Project registry here, the Project id was not checked";
+
+    // POST /control/<action>; a 400 is the service's refusal of the target, its text kept whole.
+    private static async Task<string> PostControl(ServiceClient client, string action, string body)
+    {
+        var answer = await client.SendAsync(HttpMethod.Post, $"/control/{action}", body);
+        return answer.Status switch
+        {
+            >= 200 and < 300 => answer.Body,
+            400 => throw new ServiceUnavailableException($"{action}: {answer.Body.Trim()}", answered: true),
+            _ => throw new ServiceUnavailableException($"the apdlc service answered HTTP {answer.Status.ToString(System.Globalization.CultureInfo.InvariantCulture)} to /control/{action}: {ServiceClient.Short(answer.Body)}", answered: true),
+        };
+    }
+
+    /// <summary>
+    /// The ids of the Projects registered in the service's config file, read from their
+    /// <c>project.json</c>; null when the registry cannot be read here.
+    /// </summary>
+    private static string[]? RegisteredProjectIds(IHostEnvironment host)
+    {
+        try
+        {
+            if (ServiceClient.ConfigFile(host) is not { } file)
+            {
+                return null;
+            }
+
+            var settings = ServiceSettings.Load(file);
+            var locator = new ProjectLocator(new Apdlc.Core.Hooks.DefaultPathResolver(PathMap.FromEnvironment(host), host.Os));
+            return Service.ReadProjectIds(settings.Projects, locator).Select(p => p.Id).OfType<string>().ToArray();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

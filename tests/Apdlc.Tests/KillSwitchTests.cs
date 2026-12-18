@@ -29,6 +29,73 @@ public sealed class KillSwitchTests : IDisposable
         _root.Dispose();
     }
 
+    // A target that stops nothing is refused (CTRL-04): every pack the remote-write rule knows has a
+    // usage pattern here, bar the one that brings no remote-write check.
+    [Fact]
+    public void Every_pack_with_checks_has_a_usage_pattern()
+    {
+        var packs = RemoteWritePolicy.KnownPacks.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var covered = KillSwitchRule.PackIntegrations.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        Assert.Equal(["dotnet"], packs.Except(covered).Order(StringComparer.Ordinal));
+        Assert.True(covered.IsSubsetOf(packs));
+    }
+
+    [Theory]
+    [InlineData("GitHub")]
+    [InlineData("GITHUB")]
+    [InlineData("github")]
+    public void Revoke_takes_a_pack_name_in_any_case(string typed)
+    {
+        Assert.Null(ControlTargets.IntegrationProblem(typed, out var canonical));
+        Assert.Equal("github", canonical);
+
+        _store.Change("revoke", "sample", canonical, "user", "test");
+
+        Assert.Equal(Decision.Deny, Run("Bash", new() { ["command"] = "gh pr list" }).Decision);
+        Assert.Contains("github", _store.Read().RevokedFor("sample").Keys);
+    }
+
+    [Theory]
+    [InlineData("githb")]
+    [InlineData("azure")]
+    [InlineData("")]
+    [InlineData("mcp:")]
+    [InlineData("mcp:bad server")]
+    public void A_typo_is_refused(string typed)
+    {
+        var problem = ControlTargets.IntegrationProblem(typed, out _);
+
+        Assert.NotNull(problem);
+        Assert.Contains("is not a pack (azure-devops, tfvc, github, gitlab) or mcp:<server>.", problem);
+    }
+
+    [Fact]
+    public void Dotnet_is_refused_as_covering_nothing()
+    {
+        Assert.Equal("dotnet brings no remote-write check: revoking it would stop nothing.", ControlTargets.IntegrationProblem("dotnet", out _));
+        Assert.Equal("dotnet brings no remote-write check: revoking it would stop nothing.", ControlTargets.IntegrationProblem("DotNet", out _));
+    }
+
+    [Theory]
+    [InlineData("mcp:board")]
+    [InlineData("mcp:ado-main.v2_x")]
+    public void An_mcp_server_name_is_accepted_as_typed(string typed)
+    {
+        Assert.Null(ControlTargets.IntegrationProblem(typed, out var canonical));
+        Assert.Equal(typed, canonical);
+    }
+
+    [Fact]
+    public void A_project_id_is_checked_against_the_registered_ones_only_when_they_are_known()
+    {
+        Assert.Null(ControlTargets.ProjectProblem(null, ["sample"]));
+        Assert.Null(ControlTargets.ProjectProblem("anything", null));
+        Assert.Null(ControlTargets.ProjectProblem("SAMPLE", ["sample"]));
+        Assert.Equal("no registered Project has this id.", ControlTargets.ProjectProblem("sampel", ["sample"]));
+        Assert.Equal("no registered Project has this id.", ControlTargets.ProjectProblem("sample", []));
+    }
+
     [Theory]
     [InlineData("Bash", "git status --short; git log -3 | head", true)]
     [InlineData("Bash", "grep -n x a.txt | wc -l", true)]

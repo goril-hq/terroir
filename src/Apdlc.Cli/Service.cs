@@ -53,6 +53,31 @@ public static class Service
     /// <summary>Whether <paramref name="path"/>, in UTF-8 and with its terminating NUL, fits in <paramref name="limit"/> bytes.</summary>
     public static bool SocketPathFits(string path, int limit) => Encoding.UTF8.GetByteCount(path) + 1 <= limit;
 
+    /// <summary>Added to the refusal of a Project target: the global stop names no Project, so it always works.</summary>
+    internal const string GlobalStopHint = "apdlc kill with no --project always works: the global stop is never refused.";
+
+    /// <summary>
+    /// The id each registered Project root names, per call (the locator caches a parsed file by its
+    /// stamp). A root whose configuration cannot be read has no id (<c>Unreadable</c>): doctor reports it.
+    /// </summary>
+    internal static IReadOnlyList<(string Root, string? Id, bool Unreadable)> ReadProjectIds(IEnumerable<string> roots, ProjectLocator locator)
+    {
+        var found = new List<(string, string?, bool)>();
+        foreach (var root in roots)
+        {
+            try
+            {
+                found.Add((root, locator.Find(root)?.Config.Id is { Length: > 0 } id ? id : null, false));
+            }
+            catch (Exception)
+            {
+                found.Add((root, null, true));
+            }
+        }
+
+        return found;
+    }
+
     /// <summary>shadow (default in I1): record verdicts, answer nothing; enforce: answer them.</summary>
     public const string ModeVariable = "APDLC_MODE";
 
@@ -317,7 +342,26 @@ public static class Service
                 return Results.Text("kill takes no integration", "text/plain", statusCode: 400);
             }
 
-            var state = control.Change(action, change.Project, change.Integration, change.By ?? "user", change.Reason ?? "");
+            // Only a target that stops something is stored (CTRL-04). The registry is read per request
+            // (the locator caches a parsed file by its stamp); a hand-run service has none and cannot check.
+            var integration = change.Integration;
+            if (integration is not null)
+            {
+                if (ControlTargets.IntegrationProblem(integration, out var canonical) is { } integrationProblem)
+                {
+                    return Results.Text(integrationProblem, "text/plain", statusCode: 400);
+                }
+
+                integration = canonical;
+            }
+
+            var ids = projects is null ? null : ReadProjectIds(projects, locator).Select(p => p.Id).OfType<string>().ToArray();
+            if (ControlTargets.ProjectProblem(change.Project, ids) is { } projectProblem)
+            {
+                return Results.Text($"{projectProblem} {GlobalStopHint}", "text/plain", statusCode: 400);
+            }
+
+            var state = control.Change(action, change.Project, integration, change.By ?? "user", change.Reason ?? "");
             // Only the changed Project's view: a caller learns nothing about the others. Everything
             // killed answers "all", which names no Project.
             return Results.Text(change.Project is null ? "{\"kill\":\"all\"}" : ControlStore.ToJson(state, change.Project), "application/json");

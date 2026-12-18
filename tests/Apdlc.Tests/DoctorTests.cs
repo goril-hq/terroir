@@ -246,6 +246,26 @@ public sealed class DoctorTests : IAsyncLifetime
     }
 
     [Fact]
+    public void A_Project_without_an_id_is_an_error()
+    {
+        var noId = _dir.Write("example/.agentic/project.json", "{ \"project\": { } }");
+        var named = _dir.Write("other/.agentic/project.json", "{ \"project\": { \"id\": \"other\" } }");
+        var broken = _dir.Write("broken/.agentic/project.json", "{ not json");
+        var config = _dir.Write("config/service.json", $"{{ \"projects\": [{Json(Path.GetDirectoryName(Path.GetDirectoryName(noId))!)}, {Json(Path.GetDirectoryName(Path.GetDirectoryName(named))!)}, {Json(Path.GetDirectoryName(Path.GetDirectoryName(broken))!)}] }}");
+        var host = Host(extra: new() { [Program.ServiceConfigVariable] = config, ["APDLC_SOCKET"] = Path.Combine(_socketDir, "none.sock") });
+
+        var (code, output) = Doctor(host);
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("ERROR a registered Project has no project.id: kill and revoke cannot name it", output);
+        Assert.Contains("ERROR a registered Project's project.json cannot be read: kill and revoke cannot name it", output);
+        Assert.DoesNotContain(_dir.Path + Path.DirectorySeparatorChar + "example", output);
+        Assert.Equal(2, output.Split('\n').Count(l => l.StartsWith("projects", StringComparison.Ordinal)));
+    }
+
+    private static string Json(string path) => System.Text.Json.JsonSerializer.Serialize(path);
+
+    [Fact]
     public void On_macos_an_unreadable_project_under_documents_needs_full_disk_access()
     {
         var findings = Apdlc.Cli.Doctor.AccessFindings(HostOs.MacOS, "/Users/someone", "/usr/local/libexec/apdlc/apdlc",
