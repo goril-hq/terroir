@@ -25,9 +25,8 @@ design, and record a new decision in the decision log rather than editing an acc
 - **Anything that leaves the PC** (push, tag, pull request, merge, comment, a repository setting,
   a release) only on the user's word in the same turn. Hooks may require the marker
   `CLAUDE_REMOTE_WRITE_OK=1` on such a command: add it only after that word.
-- **Pull request flow, by convention** (the ruleset is not imported yet; on this public repository
-  it can be, see `docs/development.md`): branch
-  `type/subject`, pull request titled like a commit, squash merge once CI is green, then update
+- **Pull request flow** (the `master` ruleset is enforced by GitHub, see `docs/development.md`):
+  branch `type/subject`, pull request titled like a commit, squash merge once CI is green, then update
   local `master` and delete the branch. Never push to `master` directly, never force push it.
   The pull request and the merge go through `gh` with the marker (`gh pr create`,
   `gh pr merge --squash`), never the GitHub connector's write tools: the `github` pack refuses
