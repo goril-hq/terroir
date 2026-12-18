@@ -169,10 +169,35 @@ apdlc door audit.read --since 2026-12-01
 apdlc door access.check --path /work/example
 apdlc door access.check
 apdlc door control.read
+apdlc door secret.list
+apdlc door secret.remove --name EXAMPLE_TOKEN
 ```
 
 `apdlc compare`, `apdlc control` (elevated) and `apdlc doctor` (elevated) make the same calls in
-process, and the grant scripts call `apdlc door access.check`.
+process, and the grant scripts call `apdlc door access.check`. `secret.set` has no `apdlc door`
+form: its value never goes on a command line, so use `apdlc secret set`.
+
+### `apdlc secret`
+
+The secrets the leak detector watches for: one store for the whole machine, in the data root
+(`secrets.json`). It keeps no value, only a hash of each form the value can take in a transcript
+(the value, its base64, the base64 of `:value` as in a Basic header, and each with `/` written
+`\/`). `set` reads the value from **stdin**, never from the command line: pipe it from a file or
+your password manager. Line endings (CR, LF) at the end are trimmed; a trailing space is kept. A
+name is 2 to 64 characters of `A-Z`, `0-9` and `_`, starting with a letter; a value is one line of
+at least 16 characters. No command prints a value.
+
+```
+apdlc secret set EXAMPLE_TOKEN < example-token.txt
+apdlc secret list
+apdlc secret remove EXAMPLE_TOKEN
+```
+
+On a service install the store is the service's: **run these in an elevated terminal**, they go
+through the nonce door (`secret.set`, `secret.remove`, `secret.list`). Unelevated, `set` refuses
+before it reads stdin. Without a service install they change the store in the data root this
+command resolves (`APDLC_DATA`, as for the control state). `/health` reports how many secrets are
+registered (never their names), and `apdlc doctor` warns when there are none.
 
 ### `apdlc kill` and `apdlc resume`
 

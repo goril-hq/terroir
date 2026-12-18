@@ -48,6 +48,119 @@ public class CliTests
     }
 
     [Fact]
+    public void Secret_off_a_service_install_writes_the_store_in_the_data_root()
+    {
+        const string fake = "fake-secret-value-0123456789";
+        using var data = new TempDir();
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [DataRoot.OverrideVariable] = data.Path });
+        var output = new StringWriter();
+        var error = new StringWriter();
+
+        var set = Program.Run(["secret", "set", "FAKE_A_PAT"], new StringReader(fake + "\n"), output, error, host);
+        var list = Run(host, "secret", "list");
+        var shortValue = Program.Run(["secret", "set", "FAKE_B_PAT"], new StringReader("too-short\n"), new StringWriter(), error, host);
+        var twoLines = Program.Run(["secret", "set", "FAKE_B_PAT"], new StringReader(fake + "\n" + fake + "\n"), new StringWriter(), error, host);
+        var badName = Program.Run(["secret", "set", "lower_case"], new StringReader(fake), new StringWriter(), error, host);
+        var removed = Run(host, "secret", "remove", "FAKE_A_PAT");
+        var missing = Run(host, "secret", "remove", "FAKE_A_PAT");
+        var empty = Run(host, "secret", "list");
+
+        Assert.True(set == Program.Ok, error.ToString());
+        Assert.Equal(Program.Ok, list.Code);
+        Assert.Equal("FAKE_A_PAT", list.Output.Trim());
+        Assert.Equal(Program.Found, shortValue);
+        Assert.Equal(Program.Found, twoLines);
+        Assert.Equal(Program.Usage, badName);
+        Assert.Equal(Program.Ok, removed.Code);
+        Assert.Equal(Program.Found, missing.Code);
+        Assert.Contains("no secret is registered", empty.Output);
+        Assert.DoesNotContain(fake, output.ToString() + error + list.Output + removed.Output + missing.Error);
+        Assert.DoesNotContain("too-short", error.ToString());
+    }
+
+    [Theory]
+    [InlineData("ghp_fakevalue0123456789abcdefghijklmnop")]
+    [InlineData("FAKEVALUETYPEDWHERETHENAMEGOES0123")]
+    public void Secret_never_prints_a_value_typed_where_the_name_goes(string typed)
+    {
+        using var data = new TempDir();
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [DataRoot.OverrideVariable] = data.Path });
+        var output = new StringWriter();
+        var error = new StringWriter();
+
+        // A valid-looking all-caps value passes the name check; the short stdin is then refused.
+        var set = Program.Run(["secret", "set", typed], new StringReader("short\n"), output, error, host);
+        var remove = Program.Run(["secret", "remove", typed], TextReader.Null, output, error, host);
+
+        Assert.NotEqual(Program.Ok, set);
+        Assert.NotEqual(Program.Ok, remove);
+        Assert.DoesNotContain(typed, output.ToString() + error);
+    }
+
+    [Fact]
+    public void Secret_on_a_corrupt_store_says_what_to_do_and_does_not_crash()
+    {
+        using var data = new TempDir();
+        var file = data.Write("secrets.json", "{ not json");
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [DataRoot.OverrideVariable] = data.Path });
+        var error = new StringWriter();
+
+        var set = Program.Run(["secret", "set", "FAKE_A_PAT"], new StringReader("fake-secret-value-0123456789\n"), new StringWriter(), error, host);
+        var list = Run(host, "secret", "list");
+
+        Assert.Equal(Program.Found, set);
+        Assert.Contains("secrets.json cannot be read", error.ToString());
+        Assert.Contains("removing the file", error.ToString());
+        Assert.Equal(Program.Found, list.Code);
+        Assert.Contains("secrets.json cannot be read", list.Error);
+        Assert.Equal("{ not json", File.ReadAllText(file));
+    }
+
+    [Theory]
+    [InlineData("utf-8")]
+    [InlineData("utf-16")]
+    public void Secret_set_drops_a_byte_order_mark_on_stdin(string encoding)
+    {
+        const string fake = "fake-secret-value-0123456789";
+        using var data = new TempDir();
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [DataRoot.OverrideVariable] = data.Path });
+        var enc = encoding == "utf-8" ? (System.Text.Encoding)new System.Text.UTF8Encoding(true) : new System.Text.UnicodeEncoding(false, true);
+        var bytes = enc.GetPreamble().Concat(enc.GetBytes(fake + "\r\n")).ToArray();
+        var error = new StringWriter();
+
+        var code = Program.Run(["secret", "set", "FAKE_A_PAT"], Program.StdinReader(new MemoryStream(bytes)), new StringWriter(), error, host);
+
+        Assert.True(code == Program.Ok, error.ToString());
+        Assert.Equal(["FAKE_A_PAT"], new Apdlc.Core.Hooks.SecretStore(data.Path).Find(fake));
+        Assert.Equal(["FAKE_A_PAT"], new Apdlc.Core.Hooks.SecretStore(data.Path).Find("\"" + fake + "\""));
+    }
+
+    [Fact]
+    public void Secret_set_refuses_stdin_that_is_not_utf8()
+    {
+        using var data = new TempDir();
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [DataRoot.OverrideVariable] = data.Path });
+        var bytes = System.Text.Encoding.ASCII.GetBytes("fake-secret-value-0123456789").Concat(new byte[] { 0xFF, 0xFE, 0x41 }).ToArray();
+        var error = new StringWriter();
+
+        var code = Program.Run(["secret", "set", "FAKE_A_PAT"], Program.StdinReader(new MemoryStream(bytes)), new StringWriter(), error, host);
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("not UTF-8", error.ToString());
+        Assert.DoesNotContain("fake-secret-value", error.ToString());
+    }
+
+    [Theory]
+    [InlineData("secret")]
+    [InlineData("secret", "set")]
+    [InlineData("secret", "list", "extra")]
+    [InlineData("secret", "rotate", "FAKE_A_PAT")]
+    public void Secret_usage_errors(params string[] args)
+    {
+        Assert.Equal(Program.Usage, Run(args).Code);
+    }
+
+    [Fact]
     public void Unknown_command_is_a_usage_error()
     {
         var (code, _, error) = Run("deploy");
@@ -69,6 +182,62 @@ public class CliTests
         var (_, output, _) = Run(host, "doctor");
 
         Assert.Contains("data root  /nonexistent/apdlc-data (not created yet)", output);
+    }
+
+    private const string NoRegistryNote = "note: no Project registry here, the Project id was not checked";
+
+    [Fact]
+    public void A_revoke_of_a_mistyped_pack_is_refused_and_changes_nothing()
+    {
+        using var data = new TempDir();
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_DATA"] = data.Path });
+
+        var (code, output, error) = Run(host, "revoke", "githb", "--project", "example");
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("githb is not a pack (azure-devops, tfvc, github, gitlab) or mcp:<server>.", error);
+        Assert.DoesNotContain("done", output);
+        Assert.False(File.Exists(Path.Combine(data.Path, "control.json")), "the refused revoke wrote the control state");
+    }
+
+    [Fact]
+    public void A_restore_of_dotnet_is_refused()
+    {
+        using var data = new TempDir();
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_DATA"] = data.Path });
+
+        var (code, _, error) = Run(host, "restore", "dotnet", "--project", "example");
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("dotnet brings no remote-write check: revoking it would stop nothing.", error);
+    }
+
+    [Fact]
+    public void Without_a_Project_registry_the_id_is_not_checked_and_the_command_says_so()
+    {
+        using var data = new TempDir();
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_DATA"] = data.Path });
+
+        var (code, output, error) = Run(host, "revoke", "GitHub", "--project", "example");
+
+        Assert.True(code == Program.Ok, error);
+        Assert.Contains(NoRegistryNote, output);
+        Assert.Contains("revoked: github for example", output);
+        var (killCode, killOutput, _) = Run(host, "kill", "--project", "example");
+        Assert.Equal(Program.Ok, killCode);
+        Assert.Contains(NoRegistryNote, killOutput);
+    }
+
+    [Fact]
+    public void A_kill_of_everything_needs_no_registry_and_prints_no_note()
+    {
+        using var data = new TempDir();
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_DATA"] = data.Path });
+
+        var (code, output, _) = Run(host, "kill");
+
+        Assert.Equal(Program.Ok, code);
+        Assert.DoesNotContain(NoRegistryNote, output);
     }
 
     [Fact]

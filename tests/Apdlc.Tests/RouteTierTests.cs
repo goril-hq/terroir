@@ -35,29 +35,36 @@ public sealed class RouteTierTests
             await app.StartAsync();
             var routes = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToList();
 
-            var tiers = routes.ToDictionary(
-                r => r.RoutePattern.RawText!,
-                r => r.Metadata.GetOrderedMetadata<RouteTier>().Single().Tier);
+            // Keyed by method and pattern: GET, POST and DELETE /secrets are three routes.
+            static string Key(RouteEndpoint r) =>
+                $"{string.Join(",", r.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? ["*"])} {r.RoutePattern.RawText}";
+            var tiers = routes.ToDictionary(Key, r => r.Metadata.GetOrderedMetadata<RouteTier>().Single().Tier);
             var doorOperations = routes
                 .Where(r => r.Metadata.GetOrderedMetadata<DoorOperation>().Count > 0)
-                .ToDictionary(r => r.RoutePattern.RawText!, r => r.Metadata.GetOrderedMetadata<DoorOperation>().Single().Operation);
+                .ToDictionary(Key, r => r.Metadata.GetOrderedMetadata<DoorOperation>().Single().Operation);
 
             var expected = new Dictionary<string, Tier>
             {
-                ["/health"] = Tier.Local,
-                ["/hook/{hookEvent}"] = Tier.Local,
-                ["/control"] = Tier.Local,
-                ["/control/{action}"] = Tier.Local,
-                ["/access"] = Tier.Local,
-                ["/path-map"] = Tier.Local,
+                ["GET /health"] = Tier.Local,
+                ["POST /hook/{hookEvent}"] = Tier.Local,
+                ["GET /control"] = Tier.Local,
+                ["POST /control/{action}"] = Tier.Local,
+                ["GET /access"] = Tier.Local,
+                ["GET /path-map"] = Tier.Local,
             };
             var expectedDoor = new Dictionary<string, string>();
             if (install == ServiceInstall.Service)
             {
-                expected["/audit"] = Tier.Elevated;
-                expectedDoor["/audit"] = "audit.read";
-                expectedDoor["/control"] = "control.read";
-                expectedDoor["/access"] = "access.check";
+                expected["GET /audit"] = Tier.Elevated;
+                expected["POST /secrets"] = Tier.Elevated;
+                expected["DELETE /secrets"] = Tier.Elevated;
+                expected["GET /secrets"] = Tier.Elevated;
+                expectedDoor["GET /audit"] = "audit.read";
+                expectedDoor["GET /control"] = "control.read";
+                expectedDoor["GET /access"] = "access.check";
+                expectedDoor["POST /secrets"] = "secret.set";
+                expectedDoor["DELETE /secrets"] = "secret.remove";
+                expectedDoor["GET /secrets"] = "secret.list";
             }
 
             Assert.Equal(expected.OrderBy(p => p.Key), tiers.OrderBy(p => p.Key));
@@ -101,6 +108,7 @@ public sealed class LocalAnswerTests : IAsyncLifetime
         _transcripts = Path.Combine(_dir.Path, "transcripts-xyz");
         Directory.CreateDirectory(Path.Combine(_root, "sub"));
         Directory.CreateDirectory(_transcripts);
+        _dir.Write("proj-root-xyz/.agentic/project.json", "{ \"project\": { \"id\": \"fresh-id\" } }");
         var data = Path.Combine(_dir.Path, "data");
         var control = new ControlStore(data);
         control.Change("kill", Id, null, "someone", "test");
@@ -202,6 +210,53 @@ public sealed class LocalAnswerTests : IAsyncLifetime
 
         var (_, all) = await Post("/control/kill", "{}");
         Assert.Equal("{\"kill\":\"all\"}", all);
+    }
+
+    [Fact]
+    public async Task A_revoke_of_a_mistyped_pack_is_refused_with_the_reason()
+    {
+        var (status, body) = await Post("/control/revoke", "{\"project\":\"fresh-id\",\"integration\":\"githb\"}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Contains("githb is not a pack (azure-devops, tfvc, github, gitlab) or mcp:<server>.", body);
+        Assert.DoesNotContain("fresh-id", body);
+        Assert.DoesNotContain("githb", (await Get("/control?project=fresh-id")).Body);
+    }
+
+    [Fact]
+    public async Task A_revoke_stores_the_canonical_pack_name()
+    {
+        var (status, body) = await Post("/control/revoke", "{\"project\":\"fresh-id\",\"integration\":\"GitHub\"}");
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains("github", body);
+        Assert.DoesNotContain("GitHub", body);
+    }
+
+    [Theory]
+    [InlineData("kill", "{\"project\":\"unknown-id\"}")]
+    [InlineData("revoke", "{\"project\":\"unknown-id\",\"integration\":\"github\"}")]
+    public async Task A_kill_or_revoke_of_an_unknown_Project_is_refused_and_names_no_other_Project(string action, string json)
+    {
+        var (status, body) = await Post("/control/" + action, json);
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Contains("no registered Project has this id.", body);
+        Assert.Contains("apdlc kill with no --project always works", body);
+        Assert.DoesNotContain("fresh-id", body);
+        Assert.DoesNotContain(Id, body);
+        Assert.DoesNotContain(Other, body);
+        Assert.DoesNotContain("proj-root-xyz", body);
+        Assert.Contains("\"killed\":false", (await Get("/control?project=unknown-id")).Body);
+    }
+
+    [Fact]
+    public async Task A_kill_with_no_Project_is_never_refused()
+    {
+        var (status, body) = await Post("/control/kill", "{}");
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal("{\"kill\":\"all\"}", body);
     }
 
     [Fact]

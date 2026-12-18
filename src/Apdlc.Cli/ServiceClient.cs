@@ -209,12 +209,17 @@ public sealed class ServiceClient : IDisposable
     /// <see cref="ServiceUnavailableException"/> with <see cref="ServiceUnavailableException.Answered"/>
     /// telling "nothing listens" from "something answered that is not HTTP".
     /// </summary>
-    internal async Task<ServiceAnswer> SendAsync(HttpMethod method, string path, string? json = null, string? origin = null, string? nonce = null)
+    internal async Task<ServiceAnswer> SendAsync(HttpMethod method, string path, string? json = null, string? origin = null, string? nonce = null, byte[]? body = null)
     {
         using var request = new HttpRequestMessage(method, path);
         if (json is not null)
         {
             request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+        }
+        else if (body is not null)
+        {
+            request.Content = new ByteArrayContent(body);
+            request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
         }
 
         if (origin is not null)

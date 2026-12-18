@@ -246,6 +246,26 @@ public sealed class DoctorTests : IAsyncLifetime
     }
 
     [Fact]
+    public void A_Project_without_an_id_is_an_error()
+    {
+        var noId = _dir.Write("example/.agentic/project.json", "{ \"project\": { } }");
+        var named = _dir.Write("other/.agentic/project.json", "{ \"project\": { \"id\": \"other\" } }");
+        var broken = _dir.Write("broken/.agentic/project.json", "{ not json");
+        var config = _dir.Write("config/service.json", $"{{ \"projects\": [{Json(Path.GetDirectoryName(Path.GetDirectoryName(noId))!)}, {Json(Path.GetDirectoryName(Path.GetDirectoryName(named))!)}, {Json(Path.GetDirectoryName(Path.GetDirectoryName(broken))!)}] }}");
+        var host = Host(extra: new() { [Program.ServiceConfigVariable] = config, ["APDLC_SOCKET"] = Path.Combine(_socketDir, "none.sock") });
+
+        var (code, output) = Doctor(host);
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("ERROR a registered Project has no project.id: kill and revoke cannot name it", output);
+        Assert.Contains("ERROR a registered Project's project.json cannot be read: kill and revoke cannot name it", output);
+        Assert.DoesNotContain(_dir.Path + Path.DirectorySeparatorChar + "example", output);
+        Assert.Equal(2, output.Split('\n').Count(l => l.StartsWith("projects", StringComparison.Ordinal)));
+    }
+
+    private static string Json(string path) => System.Text.Json.JsonSerializer.Serialize(path);
+
+    [Fact]
     public void On_macos_an_unreadable_project_under_documents_needs_full_disk_access()
     {
         var findings = Apdlc.Cli.Doctor.AccessFindings(HostOs.MacOS, "/Users/someone", "/usr/local/libexec/apdlc/apdlc",
@@ -380,6 +400,32 @@ public sealed class DoctorTests : IAsyncLifetime
         var (_, output) = Doctor(Host(HostOs.MacOS));
 
         Assert.Contains("macOS is untested", output);
+    }
+
+    [Fact]
+    public void Secret_lines()
+    {
+        var none = Apdlc.Cli.Doctor.SecretFindings(0);
+        var unreadable = Apdlc.Cli.Doctor.SecretFindings(-1);
+
+        Assert.StartsWith("WARN the leak detector watches nothing", Assert.Single(none));
+        Assert.Contains("apdlc secret set", none[0]);
+        Assert.StartsWith("ERROR ", Assert.Single(unreadable));
+        Assert.Contains("remove secrets.json", unreadable[0]);
+        Assert.Empty(Apdlc.Cli.Doctor.SecretFindings(1));
+        Assert.Empty(Apdlc.Cli.Doctor.SecretFindings(12));
+    }
+
+    [Fact]
+    public async Task Doctor_reports_the_secret_count_the_service_holds()
+    {
+        var socket = SocketPath();
+        await Start(new ServiceListen(socket, null), ServiceInstall.Service);
+
+        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true));
+
+        Assert.True(code == Program.Ok, output);
+        Assert.Contains("WARN the leak detector watches nothing", output);
     }
 
     [Fact]

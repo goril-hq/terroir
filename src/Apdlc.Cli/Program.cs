@@ -1,4 +1,6 @@
 using Apdlc.Core;
+using Apdlc.Core.Control;
+using Apdlc.Core.Hooks;
 using Apdlc.Core.Platform;
 using Apdlc.Core.Privacy;
 using Apdlc.Core.Projects;
@@ -18,8 +20,18 @@ public static class Program
     public static int Main(string[] args)
     {
         RegexTimeout.Ensure();
-        return Run(args, Console.In, Console.Out, Console.Error, new SystemHostEnvironment());
+        // apdlc secret set reads its value as bytes: a redirected Console.In decodes with the console's
+        // input code page and keeps a byte order mark, which would become part of the value.
+        var input = args.Length > 0 && args[0] == "secret" ? StdinReader(Console.OpenStandardInput()) : Console.In;
+        return Run(args, input, Console.Out, Console.Error, new SystemHostEnvironment());
     }
+
+    /// <summary>
+    /// Text from raw stdin bytes: a UTF-8 byte order mark is dropped, a UTF-16 one selects UTF-16,
+    /// anything else is strict UTF-8 (an invalid byte throws <see cref="System.Text.DecoderFallbackException"/>).
+    /// </summary>
+    internal static TextReader StdinReader(Stream stdin) =>
+        new StreamReader(stdin, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true), detectEncodingFromByteOrderMarks: true);
 
     public static int Run(string[] args, TextWriter output, TextWriter error, IHostEnvironment host) =>
         Run(args, TextReader.Null, output, error, host);
@@ -37,7 +49,7 @@ public static class Program
         // The kill switch and the control view on the layout's install skip it: they talk to that
         // install whatever the environment says, so a variable a session set cannot stop a kill.
         var pinned = args[0] is "kill" or "revoke" or "control" or "status" && ServiceClient.InstalledHere(host);
-        if (!pinned && args[0] is "doctor" or "health" or "backup" or "uninstall-hint" or "kill" or "resume" or "revoke" or "restore" or "control" or "status" or "compare" or "door")
+        if (!pinned && args[0] is "doctor" or "health" or "backup" or "uninstall-hint" or "kill" or "resume" or "revoke" or "restore" or "control" or "status" or "compare" or "door" or "secret")
         {
             try
             {
@@ -64,6 +76,7 @@ public static class Program
             "kill" or "resume" or "revoke" or "restore" => ControlCommand(args[0], args[1..], output, error, host),
             "control" or "status" => ControlView(args[1..], output, error, host),
             "door" => DoorCommand(args[1..], output, error, host),
+            "secret" => SecretCommand(args[1..], input, output, error, host),
             "compare" => Compare(args[1..], output, error, host),
             _ => UnknownCommand(args[0], error),
         };
@@ -110,11 +123,30 @@ public static class Program
             return UsageError(error, $"{action} takes no integration");
         }
 
+        // A target that stops nothing is refused before anything is written (CTRL-04); a pack is stored
+        // under its canonical name.
+        if (perIntegration)
+        {
+            if (ControlTargets.IntegrationProblem(integration!, out var canonical) is { } integrationProblem)
+            {
+                error.WriteLine($"{ProductInfo.Name}: {action}: {integrationProblem}");
+                return Found;
+            }
+
+            integration = canonical;
+        }
+
         var done = $"{action} {(integration is null ? "" : integration + " ")}{(project is null ? "(all)" : "for " + project)}: done";
         // The layout's install first: there the environment cannot turn the kill switch into a local
         // write (or an error) by naming another config file.
         if (!ServiceClient.InstalledHere(host) && !ServiceClient.IsServiceInstall(host))
         {
+            // No service, so no list of registered Projects: the id cannot be checked.
+            if (project is not null)
+            {
+                output.WriteLine(NoRegistryNote);
+            }
+
             try
             {
                 new Apdlc.Core.Control.ControlStore(DataRoot.Resolve(host)).Change(action, project, integration, by ?? "user", reason ?? "", out var lockNote);
@@ -138,7 +170,8 @@ public static class Program
         if (action is "kill" or "revoke")
         {
             var body = new ControlRequest(project, integration, reason, by ?? "user").ToJson();
-            if (Ask(host, error, c => c.PostAsync($"/control/{action}", body), installed: true) is not { } json)
+            // The service's own 400 is the refusal (an unknown Project id): its text, whole, then exit 1.
+            if (Ask(host, error, c => PostControl(c, action, body), installed: true) is not { } json)
             {
                 return Found;
             }
@@ -157,7 +190,31 @@ public static class Program
                 output.WriteLine($"note: {note}");
             }
 
-            state = new Apdlc.Core.Control.ControlStore(root).Change(action, project, integration, by ?? "user", reason ?? "");
+            var store = new Apdlc.Core.Control.ControlStore(root);
+            // A Project id the control state already holds stays liftable, whatever the registry says
+            // (a switch set before ids were checked must not become permanent).
+            var ids = RegisteredProjectIds(host);
+            if (ids is not null && project is not null)
+            {
+                var held = store.Read();
+                if (held.KillProjects.Keys.Concat(held.Revoked.Keys).Contains(project, StringComparer.OrdinalIgnoreCase))
+                {
+                    ids = [.. ids, project];
+                }
+            }
+
+            if (ids is null && project is not null)
+            {
+                output.WriteLine(NoRegistryNote);
+            }
+
+            if (ControlTargets.ProjectProblem(project, ids) is { } projectProblem)
+            {
+                error.WriteLine($"{ProductInfo.Name}: {action}: {projectProblem}");
+                return Found;
+            }
+
+            state = store.Change(action, project, integration, by ?? "user", reason ?? "");
         }
         catch (UnauthorizedAccessException)
         {
@@ -172,6 +229,43 @@ public static class Program
 
         output.WriteLine(done);
         return WriteControl(output, state);
+    }
+
+    private const string NoRegistryNote = "note: no Project registry here, the Project id was not checked";
+
+    // POST /control/<action>; a 400 is the service's refusal of the target, its text kept whole.
+    private static async Task<string> PostControl(ServiceClient client, string action, string body)
+    {
+        var answer = await client.SendAsync(HttpMethod.Post, $"/control/{action}", body);
+        return answer.Status switch
+        {
+            >= 200 and < 300 => answer.Body,
+            400 => throw new ServiceUnavailableException($"{action}: {answer.Body.Trim()}", answered: true),
+            _ => throw new ServiceUnavailableException($"the apdlc service answered HTTP {answer.Status.ToString(System.Globalization.CultureInfo.InvariantCulture)} to /control/{action}: {ServiceClient.Short(answer.Body)}", answered: true),
+        };
+    }
+
+    /// <summary>
+    /// The ids of the Projects registered in the service's config file, read from their
+    /// <c>project.json</c>; null when the registry cannot be read here.
+    /// </summary>
+    private static string[]? RegisteredProjectIds(IHostEnvironment host)
+    {
+        try
+        {
+            if (ServiceClient.ConfigFile(host) is not { } file)
+            {
+                return null;
+            }
+
+            var settings = ServiceSettings.Load(file);
+            var locator = new ProjectLocator(new Apdlc.Core.Hooks.DefaultPathResolver(PathMap.FromEnvironment(host), host.Os));
+            return Service.ReadProjectIds(settings.Projects, locator).Select(p => p.Id).OfType<string>().ToArray();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -328,10 +422,17 @@ public static class Program
         }
 
         var operation = args[0];
+        // The value of a secret never goes on a command line: secret.set has its own verb, which reads stdin.
+        if (operation == "secret.set")
+        {
+            return UsageError(error, "secret.set takes its value from stdin: run apdlc secret set <NAME> elevated");
+        }
+
         var allowed = operation switch
         {
             "audit.read" => "--since",
             "access.check" => "--path",
+            "secret.remove" => "--name",
             _ => null,
         };
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -339,8 +440,17 @@ public static class Program
         {
             if (allowed is null || args[i] != allowed || i + 1 >= args.Length || !values.TryAdd(allowed[2..], args[++i]))
             {
-                return UsageError(error, $"unexpected argument {args[i]} for {operation}");
+                // A secret operation never echoes an argument: it may be a value typed in the wrong place.
+                return UsageError(error, operation.StartsWith("secret.", StringComparison.Ordinal)
+                    ? $"unexpected argument for {operation}"
+                    : $"unexpected argument {args[i]} for {operation}");
             }
+        }
+
+        // Checked before the name goes into the nonce file and the URL.
+        if (values.TryGetValue("name", out var secretName) && SecretStore.NameProblem(secretName) is { } nameProblem)
+        {
+            return UsageError(error, $"{operation}: {nameProblem}");
         }
 
         if (operation == "audit.read" && !values.ContainsKey("since"))
@@ -348,9 +458,170 @@ public static class Program
             return UsageError(error, "audit.read needs --since <date>");
         }
 
+        if (operation == "secret.remove" && !values.ContainsKey("name"))
+        {
+            return UsageError(error, "secret.remove needs --name <NAME>");
+        }
+
         return DoorClient.Call(host, operation, values, [], error).GetAwaiter().GetResult() is { } answer
             ? WriteAnswer(output, answer)
             : Found;
+    }
+
+    // secret set <NAME> (the value from stdin) | remove <NAME> | list: the secret store the leak
+    // detector reads (CTRL-01, D4). On a service install through the nonce door, run elevated;
+    // elsewhere on the store in the data root. The value is never on the command line, never printed.
+    private static int SecretCommand(string[] args, TextReader input, TextWriter output, TextWriter error, IHostEnvironment host)
+    {
+        var action = args.Length > 0 ? args[0] : null;
+        var expected = action is "set" or "remove" ? 2 : action == "list" ? 1 : -1;
+        if (expected < 0 || args.Length != expected)
+        {
+            // Never echo the arguments: a value typed on the command line by mistake stays out of the output.
+            return UsageError(error, "secret takes: set <NAME> (the value on stdin), remove <NAME>, or list");
+        }
+
+        var name = expected == 2 ? args[1] : null;
+        if (name is not null && SecretStore.NameProblem(name) is { } nameProblem)
+        {
+            return UsageError(error, $"secret {action}: {nameProblem}");
+        }
+
+        var service = ServiceClient.InstalledHere(host) || ServiceClient.IsServiceInstall(host);
+        if (service && !DoorClient.IsElevated())
+        {
+            // Before stdin is read: an unelevated call never takes the value at all.
+            error.WriteLine($"{ProductInfo.Name}: secret {action}: run elevated (an administrator terminal, or sudo): the secret store is the service's, changed and read only through its nonce door");
+            return Found;
+        }
+
+        string? value = null;
+        if (action == "set")
+        {
+            try
+            {
+                // A byte order mark a reader left in place is not part of the value.
+                value = SecretStore.Clean(input.ReadToEnd().TrimStart('\uFEFF'));
+            }
+            catch (System.Text.DecoderFallbackException)
+            {
+                error.WriteLine($"{ProductInfo.Name}: secret set: the value on stdin is not UTF-8 text (or UTF-16 with a byte order mark)");
+                return Found;
+            }
+
+            if (SecretStore.ValueProblem(value) is { } valueProblem)
+            {
+                error.WriteLine($"{ProductInfo.Name}: secret set: {valueProblem}; pipe it on stdin (for example from your password manager), never as an argument");
+                return Found;
+            }
+        }
+
+        return service ? SecretThroughDoor(action!, name, value, output, error, host) : SecretHere(action!, name, value, output, error, host);
+    }
+
+    private static int SecretThroughDoor(string action, string? name, string? value, TextWriter output, TextWriter error, IHostEnvironment host)
+    {
+        var args = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (name is not null)
+        {
+            args["name"] = name;
+        }
+
+        byte[] body = [];
+        if (value is not null)
+        {
+            using var stream = new MemoryStream();
+            using (var w = new System.Text.Json.Utf8JsonWriter(stream))
+            {
+                w.WriteStartObject();
+                w.WriteString("value", value);
+                w.WriteEndObject();
+            }
+
+            body = stream.ToArray();
+        }
+
+        try
+        {
+            if (DoorClient.Call(host, "secret." + action, args, body, error).GetAwaiter().GetResult() is not { } answer)
+            {
+                return Found;
+            }
+
+            return WriteSecretDone(output, action, name, ParseNames(answer));
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            error.WriteLine($"{ProductInfo.Name}: secret {action}: the service answered with something that is not a list of names");
+            return Found;
+        }
+        finally
+        {
+            Array.Clear(body);
+        }
+    }
+
+    private static int SecretHere(string action, string? name, string? value, TextWriter output, TextWriter error, IHostEnvironment host)
+    {
+        try
+        {
+            var store = new SecretStore(DataRoot.Resolve(host));
+            switch (action)
+            {
+                case "set":
+                    store.Set(name!, value!);
+                    break;
+                case "remove" when !store.Remove(name!):
+                    error.WriteLine($"{ProductInfo.Name}: secret remove: that secret is not registered (apdlc secret list names those that are)");
+                    return Found;
+            }
+
+            return WriteSecretDone(output, action, name, store.Names());
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException or TimeoutException or InvalidOperationException or InvalidDataException)
+        {
+            error.WriteLine($"{ProductInfo.Name}: secret {action}: {e.Message}");
+            return Found;
+        }
+    }
+
+    private static int WriteSecretDone(TextWriter output, string action, string? name, IReadOnlyList<string> names)
+    {
+        switch (action)
+        {
+            case "set":
+                output.WriteLine($"secret {name}: set ({names.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} watched)");
+                break;
+            case "remove":
+                output.WriteLine($"secret {name}: removed ({names.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} watched)");
+                break;
+            default:
+                if (names.Count == 0)
+                {
+                    output.WriteLine("no secret is registered: the leak detector watches nothing (apdlc secret set <NAME>, the value on stdin)");
+                }
+
+                foreach (var n in names)
+                {
+                    output.WriteLine(n);
+                }
+
+                break;
+        }
+
+        return Ok;
+    }
+
+    // {"names":[...]}, what the secret routes answer.
+    private static List<string> ParseNames(string json)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        if (!doc.RootElement.TryGetProperty("names", out var names) || names.ValueKind != System.Text.Json.JsonValueKind.Array)
+        {
+            throw new System.Text.Json.JsonException("no names");
+        }
+
+        return [.. names.EnumerateArray().Select(n => n.GetString() ?? "")];
     }
 
     private static int WriteAnswer(TextWriter output, string answer)
@@ -1022,7 +1293,9 @@ public static class Program
         output.WriteLine("  apdlc resume [--project <id>]                  lift it (the user's act; elevated on a service install)");
         output.WriteLine("  apdlc revoke|restore <integration> --project <id>   a pack or mcp:<server>");
         output.WriteLine("  apdlc control|status [--project <id>]   show the kill switch and revoked integrations (elevated on a service install for the full view)");
-        output.WriteLine("  apdlc door <audit.read|access.check|control.read> [--since <date>] [--path <path>]");
+        output.WriteLine("  apdlc secret set <NAME> | remove <NAME> | list   the secrets the leak detector watches; set reads the value");
+        output.WriteLine("                               from stdin, keeps only hashes (elevated on a service install)");
+        output.WriteLine("  apdlc door <audit.read|access.check|control.read|secret.list|secret.remove> [--since <date>] [--path <path>] [--name <NAME>]");
         output.WriteLine("                               one call through the service's nonce door (run elevated)");
     }
 
