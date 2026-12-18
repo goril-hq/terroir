@@ -3,7 +3,7 @@
 # runtime-dependencies image runs it as a non-root user. Images for linux/amd64 and linux/arm64.
 # Base images are pinned by the digest of their multi-platform index; Dependabot keeps the digests
 # current (.github/dependabot.yml).
-FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:2a660309f71c98a08ed4f643fa97af262918c1ceb692121c05b08ad9b5e36e01 AS build
 # Native AOT on Linux needs a C toolchain and zlib.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends clang zlib1g-dev \
@@ -20,7 +20,7 @@ RUN case "${TARGETARCH:-amd64}" in \
     esac \
     && dotnet publish src/Apdlc.Cli -c Release -r "$rid" -o /out --disable-build-servers
 
-FROM mcr.microsoft.com/dotnet/runtime-deps:11.0@sha256:e774335391e7f308817411c09dc2066faf8de8250b1a2ee9cd6611024e366e71
+FROM mcr.microsoft.com/dotnet/runtime-deps:11.0@sha256:68290ec568683f4ad342146591b11bf24204367e47b06cd3dfc5b0f046323613
 COPY --from=build /out/apdlc /usr/local/bin/apdlc
 ENV APDLC_LISTEN=http://0.0.0.0:27613 \
     APDLC_DATA=/data
