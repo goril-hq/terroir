@@ -61,9 +61,11 @@ design, and record a new decision in the decision log rather than editing an acc
   progress log, known gaps, a plan) needs no re-review. The review of the whole branch runs once
   per pull request.
 - `dotnet test --configuration Release` runs the unit tests and every vector; warnings are errors.
-  While working, run only the affected tests (`--filter`: the vectors plus the changed files' test
-  classes), the full suite once when the slice is done, and mutations only on the lines the change
-  touched, once per pull request. `rule-slice` has the commands.
+  While working, run only the affected tests: `bash .github/scripts/affected-tests.sh <base>`
+  prints the `--filter` (or `full`). The full suite runs once when the slice is done, and
+  mutations only on the lines the change touched, once per pull request. Tests tagged
+  `Category=Timing` run alone, in CI's `timing` job, never in the affected or normal runs.
+  `rule-slice` has the commands.
 - A command, method or tool name the rule cannot read before it runs is refused (fail closed).
 
 ## Tooling in `.claude/`
@@ -73,7 +75,11 @@ design, and record a new decision in the decision log rather than editing an acc
   bypass it.
 - **Skills**: `/pr-flow` ships a change through a branch and a pull request (the user's word starts
   it); `rule-slice` is the method for any rule or pack change; `/status` shows every live session,
-  what it is for, what it waits on and the ship order (read-only).
+  what it is for, what it waits on and the ship order (read-only); `/release-gate` replays the
+  first Project's real calls through the released version and the new code
+  (`tools/replay/gate.mjs`), before every release and before a pull request that changes shell
+  reading (`src/Apdlc.Core/Shell/`) merges. Its scratch data holds Project text: outside the
+  repository, deleted after the gate.
 - **Agents**: `mutation-tester` (do the vectors catch a broken rule?) and
   `design-conformance-reviewer` (does a change contradict an ADR or make a document stale?).
 - **MCP** (`.mcp.json`): Microsoft Learn, for .NET 11, native AOT and xunit documentation. Never
