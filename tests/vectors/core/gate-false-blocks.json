@@ -636,6 +636,19 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "allow"
+    },
+    {
+      "id": "gf-033",
+      "name": "a helper defined outside the command with a wildcard name is not read as a copy into the folder",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Find-Element -Root $main -Name '*Start Process*' -Type 'MenuItem'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
     }
   ]
 }

@@ -39,6 +39,7 @@ the Bash tool's shell snapshot, an earlier command) is not visible.
 | `Import-Alias a.csv; git status` (vector ip-247 pins the pass), and a later call of a name the file maps | PowerShell | the alias targets the file holds | 2026-12-16 (Task 3) | wall, identity |
 | `$c \| iex` with `$c` set outside the command (unset in it) | PowerShell | the text the variable holds | 2026-12-16 (Task 3) | wall, identity |
 | an alias set through .NET or `$ExecutionContext` (`$ExecutionContext.SessionState.InvokeCommand`, a runspace) in an earlier command | PowerShell | the alias target, from then on | 2026-12-16 (Task 3) | wall, identity |
+| `g $v origin HEAD`, `g @a`, `g (Get-Verb) origin` with `g` defined outside the command (a profile, a dot-sourced file) and the verb in a value it sets elsewhere; vectors ip-323 and gf-003 pin the pass of a variable argument | PowerShell | `git push origin HEAD` when `g` forwards to git and the value holds `push` (a literal `g push origin HEAD` is still refused, gd-003) | 2026-12-18 (v0.3.1 gate, run at `7dd7bbc`: a value given to a program defined outside the command is an argument, not a verb) | wall, identity |
 
 ## 2. Bash expansions that build the verb
 
@@ -63,6 +64,7 @@ over `*.yaml`); their adversarial counterpart is a crafted file.
 | `kubectl -n $(cat ns.txt) exec p -- $(cat cmd.txt)`; any value position of any row program (`helm -n $(cat ns) list`, `aws --region $(cat r) s3 ls`), and `$(cat -)`, `$(cat /dev/stdin)`, `$(cat *.txt)` | Bash | whatever the files hold, as arguments | 2026-12-17 (Task 4f review) | identity, egress |
 | `for f in *; do kubectl apply --dry-run=client -f $f; done` with a file named `--dry-run=none` | Bash | a real apply (the last `--dry-run` wins) | 2026-12-17 (Task 4f) | identity, egress |
 | `aws --profile $P <words>`, `az --subscription $S <words>`, `gcloud --project $P <words>` with the variable unset | Bash, PowerShell | the option takes the next word and the rest shifts by one: for these three any word may stand where the command path starts, so the shifted reading is not judged (for kubectl, helm and the other fixed verb lists it is: `kubectl -n $ns get apply -f x.yaml` is refused, dp-345, dp-346) | 2026-12-17 (final review fix wave) | identity, egress |
+| `foreach ($f in $files) { Set-Content $f $t }; g $v origin HEAD`, `Copy-Item $a $b; g $v origin HEAD`, with `$files`, `$a` or `$b` set outside the command to `alias:`, `function:` or `env:PATH` | PowerShell | a definition or a search-path write through a variable the guard cannot read, then a call whose verb is a value (a weak signal: the calls after it are read for their literal words) | 2026-12-18 (v0.3.1 gate, run at `7dd7bbc`) | wall, identity |
 
 ## 4. Database statements the guard does not see
 
@@ -95,6 +97,7 @@ over `*.yaml`); their adversarial counterpart is a crafted file.
 | a data-extension file written now and run by its toolchain: `dotnet run app.cs`, `go run`, `cargo run`, a `.csproj` or `.props` with an `Exec` target then built | PowerShell, Bash | the file's code; the same class as a file the Write tool writes | 2026-12-17 (Task 5c) | identity, egress |
 | a document written with a here-string, renamed to a script by a later command and run | PowerShell | the body | 2026-12-17 (Task 5c ruling) | identity, egress |
 | `bash <<'EOF'` (newline) `k=kubectl; $k apply -f y.yaml` (newline) `EOF`: a heredoc fed to a shell, its call built from a variable | Bash | `kubectl apply -f y.yaml` (allowed on master and on this branch; a literal call in the body is read) | 2026-12-17 (final review fix wave, mutation 6) | identity, egress |
+| a script with no script extension whose first 8 KB hold a NUL byte (`#!/bin/sh`, `git push origin main`, then a NUL), run as `bash ./tool` | Bash | the script (it is taken for a binary and not read; a `.sh`, `.ps1`, `.cmd` or `.bat` file is read whatever it holds) | 2026-12-18 (v0.3.1 gate, run at `7dd7bbc`: binaries a command runs were read as scripts) | wall, identity |
 
 ## 7. PowerShell comments and here-strings where a word is expected
 

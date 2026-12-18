@@ -980,3 +980,47 @@ in date order within an increment. Counts are the totals after the slice.
   machine, with no flake this run. Hygiene passes, and the private-name check is clean on every
   file Git could commit for both registered Projects (run with the installed native binary, as the
   hook does, because Docker Desktop was not running).
+
+- **The v0.3.1 release gate's false blocks** (2026-12-18, branch `claude/gate-false-blocks-19bffb`;
+  decision log, 2026-12-18; `tests/vectors/core/gate-false-blocks.json`). The release gate replayed
+  81,804 real calls of the first Project (310 sessions) through v0.3.0 and master `e225359` and
+  failed: 2,133 calls v0.3.0 let through were refused, every one a false block on review. The
+  P0 call-site reading was narrowed in the intent layer (the 2026-12-17 two-layer row): a program
+  the command does not define, with no signal before it, is read for its literal words and judged
+  as each guarded native program, not as each cmdlet; a guarded program given an expression is
+  judged as itself; a function or script block the command writes that passes nothing on is judged
+  in its body; weak signals (a file cmdlet or a location move on variable paths) leave later calls
+  read for their literal words and are no search-path write; no signal from a quoted literal member,
+  a computed member only read, Add-Type of C# source, New-Item with no value, cmdlet aliases in
+  quoted text or as hashtable keys; a program located in a folder known only when it runs is read
+  by name (D1 narrowed, to confirm by the user); a binary is no script; an arithmetic expansion is no
+  program built at run time; quotes inside a subexpression of a double-quoted string are masked; an
+  attached rooted path is read as that path; az ends its command path at an option.
+  **Fresh replay** (both native, enforce, packs `azure-devops,tfvc`, own data roots, ports 7611 and
+  7612, the new code replayed alone first): v0.3.0 allow 74,935, deny 2,954, ask 3,915; the branch
+  allow 75,027, deny 2,864, ask 3,913. New refusals 103 (from 2,133). Questions 3,913 (12.62 per
+  session, v0.3.0 12.63): 8 asks are new, 10 are gone (0.03 new per session). p50 4 ms, p90 14,
+  p99 30, max 382; no `core.deadline` refusal. **The gate does not pass yet:** the 103 are false
+  blocks (one also a replay artefact, a scratch folder gone), in these classes: code built at run
+  time (`Invoke-Expression` or `[scriptblock]::Create` of a script's text, `.Invoke()` on a UI
+  automation pattern; about 20, each refused by a P0 decision, so they need the user's ruling);
+  a function that forwards `$args` to a cmdlet (about 6); git given a splat of a literal array or
+  a loop over literal argument lists (about 14); file cmdlets on nested computed paths read as
+  search-path writes (about 7); definitions from a body the guard cannot read where the path is a
+  loop variable (about 5); a process started through a `ProcessStartInfo` or from a located
+  program the reader misses (about 10); a computed member named by a double-quoted string; Bash: a
+  locator output in a variable (`MSB=$(vswhere ... -find ...)`, `$(ls .../MSBuild.exe | head -1)`), a
+  loop variable over program names, `bash -c` with a variable set to a literal, backticks in a
+  `powershell -Command` text inside Bash double quotes (bash runs them; the guard reads that right).
+  **Mutations** (each through the vector and reader tests, the file restored from the commit): (1)
+  unread values kept as verbs for a program defined outside the command: gf-001 to gf-003, gf-030,
+  ip-323 and 2 unit cases; (2) such a program judged as each cmdlet again: caught by nothing, so
+  gf-033 was added and fails under it; (3) every item write weak: gd-008, ip-358 to ip-361 and 6 unit
+  cases; (4) no located program: gf-014 to gf-017, gf-031, h-028 and a unit case; (5) a binary read
+  as a script: gf-020; (6) the arithmetic rewrite off: gf-022; (7) a cmdlet alias in quoted text
+  read as a call: gf-007; (8) a forwarding script block taken as plain: gd-007 and a unit case.
+  **Counts:** `dotnet test --configuration Release --artifacts-path artifacts`: 1607 tests, 1596
+  passed, 11 skipped, 0 failed; vectors 4405 (core 3653, `gate-false-blocks.json` 48 new; ip-323 and
+  h-028 flipped on purpose), packs `azure-devops` 379, `github` 185, `gitlab` 150, `tfvc` 38. New
+  gaps in `docs/known-gaps.md` (sections 1, 3 and 6). Hygiene passes; the private-name check finds
+  only the worktree's own `.git` file (the app made this worktree inside the repository).
