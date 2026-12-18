@@ -12,7 +12,7 @@ public static partial class PsIndirection
 {
     // Start-Process at a command's position, by any of its names: the cmdlet, module-qualified or
     // not, and its aliases start and saps (round 2, R3).
-    private const string StartProcess = @"(?im)(?:^|[;|&({}=\n]|(?<=(?:^|[\s;|&({}=]))\.(?=\s))\s*(?:[\w.]+\\)?(?<cmd>Start-Process|saps|start)(?![\w.-])";
+    private const string StartProcess = @"(?im)(?:^|[;|&({}=\n]|(?<=(?:^|[\s;|&({}=]))\.(?=\s))\s*(?:[\w.]+\\)?(?<cmd>Start-Process|saps|start)(?![\w.-])(?!\s*=(?!=))";
 
     // PowerShell reflection (round 3, C4, narrowed in task 4f to what invokes): a member invoked by
     // a name in a variable or a quoted name (::$m(, .$m(, ::'x'(, .'x'( ), ForEach-Object invoking a
@@ -32,7 +32,9 @@ public static partial class PsIndirection
     private const string WmiCall =
         @"(?i)\b(?:Invoke-CimMethod|Invoke-WmiMethod|icim|iwmi|InvokeMethod|ManagementClass|New-CimInstance)\b|\[\s*(?:wmiclass|wmi|System\.Management\.ManagementClass)\s*\]";
     private const string WmiProcess = @"(?i)Win32_Process\b";
-    private const string WmiCreate = @"(?i)\bCreate\b";
+    // A static member named Create ([IO.FileMode]::Create, [scriptblock]::Create) is no WMI method
+    // (gate of 2026-12-18: a Get-CimInstance Win32_Process query beside a file stream).
+    private const string WmiCreate = @"(?i)(?<!::\s*)\bCreate\b";
     private const string WmiCommandLine = @"(?i)\bCommandLine\s*=\s*";
 
     // A variable the command sets to a new stopwatch or timer: its Start() starts no process.
@@ -87,9 +89,12 @@ public static partial class PsIndirection
     /// </summary>
     public static (List<IReadOnlyList<string>> Calls, string? Unread) StartedCalls(string command)
     {
+        // Code taken from script files is read as those files (PsFileCode).
+        command = FileCode(command);
         var calls = new List<IReadOnlyList<string>>();
         var quoted = QuotedMask(command);
-        if (Ps.RxMatches(command, Reflection).Any(m => !quoted[m.Index]) || ComputedInvocation(command, quoted))
+        if (Ps.RxMatches(command, Reflection).Any(m => !quoted[m.Index] && !(m.Value.StartsWith("GetMethod", StringComparison.OrdinalIgnoreCase) && FileAssemblyMethod(command, m.Index))) ||
+            ComputedInvocation(command, quoted))
         {
             return (calls, "a command that invokes a member by a computed or quoted name, or through the reflection API (Activator, InvokeMember, GetMethod, the method table): the guard cannot tell it starts no process, so it cannot be read before it runs. Call the program itself.");
         }
@@ -111,7 +116,8 @@ public static partial class PsIndirection
 
         // Quoted text counts here: a type or a member can be named by a string.
         var exact = Ps.RxMatches(command, ProcessExact).Select(m => m.Index).ToList();
-        if (Ps.Match(command, StartInfo) ||
+        var infos = StartInfos(command);
+        if (Ps.RxMatches(command, StartInfo).Any(m => !infos.Values.Any(i => m.Index >= i.At && m.Index < i.End)) ||
             Ps.RxMatches(command, ProcessType).Any(m => !exact.Any(e => m.Index > e && m.Index - e < 32)) ||
             Ps.RxMatches(command, StartMember).Any(m => !exact.Any(e => m.Index > e && m.Index - e < 48) && !TimerStart(command, m.Index)))
         {
@@ -227,6 +233,14 @@ public static partial class PsIndirection
             var parts = TopLevelParts(command[(open + 1)..close]);
             var file = parts.Count > 0 ? StartedValue(parts[0].Trim(), values) : null;
             var args = parts.Skip(1).SelectMany(part => StartedArguments(part.Trim(), values)).ToList();
+
+            // A start-information object read above: its program and arguments.
+            if (parts.Count == 1 && Ps.RxMatch(parts[0].Trim(), @"^\$(?<name>\w+)$") is { Success: true } held &&
+                infos.TryGetValue(held.Groups["name"].Value, out var info))
+            {
+                file = StartedValue(info.File, values);
+                args = InfoArguments(info.Arguments, values);
+            }
             if (!Started(file, args, calls))
             {
                 return (calls, "a process started through Diagnostics.Process from a program the guard cannot read: it cannot be read before it runs. Write the program out in full.");
@@ -378,6 +392,60 @@ public static partial class PsIndirection
 
     // The words an argument list word gives the program: each comma-separated part's value split at
     // blanks (Start-Process joins the list with blanks); a part the guard cannot read is $expr.
+    // A start-information object built from a program and an argument text, by New-Object or ::new
+    // (gate of 2026-12-18): read when its variable is assigned once, changed no other way, and none of
+    // its program, arguments or environment is set later.
+    private const string StartInfoNew =
+        @"(?i)\$(?<name>\w+)\s*=\s*(?:New-Object\s+(?:-TypeName\s+)?(?:System\.)?Diagnostics\.ProcessStartInfo\s+(?:-ArgumentList\s+)?|\[\s*(?:System\.)?Diagnostics\.ProcessStartInfo\s*\]::new\(\s*)" +
+        @"(?<file>'[^']*'|""[^""$`]*"")\s*,\s*(?<args>'[^']*'|""(?:[^""`]|`.)*"")\s*\)?";
+    private const string StartInfoMember = @"(?i)\$(?<name>\w+)\s*\.\s*(?:FileName|Arguments|ArgumentList|Environment\w*)\b";
+
+    private sealed record StartInfoRead(int At, int End, string File, string Arguments);
+
+    private static Dictionary<string, StartInfoRead> StartInfos(string command)
+    {
+        var infos = new Dictionary<string, StartInfoRead>(StringComparer.OrdinalIgnoreCase);
+        if (command.IndexOf("ProcessStartInfo", StringComparison.OrdinalIgnoreCase) < 0)
+        {
+            return infos;
+        }
+
+        var changed = Ps.RxMatches(command, StartInfoMember).Select(m => m.Groups["name"].Value)
+            .Concat(Ps.RxMatches(command, RefVariable).Select(m => m.Groups["name"].Value)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (Match m in Ps.RxMatches(command, StartInfoNew))
+        {
+            var name = m.Groups["name"].Value;
+            if (!changed.Contains(name) && !SetOtherwise(command, name) &&
+                // Quoted text counts here, as it does for the start reading: a here-string body may run.
+                Ps.RxMatches(command, Assignment).Count(a => a.Groups["name"].Value.Equals(name, StringComparison.OrdinalIgnoreCase)) == 1)
+            {
+                infos[name] = new StartInfoRead(m.Index, m.Index + m.Length, m.Groups["file"].Value, m.Groups["args"].Value);
+            }
+        }
+
+        return infos;
+    }
+
+    // The words of a start-information argument text: quotes and backtick escapes undone, a word
+    // holding a value the guard cannot read written as $expr.
+    private static List<string> InfoArguments(string text, Dictionary<string, string?> values)
+    {
+        var body = text.Length >= 2 ? text[1..^1] : text;
+        if (text.StartsWith('"'))
+        {
+            body = Ps.Replace(body, @"`(.)", "$1");
+        }
+
+        var words = new List<string>();
+        foreach (Match w in Ps.RxMatches(body, @"""[^""]*""|'[^']*'|\S+"))
+        {
+            var word = w.Value.Trim('"', '\'');
+            words.Add(word.IndexOf('$') < 0 ? word : ResolvedWord("\"" + word + "\"", values) is { } known && known.IndexOf('$') < 0 ? known : "$expr");
+        }
+
+        return words;
+    }
+
     private static IEnumerable<string> StartedArguments(string word, Dictionary<string, string?> values)
     {
         foreach (var part in TopLevelParts(word))

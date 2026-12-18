@@ -463,6 +463,7 @@ public static class ShellParser
         var q = '\0'; // '\'' single, '$' ANSI-C, '"' double; '\0' outside quotes
         var at = -1;
         var from = 0;
+        var lastBacktick = s.LastIndexOf('`');
 
         int Base() => frames.Count == 0 || frames[^1].Kind != '{' ? -1 : frames[^1].Open;
 
@@ -527,7 +528,9 @@ public static class ShellParser
                         from = j + 1;
                     }
                 }
-                else if (c == '`')
+                // A backtick no later backtick closes opens nothing: bash refuses the text and runs
+                // none of it (a PowerShell escape such as `? read the bash way, gate of 2026-12-18).
+                else if (c == '`' && j < lastBacktick)
                 {
                     frames.Add(('`', at, from, 0, 0));
                     q = '\0';

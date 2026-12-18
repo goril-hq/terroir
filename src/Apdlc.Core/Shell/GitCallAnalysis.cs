@@ -579,7 +579,14 @@ public static class GitCallAnalysis
         }
 
         // A closing code-span backtick or punctuation after the verb is not part of it.
+        // A word of punctuation alone (git '.', a comma) names no command, built-in or alias: git
+        // refuses it (gate of 2026-12-18).
         var verb = Ps.Replace(words[k], @"[`)\].,;:]+$", "");
+        if (verb == "" && Ps.CMatch(words[k], @"^[.,;:]+$"))
+        {
+            verb = words[k];
+        }
+
         return verb == "" || Dynamic(verb)
             ? new GitCall(null, [], "git with a verb in a variable: it cannot be read before it runs.") { Settings = settings }
             : new GitCall(verb.ToLowerInvariant(), words.Skip(k + 1).ToList(), null) { Settings = settings };

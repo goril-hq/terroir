@@ -88,9 +88,20 @@ public class PsIndirectionTests
     }
 
     [Fact]
-    public void Rewrite_refuses_a_function_passing_its_arguments_on()
+    public void Rewrite_reads_a_function_that_only_forwards_to_one_program()
     {
-        PsIndirection.Rewrite("function g { git @args }; g push origin HEAD", out var unreadable);
+        var rewritten = PsIndirection.Rewrite("function g { git @args }; g push origin HEAD", out var unreadable);
+        Assert.Null(unreadable);
+        Assert.Contains("& git push origin HEAD", rewritten);
+    }
+
+    [Theory]
+    [InlineData("function g { & $x @args }; g push origin HEAD")]
+    [InlineData("function g { git @args; Get-Date }; g push origin HEAD")]
+    [InlineData("function g { git @args }; function g { Get-Date }; g push origin HEAD")]
+    public void Rewrite_refuses_a_function_passing_its_arguments_on(string command)
+    {
+        PsIndirection.Rewrite(command, out var unreadable);
         Assert.NotNull(unreadable);
         Assert.Contains("cannot be read before it runs", unreadable);
     }
@@ -329,7 +340,9 @@ public class PsIndirectionTests
     [InlineData("$a = 'push'; g $a origin", "git 'push' origin")]
     [InlineData("$a = 'push'; g @a", "git 'push'")]
     [InlineData("g @a", "git 'value'")]
-    [InlineData("$a = 'push','origin'; git @a", "git $a")]
+    [InlineData("$a = 'push','origin'; git @a", "git 'push' 'origin'")]
+    [InlineData("$a = @('status'); $a[0] = 'push'; git @a", "git $a")]
+    [InlineData("foreach ($a in @(@('fetch'), @('push', 'origin'))) { git @a }", "git 'push' 'origin'")]
     [InlineData("g (Get-Verb) origin", "git 'value' origin")]
     [InlineData("& $env:G (Get-Verb) origin", "git $expr origin")]
     [InlineData("Set-Item $p { x }; Get-Date push", "git push")]

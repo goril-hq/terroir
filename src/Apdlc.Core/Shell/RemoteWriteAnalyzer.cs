@@ -12,7 +12,7 @@ namespace Apdlc.Core.Shell;
 /// runs text nobody can read first, and which scripts it may run, to be scanned. One instance per
 /// command; its state is the guard's script-scope state, set in the same order.
 /// </summary>
-public sealed class RemoteWriteAnalyzer(Func<string, string?> resolve)
+public sealed partial class RemoteWriteAnalyzer(Func<string, string?> resolve)
 {
     private static readonly string[] ReadOnlyCommandsBase =
     [
@@ -880,6 +880,37 @@ public sealed class RemoteWriteAnalyzer(Func<string, string?> resolve)
 
     // node -c or --check parses its script without running it (node's documentation). Only that
     // exact form: a preload (--require), another option or an argument after the script is a run.
+    private static readonly string[] ShellTextRunners = ["pwsh", "powershell", "bash", "sh", "zsh", "dash", "ksh"];
+
+    // A text that runs text of its own: what it calls cannot be told from where the file is named (a
+    // backtick too in a POSIX shell's text, checked where this is used: there it runs a command).
+    private const string RunsOwnText =
+        @"(?i)\b(?:iex|Invoke-Expression|Invoke-Command|icm|Start-Process|saps|start|source|eval|exec|xargs)\b|scriptblock|\bCreate\x28|\|\s*(?:pwsh|powershell|bash|sh|zsh|cmd)\b";
+
+    // The text a shell is given with -c or -Command (its last word after the option, quotes removed);
+    // null for any other call (-File, -EncodedCommand, a script).
+    private static string? ShellText(List<string> words)
+    {
+        var at = words.FindIndex(1, w => Ps.CMatch(w, @"(?i)^-(?:c|command|com|comm|comma|comman)$"));
+        if (at < 0 || at == words.Count - 1)
+        {
+            return null;
+        }
+
+        // Every word after the option is read (a text the parse split, the positional words after it).
+        var text = string.Join(" ", words.Skip(at + 1));
+        return text.Length >= 2 && text[0] is '"' or '\'' && text[^1] == text[0] ? text[1..^1] : text;
+    }
+
+    // Whether a shell text calls a written file: its name or variable in a call position (a statement
+    // start, after & or ., after -File).
+    private bool CallsWritten(Writer w, string text)
+    {
+        const string Call = @"(?i)(?:^|[;&|{\x28\n]\s*|[&.]\s+|-File\s+)[""']?[^\s'"";|&]*?";
+        return w.Leaves.Any(l => Ps.Match(text, Call + Regex.Escape(l) + @"(?![\w.-])")) ||
+            w.Vars.Concat(w.Under.Select(u => u.Var)).Any(v => Ps.Match(text, Call + @"\\?\$\{?" + Regex.Escape(v) + @"(?!\w)"));
+    }
+
     private static bool SyntaxCheckOnly(RunWords c) =>
         c.Cmd == "node" && c.Words.Count == 3 && c.Words[1] is "-c" or "--check";
 
@@ -1850,6 +1881,15 @@ public sealed class RemoteWriteAnalyzer(Func<string, string?> resolve)
                     return true;
                 }
 
+                // A shell given a text (pwsh -Command "...", bash -c "..."): the file runs from it only
+                // where the text calls it, unless the text runs text of its own (gate of 2026-12-18:
+                // pwsh -Command "$t = Get-Content '$n.ps1'; Set-Content '$n.ps1' $t" reads and writes it).
+                if (Ps.In(c.Cmd, ShellTextRunners) && ShellText(c.Words) is { } inner && !Ps.Match(inner, RunsOwnText) &&
+                    (Ps.In(c.Cmd, ["pwsh", "powershell"]) || inner.IndexOf('`') < 0))
+                {
+                    return CallsWritten(w, inner) || feedsShell.Contains(u);
+                }
+
                 if (Ps.In(c.Cmd, RunnerCommands) && !SyntaxCheckOnly(c) && c.Words.Skip(1).Any(Hit))
                 {
                     return true;
@@ -2426,6 +2466,53 @@ public sealed class RemoteWriteAnalyzer(Func<string, string?> resolve)
     }
 
     // The index of the ) closing the ( at `open`, quotes and nested parentheses skipped; -1 if none.
+    // The header of an arithmetic for loop (for ((i=1; i<$n; i++))) is one expression: its
+    // semicolons end no statement, so i<$n is no program word (gate of 2026-12-18). A substitution
+    // inside it ($(...)) is kept whole and read as one.
+    internal static string ArithmeticFor(string command)
+    {
+        if (!command.Contains("((", StringComparison.Ordinal) || !command.Contains("for", StringComparison.Ordinal))
+        {
+            return command;
+        }
+
+        var text = command.ToCharArray();
+        foreach (Match m in Ps.RxMatches(command, @"(?m)(?:^|[;&|\x28{]\s*|\b(?:do|then|else)\s+)for\s*\x28\x28"))
+        {
+            var depth = 0;
+            for (var i = m.Index + m.Length; i < text.Length; i++)
+            {
+                if (text[i] == '$' && i + 1 < text.Length && text[i + 1] == '(')
+                {
+                    var close = SubstitutionEnd(text, i + 1);
+                    if (close < 0)
+                    {
+                        break;
+                    }
+
+                    i = close;
+                }
+                else if (text[i] == '(')
+                {
+                    depth++;
+                }
+                else if (text[i] == ')')
+                {
+                    if (depth-- == 0)
+                    {
+                        break;
+                    }
+                }
+                else if (text[i] == ';' && depth == 0)
+                {
+                    text[i] = ' ';
+                }
+            }
+        }
+
+        return new string(text);
+    }
+
     private static int SubstitutionEnd(char[] text, int open)
     {
         var depth = 0;
@@ -2460,7 +2547,7 @@ public sealed class RemoteWriteAnalyzer(Func<string, string?> resolve)
 
     private (List<string> Scripts, List<string> Resolved, string? Unreadable) PosixRuns(string command, int depth)
     {
-        command = ArithmeticAsCommand(command);
+        command = ArithmeticFor(ArithmeticAsCommand(command));
         var scripts = new List<string>();
         var resolved = new List<string>();
         List<string> stages;
@@ -2519,6 +2606,9 @@ public sealed class RemoteWriteAnalyzer(Func<string, string?> resolve)
         }
 
         var vars = new Dictionary<string, string>(StringComparer.Ordinal);
+        // The programs located by name (PosixProgramLeaves) and the loops over plain names.
+        Dictionary<string, string>? leaves = null;
+        Dictionary<string, List<string>>? loops = null;
         // The names whose value is a command's output (p=$(printf git), p="$(...)", or a copy of one,
         // q="$p"): a program word through one is known only when it runs (decision D1).
         var substituted = new HashSet<string>(StringComparer.Ordinal);
@@ -2601,8 +2691,9 @@ public sealed class RemoteWriteAnalyzer(Func<string, string?> resolve)
             // each as $__apdlc_subN__, so the raw-word checks below see them. A program word that
             // holds one (g$(printf it) push) is built at run time.
             var written = formText;
+            // A subshell opening on an assignment ((f=$(grep -l x .); echo $f)) assigns: no program word.
             if (written != stage && Unwrapped(StageRunWords(Unkeyworded(written, bash: true))).Words is [var first, ..] &&
-                first.Contains("__apdlc_sub", StringComparison.Ordinal))
+                first.Contains("__apdlc_sub", StringComparison.Ordinal) && !Ps.CMatch(first, @"^\(+[A-Za-z_]\w*="))
             {
                 return (scripts, resolved, "a program whose name is built at run time: it cannot be read before it runs.");
             }
@@ -2671,6 +2762,28 @@ public sealed class RemoteWriteAnalyzer(Func<string, string?> resolve)
             // A program held in a variable assigned from a command's output (p=$(printf git); $p push):
             // its name is known only when it runs. A read passes ($p status after p=$(command -v git)),
             // any other call is refused (decision D1).
+            // A program located by its written name (MSB=$(vswhere ... -find '...\MSBuild.exe' | head -1);
+            // "$MSB" x.sln), or a loop variable over plain names (for c in py node; do $c --version):
+            // read as a call of that name, or of each (gate of 2026-12-18).
+            if (Dynamic(c.Words[0]) && ProgramVariable(c.Words[0]) is { } held)
+            {
+                if ((leaves ??= PosixProgramLeaves(command)).TryGetValue(held, out var leaf))
+                {
+                    resolved.Add(string.Join(" ", [leaf, .. c.Words.Skip(1).Select(w => Resolve(w) ?? w)]));
+                    continue;
+                }
+
+                if (!vars.ContainsKey(held) && (loops ??= PosixLoopWords(command)).TryGetValue(held, out var names))
+                {
+                    foreach (var name in names)
+                    {
+                        resolved.Add(string.Join(" ", [name, .. c.Words.Skip(1).Select(w => Resolve(w) ?? w)]));
+                    }
+
+                    continue;
+                }
+            }
+
             if (substituted.Count > 0 && Dynamic(c.Words[0]) && NamesAny(c.Words[0], substituted))
             {
                 if (!ReadGitCall(c.Words.Skip(1).ToList()))
@@ -2791,6 +2904,19 @@ public sealed class RemoteWriteAnalyzer(Func<string, string?> resolve)
                     var shellAt = raw.FindIndex(r => CommandName(Dequote(r)) == c.Cmd);
                     var flagAt = shellAt < 0 ? -1 : raw.FindIndex(shellAt + 1, r => Ps.CMatch(Dequote(r), "^-[a-z]*c[a-z]*$"));
                     var text = flagAt < 0 || flagAt + 1 >= raw.Count ? null : raw[flagAt + 1];
+                    // A double-quoted text whose only expansions are variables the command sets to
+                    // literals is that literal (bash -c "until [ -s '$F' ]; do sleep 10; done", gate of 2026-12-18).
+                    if (text is not null && HoldsExpansion(text) && Ps.CMatch(text, @"^""[^""\\`]*""$") && !NamesAny(text, substituted) &&
+                        !text.Contains("$(", StringComparison.Ordinal) && ResolveExact(text[1..^1], vars) is { } literalText)
+                    {
+                        if (InnerText(literalText, depth, scripts, resolved, out _) is { } innerLiteral)
+                        {
+                            return (scripts, resolved, innerLiteral);
+                        }
+
+                        continue;
+                    }
+
                     if (text is null ? Dynamic(args[dashC + 1]) : HoldsExpansion(text))
                     {
                         return (scripts, resolved, $"{c.Cmd} -c with a text built at run time: it cannot be read before it runs.");

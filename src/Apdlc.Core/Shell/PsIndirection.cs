@@ -46,7 +46,24 @@ public static partial class PsIndirection
 
     // A body that passes on what it was given: $args, $input, the bound parameters, any splat
     // (@args, @a), or a parameter taking the remaining arguments.
-    private const string PassesArguments = @"(?i)[$@](?:args|input|PSBoundParameters)\b|@\w+|ValueFromRemainingArguments";
+    private const string PassesArguments = @"(?i)[$@](?:args|input|PSBoundParameters)\b|ValueFromRemainingArguments";
+
+    // A splat at a word start (a mail address or an XPath step is none), outside quoted text.
+    private const string Splat = @"(?<![^\s;|{(,=])@\w+";
+
+    // Whether a function or script block body passes on what it was given: $args, $input, the bound
+    // parameters anywhere, or a splat outside quoted text (gate of 2026-12-18: t@t in a mail
+    // address and [@xsi:type] in an XPath string pass nothing on).
+    internal static bool PassesOn(string text)
+    {
+        if (Ps.Match(text, PassesArguments))
+        {
+            return true;
+        }
+
+        var quoted = QuotedMask(text);
+        return Ps.RxMatches(text, Splat).Any(m => !quoted[m.Index]);
+    }
 
     // Definitions the guard does not read exactly (decision D1 rulings, 2026-12-16): an item cmdlet
     // in any call form (behind & or ., module-qualified, quoted) whose path names the alias: or
@@ -76,8 +93,12 @@ public static partial class PsIndirection
     // switch, catch, trap).
     private const string BindsItem =
         @"(?i)(?:(?<![\w-])(?:ForEach-Object|%|foreach|Where-Object|\?|where)(?:\s+-(?:Process|FilterScript|Begin|End))?\s*|\b(?:switch|catch|trap)\b[^{};]*)$";
+    // Filters between the listing and the block pass its items on unchanged: Where-Object with a block
+    // of its own (no nested block), Sort-Object by plain names (gate of 2026-12-18).
     private const string ListingFeed =
-        @"(?i)(?:^|[;\r\n{(])\s*(?:Get-ChildItem|gci|ls|dir)(?![\w-])(?<words>[^;\r\n|{}()$`+]*)\|\s*(?:ForEach-Object|%|foreach)(?:\s+-Process)?\s*$";
+        @"(?i)(?:^|[;\r\n{(])\s*(?:Get-ChildItem|gci|ls|dir)(?![\w-])(?<words>[^;\r\n|{}()$`+]*)" +
+        @"(?:\|\s*(?:Where-Object|where|\?)\s*\{[^{}]*\}\s*|\|\s*(?:Sort-Object|sort)(?![\w-])[^;\r\n|{}()$`+@]*)*" +
+        @"\|\s*(?:ForEach-Object|%|foreach)(?:\s+-Process)?\s*$";
     private const string EnvironmentWrite = @"(?i)\$env:(?<name>\w+)\s*[+*/%?-]?=(?!=)|(?<![$\w])env:[\\/]?(?<name>\w+)";
     private const string ListingForeach = @"(?i)\bforeach\s*\(\s*\$(?<name>\w+)\s+in\s+(?:Get-ChildItem|gci|ls|dir)(?![\w-])";
     private const string DriveVariable = @"(?i)\$\{?(?:alias|function):";
@@ -106,6 +127,30 @@ public static partial class PsIndirection
 
     // Variables that hold a file-system location whatever the command did before them.
     private static readonly string[] FileVariables = ["PSScriptRoot", "HOME", "PWD"];
+
+    // The environment's folders: a path under one, when the command does not write it, is on the file system.
+    private static readonly string[] FolderVariables =
+        ["TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "ProgramData", "ProgramFiles", "ProgramW6432", "windir", "SystemRoot",
+         "PUBLIC", "ALLUSERSPROFILE", "CommonProgramFiles", "HOMEDRIVE"];
+
+    // A path that starts with a variable: $name, ${name}, $env:NAME, ${env:NAME}, then a separator, a closing quote or nothing.
+    private const string RootVariable = @"(?i)^\$(?:\{(?<env>env:)?(?<name>\w+)\}|(?<env>env:)?(?<name>\w+))(?=[\\/""]|$)";
+
+    private const int MaxRootDepth = 6;
+
+    /// <summary>
+    /// The value of <c>($s -replace 'a', 'b')</c> when $s holds a literal and the pattern is a plain
+    /// word (letters, digits, - and _): the literal with the word replaced; null otherwise.
+    /// </summary>
+    internal static string? ReplacedLiteral(string expression, Dictionary<string, string?> values) =>
+        Ps.RxMatch(expression.Trim(), ReplacedPath) is { Success: true } m && values.TryGetValue(m.Groups["name"].Value, out var original) &&
+        original is not null
+            ? Regex.Replace(original, Regex.Escape(m.Groups["from"].Value), m.Groups["to"].Value.Replace("$", "$$", StringComparison.Ordinal),
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100))
+            : null;
+
+    // A variable with one plain word (letters, digits, - and _) replaced by another: ($s -replace 'a', 'b').
+    private const string ReplacedPath = @"(?i)^\(\s*\$(?<name>\w+)\s+-[ic]?replace\s+'(?<from>[\w-]+)'\s*,\s*'(?<to>[\w.-]*)'\s*\)$";
 
     // A call that makes a new temporary file and gives it.
     private const string TemporaryFile = @"(?i)^(?:New-TemporaryFile|\[(?:System\.)?IO\.Path\]::GetTempFileName\(\s*\))$";
@@ -139,8 +184,9 @@ public static partial class PsIndirection
     private const string BracedAssignment = @"(?i)\$\{(?:\w+:)?(?<name>\w+)\}\s*[+*/%-]?=(?!=)";
     private const string CommonVariableParameter =
         @"(?i)\s-(?:OutVariable|ov|ErrorVariable|ev|WarningVariable|wv|InformationVariable|iv|PipelineVariable|pv)\s*:?\s*['""]?\+?(?<name>\w+)";
+    // A folder or file named gv in a path (C:\x\gv, gv.txt) is no call (gate of 2026-12-18).
     private const string VariableObject =
-        @"(?i)(?<![\w$-])(?:Get-Variable|gv)(?![\w-])|PSVariable|\$ExecutionContext\b";
+        @"(?i)(?<![\w$\\/.-])(?:Get-Variable|gv)(?![\w.-])|PSVariable|\$ExecutionContext\b";
     private const string VariableDrive = @"(?i)\bvariable:[\\/]?(?<name>\w+)";
     private const string VariableName = @"(?i)\$(?:\w+:)?(?<name>\w+)";
     private const string PlainName = @"^\w+$";
@@ -451,6 +497,65 @@ public static partial class PsIndirection
     // A word as the literal it is: a bare name or path, or a literal expression; null otherwise.
     private static string? Literal(string word) => Ps.CMatch(word, BareWord) ? word : StaticString(word);
 
+    // The body of a function that passes what it is given to one program: the program written out
+    // (a name, a literal path), words the guard reads, @args, then at most a redirection of a stream
+    // and output formatting.
+    private const string ForwarderBody =
+        @"(?i)^\s*&?\s*(?<program>[\w.\\/:-]+|'[^']*'|""[^""$`]*"")(?<words>(?:\s+(?:[\w.:\\/-]+|'[^']*'|\$\w+))*)\s+@args" +
+        @"(?:\s+\d?>&?\d?(?:\$null)?)*(?:\s*\|\s*(?:Out-String|Out-Null|Out-Host)(?:\s+-\w+)*)*\s*$";
+
+    // The forwarding functions read as the call they make: their name with the text that replaces it.
+    private static Dictionary<string, string> Forwarders(string command, IReadOnlySet<string> functions)
+    {
+        var forwarders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (functions.Count == 0)
+        {
+            return forwarders;
+        }
+
+        var values = VariableValues(command);
+        var defined = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (Match m in Ps.RxMatches(command, FunctionDefinition))
+        {
+            var name = m.Groups["name"].Value;
+            defined[name] = defined.GetValueOrDefault(name) + 1;
+            var open = SkipBlanks(command, m.Index + m.Length);
+            if (!functions.Contains(name) || open >= command.Length || command[open] != '{' || Closing(command, open) is not (var close and > 0) ||
+                Ps.RxMatch(command[(open + 1)..close], ForwarderBody) is not { Success: true } body)
+            {
+                continue;
+            }
+
+            var words = new List<string>();
+            foreach (Match w in Ps.RxMatches(body.Groups["words"].Value, @"'[^']*'|\S+"))
+            {
+                if (w.Value.StartsWith('$') && !(values.TryGetValue(w.Value[1..], out var held) && held is not null))
+                {
+                    words = null;
+                    break;
+                }
+
+                words.Add(w.Value.StartsWith('$') ? Quoted(values[w.Value[1..]]!) : w.Value);
+            }
+
+            if (words is not null)
+            {
+                forwarders[name] = "& " + body.Groups["program"].Value + (words.Count > 0 ? " " + string.Join(' ', words) : "");
+            }
+        }
+
+        // A name defined twice is no forwarder the guard can pin down.
+        foreach (var (name, count) in defined)
+        {
+            if (count > 1)
+            {
+                forwarders.Remove(name);
+            }
+        }
+
+        return forwarders;
+    }
+
     /// <summary>
     /// The names of the <c>function</c> and <c>filter</c> definitions whose body passes on what it was
     /// given (<c>$args</c>, <c>@args</c>, <c>$input</c>, <c>$PSBoundParameters</c>), case-insensitive.
@@ -476,7 +581,7 @@ public static partial class PsIndirection
 
             var end = Closing(command, at);
             var text = command[(m.Index + m.Length)..(end < 0 ? command.Length : end)];
-            if (Ps.Match(text, PassesArguments))
+            if (PassesOn(text))
             {
                 names.Add(m.Groups["name"].Value);
             }
@@ -613,6 +718,13 @@ public static partial class PsIndirection
             return true;
         }
 
+        // A copy or a move to a file-system path defines nothing, whatever its source: across
+        // providers it fails (gate of 2026-12-18).
+        if (TakesTwo(call) && Destination(words) is { } destination && facts.IsFileSystemPath(destination))
+        {
+            return false;
+        }
+
         var judged = certain ? paths : candidates;
         return judged.Any(p => Ps.Match(p, DriveName) || facts.Risky(p, call.Index) || call.Index > facts.MovedAt && !facts.IsRooted(p));
     }
@@ -705,14 +817,25 @@ public static partial class PsIndirection
         private readonly HashSet<string> _listingVariables;
         private readonly HashSet<string> _assigned;
         private readonly HashSet<string> _environment;
+        private readonly HashSet<string> _touched = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> _loops = new(StringComparer.OrdinalIgnoreCase);
         private readonly string _command;
         private bool[]? _quoted;
 
         public PathFacts(string command)
         {
             _command = command;
-            _values = VariableValues(command);
-            _assigned = Ps.RxMatches(command, Assignment).Select(m => m.Groups["name"].Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _values = VariableValues(command, _touched);
+            foreach (Match loop in Ps.RxMatches(command, ForeachVariable))
+            {
+                var name = loop.Groups["name"].Value;
+                if (ForeachList(command, loop) is { } list && !_loops.TryAdd(name, list))
+                {
+                    _loops[name] = "";
+                }
+            }
+
+            _assigned = Assignments(command).Select(m => m.Groups["name"].Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
             _environment = Ps.RxMatches(command, EnvironmentWrite).Select(m => m.Groups["name"].Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
             _sources = VariableSources(command);
             var listings = Ps.RxMatches(command, ListingCmdlet);
@@ -758,6 +881,13 @@ public static partial class PsIndirection
 
             var body = word.Length >= 2 && word[0] == '"' && word[^1] == '"' ? word[1..^1] : word;
             if (Ps.Matches(body, OtherDrive) is { Success: true } other && !Ps.Match(other.Value, DriveName))
+            {
+                return false;
+            }
+
+            // A path whose first part is a drive letter or a known folder of the environment, through
+            // the variables the command sets: a file-system path whatever follows (gate of 2026-12-18).
+            if (FileSystemRoot(word, 0))
             {
                 return false;
             }
@@ -834,6 +964,88 @@ public static partial class PsIndirection
         // A word's literal value, the variables the command sets to a literal put in place; null otherwise.
         public string? Resolved(string word) => ResolvedWord(word, _values);
 
+        /// <summary>Whether a path word is on the file system for sure (FileSystemRoot).</summary>
+        public bool IsFileSystemPath(string word) => FileSystemRoot(word, 0);
+
+        // Whether a path word starts on a drive letter or on a known folder of the environment the
+        // command does not write ($env:TEMP, $env:USERPROFILE), directly or through a variable the
+        // command assigns once from such a path, or a foreach variable over a list of them.
+        private bool FileSystemRoot(string word, int depth)
+        {
+            var text = word.Trim();
+            if (depth > MaxRootDepth || text.Length == 0)
+            {
+                return false;
+            }
+
+            if (Ps.Matches(text, SafeJoin) is { Success: true } join)
+            {
+                return FileSystemRoot(join.Groups["first"].Value, depth + 1);
+            }
+
+            // A literal path with a plain word replaced in it (($s -replace 'old', 'new')): the result.
+            if (Ps.RxMatch(text, ReplacedPath) is { Success: true } replaced &&
+                _values.TryGetValue(replaced.Groups["name"].Value, out var original) && original is not null)
+            {
+                var result = Regex.Replace(original, Regex.Escape(replaced.Groups["from"].Value), replaced.Groups["to"].Value.Replace("$", "$$", StringComparison.Ordinal),
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+                return Ps.Match(result, @"^[A-Za-z]:[\\/]");
+            }
+
+            if (text[0] is '"' or '\'')
+            {
+                text = text[1..];
+            }
+
+            if (Ps.Match(text, @"^[A-Za-z]:[\\/]"))
+            {
+                return true;
+            }
+
+            if (Ps.RxMatch(text, RootVariable) is not { Success: true } v)
+            {
+                return false;
+            }
+
+            var name = v.Groups["name"].Value;
+            if (v.Groups["env"].Success)
+            {
+                return Ps.In(name, FolderVariables) && !_environment.Contains(name);
+            }
+
+            if (_values.TryGetValue(name, out var literal) && literal is not null)
+            {
+                return Ps.Match(literal, @"^[A-Za-z]:[\\/]");
+            }
+
+            if (_touched.Contains(name))
+            {
+                // A foreach variable, set no other way: over a list of such paths.
+                return _loops.TryGetValue(name, out var list) && !_assigned.Contains(name) && RootedList(list, depth + 1);
+            }
+
+            return Assigned(_command, name) is { } source && (FileSystemRoot(source, depth + 1) || RootedList(source, depth + 1));
+        }
+
+        // Whether every item of a list (a, b or @(a, b), or a variable assigned once to one) is such a path.
+        private bool RootedList(string list, int depth)
+        {
+            var text = list.Trim();
+            if (Ps.RxMatch(text, @"^\$(?<name>\w+)$") is { Success: true } held)
+            {
+                return depth <= MaxRootDepth && !_touched.Contains(held.Groups["name"].Value) &&
+                    Assigned(_command, held.Groups["name"].Value) is { } source && RootedList(source, depth + 1);
+            }
+
+            if (text.StartsWith("@(", StringComparison.Ordinal) && Closing(text, 1) == text.Length - 1)
+            {
+                text = text[2..^1];
+            }
+
+            var items = SplitTopLevel(text.Replace('\n', ',').Replace('\r', ',')).Select(i => i.Trim()).Where(i => i.Length > 0).ToList();
+            return items.Count > 1 && items.All(i => FileSystemRoot(i, depth));
+        }
+
         // How an item path word may name the program search path on the environment drive (B2): 0 it
         // cannot, 1 PATH or PATHEXT written out, 2 the module path, the drive itself, or a name the guard
         // cannot read (computed, a variable the command sets to what it cannot read, the pipeline's
@@ -862,6 +1074,13 @@ public static partial class PsIndirection
 
             var body = word.Length >= 2 && word[0] == '"' && word[^1] == '"' ? word[1..^1] : word;
             if (Ps.Matches(body, OtherDrive) is { Success: true } other && !Ps.Match(other.Value, EnvironmentDrive))
+            {
+                return 0;
+            }
+
+            // On a drive letter or a known folder of the environment, through the variables the
+            // command sets (FileSystemRoot): no environment item (gate of 2026-12-18).
+            if (FileSystemRoot(word, 0))
             {
                 return 0;
             }
@@ -977,7 +1196,7 @@ public static partial class PsIndirection
     private static Dictionary<string, string?> VariableSources(string command)
     {
         var sources = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        foreach (Match m in Ps.RxMatches(command, Assignment))
+        foreach (Match m in Assignments(command))
         {
             var name = m.Groups["name"].Value;
             sources[name] = sources.ContainsKey(name) || m.Groups["op"].Value != "=" ? null : StatementRest(command, m.Index + m.Length, MaxCallText);
@@ -1056,13 +1275,23 @@ public static partial class PsIndirection
     private static string RewriteOnce(string command, out string? unreadable)
     {
         unreadable = null;
+
+        // Code taken from script files on disk is read as those files (PsFileCode, the user's ruling
+        // of 2026-12-18).
+        command = FileCode(command);
         var aliases = Aliases(command);
         var functions = ArgsFunctions(command);
+
+        // A function that only passes what it is given to one program written out (function f {
+        // & powershell.exe -File $u @args }): each call of it is read as that program's call
+        // (gate of 2026-12-18).
+        var forwarders = Forwarders(command, functions);
+        functions = functions.Where(f => !forwarders.ContainsKey(f)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         // The provider and script APIs run what the guard cannot read, whatever they define (I-7: their
         // own reason). A definition whose body the guard cannot read is refused (round 4): the call
         // site sees only the arguments it is given. Any other definition is judged at the call site
         // (CallSiteReading, rulings D-a to D-c).
-        if (Ps.Matches(command, ScriptApi).Success || DynamicApiMember(command))
+        if (ScriptApiAt(command, QuotedMask(command)) >= 0 || DynamicApiMember(command))
         {
             unreadable = "a command that uses the PowerShell provider or script API (InvokeProvider, SessionState, InvokeCommand, [scriptblock]::Create, .Invoke(), or a member reached through a computed name): what it runs or defines cannot be read before it runs. Run the command itself.";
             return command;
@@ -1103,12 +1332,19 @@ public static partial class PsIndirection
             return program;
         }
 
-        // The call operator on a parenthesised expression or a script block.
+        // The call operator on a parenthesised expression or a script block; in quoted text or a
+        // comment it is text (gate of 2026-12-18).
+        bool[]? callQuoted = null;
         foreach (Match m in Ps.RxMatches(command, ExpressionCall))
         {
             if (why is not null)
             {
                 break;
+            }
+
+            if ((callQuoted ??= QuotedMask(command))[m.Index])
+            {
+                continue;
             }
 
             var open = m.Groups["open"].Index;
@@ -1121,7 +1357,7 @@ public static partial class PsIndirection
 
             if (command[open] == '{')
             {
-                if (Ps.Match(command[(open + 1)..close], PassesArguments))
+                if (PassesOn(command[(open + 1)..close]))
                 {
                     why ??= "a script block that passes its arguments on to what it calls, run with the call operator: it cannot be read before it runs. Call the program itself.";
                 }
@@ -1146,6 +1382,11 @@ public static partial class PsIndirection
             {
                 // & (Join-Path $dir 'build.ps1'), its folder a literal: that path (gate of 2026-12-18).
                 edits.Add((m.Index, end - m.Index, Spelled(joined)));
+            }
+            else if (ReplacedLiteral(command[open..end], joinValues ??= VariableValues(command)) is { } replaced)
+            {
+                // & ($s -replace 'old', 'new'), $s a literal: the path it makes (gate of 2026-12-18).
+                edits.Add((m.Index, end - m.Index, Spelled(replaced)));
             }
             else if (!ReadsGit(command, end) && !Ps.CMatch(command[open..end], SplicedLiteral) && JoinPathLeaf(command[open..end]) is null)
             {
@@ -1215,9 +1456,15 @@ public static partial class PsIndirection
 
         // Command words: a name the command defines as an alias, or a function that passes its
         // arguments on.
-        foreach (Match m in aliases.Count > 0 || functions.Count > 0 ? Ps.RxMatches(command, CommandWord) : Enumerable.Empty<Match>())
+        foreach (Match m in aliases.Count > 0 || functions.Count > 0 || forwarders.Count > 0 ? Ps.RxMatches(command, CommandWord) : Enumerable.Empty<Match>())
         {
             var name = m.Groups["name"].Value;
+            if (forwarders.TryGetValue(name, out var forwarded))
+            {
+                edits.Add((m.Index, m.Length, forwarded));
+                continue;
+            }
+
             if (!aliases.ContainsKey(name) && !functions.Contains(name))
             {
                 continue;
@@ -1271,7 +1518,7 @@ public static partial class PsIndirection
     /// <c>+=</c>, <c>Set-Variable</c>, two different values), and the call is not a git read. Null when
     /// every such call resolves or reads. A variable the command does not set is not judged here.
     /// </summary>
-    public static string? UnresolvedCall(string command) => UnresolvedCall(command, exemptReads: true);
+    public static string? UnresolvedCall(string command) => UnresolvedCall(FileCode(command), exemptReads: true);
 
     /// <summary>
     /// Why a program word of the command cannot be read, with no read exemption (task 4c, C4): a call
@@ -1282,6 +1529,7 @@ public static partial class PsIndirection
     /// </summary>
     public static string? UnreadProgramWord(string command)
     {
+        command = FileCode(command);
         if (UnresolvedCall(command, exemptReads: false) is { } unresolved)
         {
             return unresolved;
@@ -1309,7 +1557,8 @@ public static partial class PsIndirection
                 end += member.Length;
             }
 
-            if (StaticString(command[open..end]) is null && !Ps.CMatch(command[open..end], SplicedLiteral) && JoinPathLeaf(command[open..end]) is null)
+            if (StaticString(command[open..end]) is null && !Ps.CMatch(command[open..end], SplicedLiteral) && JoinPathLeaf(command[open..end]) is null &&
+                ReplacedLiteral(command[open..end], VariableValues(command)) is null)
             {
                 return "a call operator on an expression the guard cannot read (a computed value, a command's output): it cannot be read before it runs, whatever its arguments. Write the program out in full.";
             }
@@ -1328,10 +1577,11 @@ public static partial class PsIndirection
 
         Dictionary<string, string>? leaves = null;
         HashSet<string>? blocks = null;
+        bool[]? quoted = null;
         foreach (Match m in Ps.RxMatches(command, VariableCall))
         {
             var name = m.Groups["name"].Value;
-            if (!values.TryGetValue(name, out var value))
+            if (!values.TryGetValue(name, out var value) || (quoted ??= QuotedMask(command))[m.Index])
             {
                 continue;
             }
@@ -1339,17 +1589,19 @@ public static partial class PsIndirection
             // A program whose name is written out, from a folder known only when the command runs
             // (PsProgramLeaves, gate of 2026-12-18), is read by that name at the call site.
             var resolved = value is not null && (m.Groups["tail"].Value == "" || Ps.Match(m.Groups["tail"].Value, NameProperty)) ||
-                value is null && m.Groups["tail"].Value == "" && ((leaves ??= ProgramLeaves(command)).ContainsKey(name) ||
-                    (blocks ??= PlainBlockVariables(command)).Contains(name));
+                value is null && (m.Groups["tail"].Value == "" || Ps.Match(m.Groups["tail"].Value, @"(?i)^\.(?:FullName|Path|Source)$")) &&
+                    (leaves ??= ProgramLeaves(command)).ContainsKey(name) ||
+                value is null && m.Groups["tail"].Value == "" && (blocks ??= PlainBlockVariables(command)).Contains(name);
             if (!resolved && !(exemptReads && ReadsGit(command, m.Index + m.Length)))
             {
                 return Unresolved(name);
             }
         }
 
+        // A quoted path whose last part is literal names its program (PathLeaf): read by that name.
         foreach (var (m, _, name) in QuotedCalls(command, values))
         {
-            if (name is not null && !(exemptReads && ReadsGit(command, m.Index + m.Length)))
+            if (name is not null && PathLeaf("\"" + m.Groups["body"].Value + "\"") is null && !(exemptReads && ReadsGit(command, m.Index + m.Length)))
             {
                 return Unresolved(name);
             }
@@ -1399,6 +1651,26 @@ public static partial class PsIndirection
         }
     }
 
+    // The assignments the command makes: an assignment in quoted text or a comment is text (gate of
+    // 2026-12-18: '$p = Get-Photo $j' in a replacement string assigns nothing).
+    private static List<Match> Assignments(string command)
+    {
+        if (_lastAssignments is { } memo && string.Equals(memo.Command, command, StringComparison.Ordinal))
+        {
+            return memo.Matches;
+        }
+
+        var matches = Ps.RxMatches(command, Assignment);
+        bool[]? quoted = matches.Count > 0 ? QuotedMask(command) : null;
+        var kept = matches.Where(m => !quoted![m.Index]).ToList();
+        _lastAssignments = new AssignmentsMemo(command, kept);
+        return kept;
+    }
+
+    private sealed record AssignmentsMemo(string Command, List<Match> Matches);
+
+    private static AssignmentsMemo? _lastAssignments;
+
     // The variables the command assigns: the literal value, or null where the guard cannot read it.
     private static Dictionary<string, string?> VariableValues(string command) => VariableValues(command, null);
 
@@ -1411,7 +1683,7 @@ public static partial class PsIndirection
             return values;
         }
 
-        foreach (Match m in Ps.RxMatches(command, Assignment))
+        foreach (Match m in Assignments(command))
         {
             var name = m.Groups["name"].Value;
             // A double-quoted string of variables set to literals earlier ($f = "$S\x.ps1") is that
@@ -1503,6 +1775,30 @@ public static partial class PsIndirection
         }
     }
 
+    // Where a comment that starts at i ends (its line break, or past #>); i when none starts there.
+    // A # starts one at the start, after a blank or a semicolon; inside a word it is a character.
+    private static int CommentEnd(string s, int i)
+    {
+        if (i > 0 && !(char.IsWhiteSpace(s[i - 1]) || s[i - 1] == ';'))
+        {
+            return i;
+        }
+
+        if (s[i] == '#')
+        {
+            var eol = s.IndexOfAny(['\r', '\n'], i);
+            return eol < 0 ? s.Length : eol;
+        }
+
+        if (s[i] == '<' && i + 1 < s.Length && s[i + 1] == '#')
+        {
+            var close = s.IndexOf("#>", i + 2, StringComparison.Ordinal);
+            return close < 0 ? i : close + 2;
+        }
+
+        return i;
+    }
+
     private static bool[] QuotedMask(string s)
     {
         var mask = new bool[s.Length + 1];
@@ -1512,6 +1808,17 @@ public static partial class PsIndirection
             {
                 i++;
             }
+            else if (CommentEnd(s, i) is var commentEnd && commentEnd > i)
+            {
+                // A comment is no code (gate of 2026-12-18): # at a token start, to the line end;
+                // <# to #>. The line break after it still ends the statement.
+                for (var j = i; j < commentEnd; j++)
+                {
+                    mask[j] = true;
+                }
+
+                i = commentEnd - 1;
+            }
             else if (s[i] == '@' && HereStringClose(s, i) is (var eol, var closer))
             {
                 // A here-string's body is quoted text whatever quotes it holds (task 5c); a
@@ -1520,6 +1827,14 @@ public static partial class PsIndirection
                 // string is: the opener's own line end starts no statement (round 1, I1).
                 for (var j = i + 2; j <= closer; j++)
                 {
+                    // A backtick escapes the next character in a double-quoted body: `$( is text.
+                    if (s[i + 1] == '"' && s[j] == '`' && j < closer)
+                    {
+                        mask[j] = mask[j + 1] = true;
+                        j++;
+                        continue;
+                    }
+
                     if (s[i + 1] == '"' && s[j] == '$' && j + 1 < closer && s[j + 1] == '(' && Closing(s, j + 1) is var close && close > j && close < closer)
                     {
                         MaskInner(s, mask, j + 2, close);
@@ -1538,6 +1853,13 @@ public static partial class PsIndirection
                 end = end < 0 ? s.Length - 1 : end;
                 for (var j = i + 1; j < end; j++)
                 {
+                    if (s[i] == '"' && s[j] == '`' && j + 1 < end)
+                    {
+                        mask[j] = mask[j + 1] = true;
+                        j++;
+                        continue;
+                    }
+
                     // A subexpression inside double quotes runs: it is not quoted text.
                     if (s[i] == '"' && s[j] == '$' && j + 1 < end && s[j + 1] == '(' && Closing(s, j + 1) is var close && close > j && close < end)
                     {

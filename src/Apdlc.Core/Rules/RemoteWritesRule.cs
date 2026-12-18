@@ -595,6 +595,18 @@ public sealed class RemoteWritesRule(RemoteWritePolicy policy, Func<string, stri
                 {
                     return $"{atCallSite} (Read at the call site: a program the guard does not know, or any program once the command can define one, is judged as each guarded program would run the same arguments. Call the program itself.)";
                 }
+
+                // The processes the command starts ([Diagnostics.Process]::Start, a start-information
+                // object, WMI), each judged as the call it makes (gate of 2026-12-18: the start reading
+                // fed only the autonomy rows, so [Diagnostics.Process]::Start('git', 'push') passed here).
+                var (started, _) = PsIndirection.StartedCalls(command);
+                foreach (var call in started)
+                {
+                    if (policy.Check(string.Join(" ", call), shell) is { } asStarted)
+                    {
+                        return $"{asStarted} (Started as a process.)";
+                    }
+                }
             }
 
             if (rewritten != command)
