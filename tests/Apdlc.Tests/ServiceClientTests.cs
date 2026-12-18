@@ -489,6 +489,22 @@ public sealed class ServiceClientTests : IAsyncLifetime
     }
 
     [Fact]
+    public void Door_secret_remove_checks_the_name_before_any_nonce_and_never_echoes_it()
+    {
+        const string typed = "ghp_fakevalue0123456789abcdefghijklmnop";
+        DoorClient.ElevationOverride.Value = true;
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile() });
+
+        var bad = Cli(host, "door", "secret.remove", "--name", typed);
+        var extra = Cli(host, "door", "secret.list", typed);
+
+        Assert.Equal(Program.Usage, bad.Code);
+        Assert.Equal(Program.Usage, extra.Code);
+        Assert.DoesNotContain(typed, bad.Output + bad.Error + extra.Output + extra.Error);
+        Assert.Empty(Directory.GetFiles(NonceFolder()));
+    }
+
+    [Fact]
     public void Door_unelevated_says_to_run_elevated()
     {
         DoorClient.ElevationOverride.Value = false;

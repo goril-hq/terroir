@@ -541,7 +541,7 @@ public static class Service
 
             return SecretWrite(() => store.Remove(name)
                 ? Results.Json(new SecretNames(store.Names().ToArray()), ServiceJson.Default.SecretNames)
-                : Results.Text($"secret {name} is not registered (apdlc secret list names those that are)", "text/plain", statusCode: 404));
+                : Results.Text("that secret is not registered (apdlc secret list names those that are)", "text/plain", statusCode: 404));
         }).WithMetadata(new RouteTier(Tier.Elevated), new DoorOperation("secret.remove"));
 
         app.MapGet("/secrets", async (HttpRequest request) =>
@@ -567,7 +567,7 @@ public static class Service
         {
             return Results.Text(e.Message, "text/plain", statusCode: 400);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or TimeoutException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or TimeoutException or InvalidDataException)
         {
             return Results.Text($"the secret store cannot be written or read: {e.Message}", "text/plain", statusCode: 503);
         }

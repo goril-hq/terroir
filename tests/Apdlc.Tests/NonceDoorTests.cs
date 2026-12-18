@@ -958,8 +958,28 @@ public sealed class NonceRouteTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, removed);
         Assert.Equal(HttpStatusCode.NotFound, again);
-        Assert.Contains("FAKE_A_PAT", againBody);
+        Assert.Contains("not registered", againBody);
+        Assert.DoesNotContain("FAKE_A_PAT", againBody);
         Assert.Contains("\"secrets\":0", (await Get("/health")).Body);
+    }
+
+    [Fact]
+    public async Task Door_secret_routes_on_a_corrupt_store_answer_503_with_the_remedy()
+    {
+        File.WriteAllText(Path.Combine(_dir.Path, "data", "secrets.json"), "{ not json");
+        var body = ValueBody(FakeSecret);
+
+        var (set, setBody) = await Send(HttpMethod.Post, "/secrets?name=FAKE_A_PAT", BodyNonce("secret.set", new() { ["name"] = "FAKE_A_PAT" }, body), body);
+        var (list, listBody) = await Send(HttpMethod.Get, "/secrets", Nonce("secret.list"));
+        var (_, healthBody) = await Get("/health");
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, set);
+        Assert.Contains("removing the file", setBody);
+        Assert.DoesNotContain(FakeSecret, setBody);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, list);
+        Assert.Contains("secrets.json cannot be read", listBody);
+        Assert.Contains("\"secrets\":-1", healthBody);
+        Assert.Equal("{ not json", File.ReadAllText(Path.Combine(_dir.Path, "data", "secrets.json")));
     }
 
     [Theory]

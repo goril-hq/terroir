@@ -20,8 +20,18 @@ public static class Program
     public static int Main(string[] args)
     {
         RegexTimeout.Ensure();
-        return Run(args, Console.In, Console.Out, Console.Error, new SystemHostEnvironment());
+        // apdlc secret set reads its value as bytes: a redirected Console.In decodes with the console's
+        // input code page and keeps a byte order mark, which would become part of the value.
+        var input = args.Length > 0 && args[0] == "secret" ? StdinReader(Console.OpenStandardInput()) : Console.In;
+        return Run(args, input, Console.Out, Console.Error, new SystemHostEnvironment());
     }
+
+    /// <summary>
+    /// Text from raw stdin bytes: a UTF-8 byte order mark is dropped, a UTF-16 one selects UTF-16,
+    /// anything else is strict UTF-8 (an invalid byte throws <see cref="System.Text.DecoderFallbackException"/>).
+    /// </summary>
+    internal static TextReader StdinReader(Stream stdin) =>
+        new StreamReader(stdin, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true), detectEncodingFromByteOrderMarks: true);
 
     public static int Run(string[] args, TextWriter output, TextWriter error, IHostEnvironment host) =>
         Run(args, TextReader.Null, output, error, host);
@@ -430,8 +440,17 @@ public static class Program
         {
             if (allowed is null || args[i] != allowed || i + 1 >= args.Length || !values.TryAdd(allowed[2..], args[++i]))
             {
-                return UsageError(error, $"unexpected argument {args[i]} for {operation}");
+                // A secret operation never echoes an argument: it may be a value typed in the wrong place.
+                return UsageError(error, operation.StartsWith("secret.", StringComparison.Ordinal)
+                    ? $"unexpected argument for {operation}"
+                    : $"unexpected argument {args[i]} for {operation}");
             }
+        }
+
+        // Checked before the name goes into the nonce file and the URL.
+        if (values.TryGetValue("name", out var secretName) && SecretStore.NameProblem(secretName) is { } nameProblem)
+        {
+            return UsageError(error, $"{operation}: {nameProblem}");
         }
 
         if (operation == "audit.read" && !values.ContainsKey("since"))
@@ -479,10 +498,20 @@ public static class Program
         string? value = null;
         if (action == "set")
         {
-            value = SecretStore.Clean(input.ReadToEnd());
+            try
+            {
+                // A byte order mark a reader left in place is not part of the value.
+                value = SecretStore.Clean(input.ReadToEnd().TrimStart('\uFEFF'));
+            }
+            catch (System.Text.DecoderFallbackException)
+            {
+                error.WriteLine($"{ProductInfo.Name}: secret set: the value on stdin is not UTF-8 text (or UTF-16 with a byte order mark)");
+                return Found;
+            }
+
             if (SecretStore.ValueProblem(value) is { } valueProblem)
             {
-                error.WriteLine($"{ProductInfo.Name}: secret set {name}: {valueProblem}; pipe it on stdin (for example from your password manager), never as an argument");
+                error.WriteLine($"{ProductInfo.Name}: secret set: {valueProblem}; pipe it on stdin (for example from your password manager), never as an argument");
                 return Found;
             }
         }
@@ -543,13 +572,13 @@ public static class Program
                     store.Set(name!, value!);
                     break;
                 case "remove" when !store.Remove(name!):
-                    error.WriteLine($"{ProductInfo.Name}: secret {name} is not registered (apdlc secret list names those that are)");
+                    error.WriteLine($"{ProductInfo.Name}: secret remove: that secret is not registered (apdlc secret list names those that are)");
                     return Found;
             }
 
             return WriteSecretDone(output, action, name, store.Names());
         }
-        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException or TimeoutException or InvalidOperationException)
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException or TimeoutException or InvalidOperationException or InvalidDataException)
         {
             error.WriteLine($"{ProductInfo.Name}: secret {action}: {e.Message}");
             return Found;

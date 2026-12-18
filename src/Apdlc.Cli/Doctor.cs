@@ -408,7 +408,7 @@ internal static class Doctor
     internal static IReadOnlyList<string> SecretFindings(int count) => count switch
     {
         0 => ["WARN the leak detector watches nothing: register each secret with apdlc secret set <NAME>, the value on stdin (elevated on a service install)"],
-        < 0 => ["ERROR the service cannot read its secret store (secrets.json in its data root): register the secrets again with apdlc secret set, elevated"],
+        < 0 => ["ERROR the service cannot read its secret store (secrets.json in its data root): remove secrets.json from the service's data root first (the store refuses to overwrite a file it cannot read), then register the secrets again with apdlc secret set, elevated"],
         _ => [],
     };
 

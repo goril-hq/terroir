@@ -411,6 +411,7 @@ public sealed class DoctorTests : IAsyncLifetime
         Assert.StartsWith("WARN the leak detector watches nothing", Assert.Single(none));
         Assert.Contains("apdlc secret set", none[0]);
         Assert.StartsWith("ERROR ", Assert.Single(unreadable));
+        Assert.Contains("remove secrets.json", unreadable[0]);
         Assert.Empty(Apdlc.Cli.Doctor.SecretFindings(1));
         Assert.Empty(Apdlc.Cli.Doctor.SecretFindings(12));
     }

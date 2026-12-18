@@ -79,6 +79,78 @@ public class CliTests
     }
 
     [Theory]
+    [InlineData("ghp_fakevalue0123456789abcdefghijklmnop")]
+    [InlineData("FAKEVALUETYPEDWHERETHENAMEGOES0123")]
+    public void Secret_never_prints_a_value_typed_where_the_name_goes(string typed)
+    {
+        using var data = new TempDir();
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [DataRoot.OverrideVariable] = data.Path });
+        var output = new StringWriter();
+        var error = new StringWriter();
+
+        // A valid-looking all-caps value passes the name check; the short stdin is then refused.
+        var set = Program.Run(["secret", "set", typed], new StringReader("short\n"), output, error, host);
+        var remove = Program.Run(["secret", "remove", typed], TextReader.Null, output, error, host);
+
+        Assert.NotEqual(Program.Ok, set);
+        Assert.NotEqual(Program.Ok, remove);
+        Assert.DoesNotContain(typed, output.ToString() + error);
+    }
+
+    [Fact]
+    public void Secret_on_a_corrupt_store_says_what_to_do_and_does_not_crash()
+    {
+        using var data = new TempDir();
+        var file = data.Write("secrets.json", "{ not json");
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [DataRoot.OverrideVariable] = data.Path });
+        var error = new StringWriter();
+
+        var set = Program.Run(["secret", "set", "FAKE_A_PAT"], new StringReader("fake-secret-value-0123456789\n"), new StringWriter(), error, host);
+        var list = Run(host, "secret", "list");
+
+        Assert.Equal(Program.Found, set);
+        Assert.Contains("secrets.json cannot be read", error.ToString());
+        Assert.Contains("removing the file", error.ToString());
+        Assert.Equal(Program.Found, list.Code);
+        Assert.Contains("secrets.json cannot be read", list.Error);
+        Assert.Equal("{ not json", File.ReadAllText(file));
+    }
+
+    [Theory]
+    [InlineData("utf-8")]
+    [InlineData("utf-16")]
+    public void Secret_set_drops_a_byte_order_mark_on_stdin(string encoding)
+    {
+        const string fake = "fake-secret-value-0123456789";
+        using var data = new TempDir();
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [DataRoot.OverrideVariable] = data.Path });
+        var enc = encoding == "utf-8" ? (System.Text.Encoding)new System.Text.UTF8Encoding(true) : new System.Text.UnicodeEncoding(false, true);
+        var bytes = enc.GetPreamble().Concat(enc.GetBytes(fake + "\r\n")).ToArray();
+        var error = new StringWriter();
+
+        var code = Program.Run(["secret", "set", "FAKE_A_PAT"], Program.StdinReader(new MemoryStream(bytes)), new StringWriter(), error, host);
+
+        Assert.True(code == Program.Ok, error.ToString());
+        Assert.Equal(["FAKE_A_PAT"], new Apdlc.Core.Hooks.SecretStore(data.Path).Find(fake));
+        Assert.Equal(["FAKE_A_PAT"], new Apdlc.Core.Hooks.SecretStore(data.Path).Find("\"" + fake + "\""));
+    }
+
+    [Fact]
+    public void Secret_set_refuses_stdin_that_is_not_utf8()
+    {
+        using var data = new TempDir();
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [DataRoot.OverrideVariable] = data.Path });
+        var bytes = System.Text.Encoding.ASCII.GetBytes("fake-secret-value-0123456789").Concat(new byte[] { 0xFF, 0xFE, 0x41 }).ToArray();
+        var error = new StringWriter();
+
+        var code = Program.Run(["secret", "set", "FAKE_A_PAT"], Program.StdinReader(new MemoryStream(bytes)), new StringWriter(), error, host);
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("not UTF-8", error.ToString());
+        Assert.DoesNotContain("fake-secret-value", error.ToString());
+    }
+
+    [Theory]
     [InlineData("secret")]
     [InlineData("secret", "set")]
     [InlineData("secret", "list", "extra")]

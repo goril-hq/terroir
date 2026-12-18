@@ -55,12 +55,13 @@ public sealed class SecretStore(string dataRoot)
     /// <summary>The names whose value appears in <paramref name="text"/> in any form, sorted ordinal.</summary>
     public IReadOnlyList<string> Find(string text) => Load().Find(text);
 
-    /// <summary>Null when <paramref name="name"/> reads <c>^[A-Z][A-Z0-9_]{1,63}$</c>; otherwise why not (it names the name, never a value).</summary>
+    /// <summary>Null when <paramref name="name"/> reads <c>^[A-Z][A-Z0-9_]{1,63}$</c>; otherwise why not, never quoting it.</summary>
     public static string? NameProblem(string? name)
     {
         var ok = name is { Length: >= 2 and <= 64 } && name[0] is >= 'A' and <= 'Z'
             && name.All(c => c is (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '_');
-        return ok ? null : $"a secret name is 2 to 64 characters of A-Z, 0-9 and _, starting with a letter (for example EXAMPLE_TOKEN), not '{name}'";
+        // The name given is never quoted: a value typed where the name goes must not be printed back.
+        return ok ? null : "a secret name is 2 to 64 characters of A-Z, 0-9 and _, starting with a letter (for example EXAMPLE_TOKEN); the one given is not";
     }
 
     /// <summary>The value as registered: CR and LF trimmed at the end only (a trailing space stays).</summary>
