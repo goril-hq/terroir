@@ -1076,3 +1076,55 @@ self-protection, remote-writes and autonomy, and every vector also through every
 - The spellings this lets through are in `docs/known-gaps.md` (a program defined outside the command
   given its verb in a value; a weak write then such a call; a script with no extension holding a NUL
   byte).
+
+**The v0.3.1 release gate, round 2 (same file, gf-034 to gf-068, gd-017 to gd-039, 2026-12-18).**
+The replay after `7dd7bbc` still refused 103 calls v0.3.0 let through, all false blocks; 32 of the
+35 new gf vectors are refused or asked at `bda2337` (gf-048 and gf-053 do not reproduce there and
+stay as guards; gf-068 was added for a mutation).
+
+- Reader bugs: a comment (`#` at a token start, `<# #>`) is masked like quoted text (gf-034,
+  gf-068); a backtick escapes the next character inside double quotes, so `` `$( `` is text
+  (gf-035); a splat counts only at a word start and outside quoted text, so `t@t` and
+  `[@xsi:type]` pass nothing on (gf-036, gf-037); an assignment in quoted text assigns nothing
+  (gf-054); a folder named `gv` is no Get-Variable (gf-048); `Start=` in a hashtable is no start
+  alias (gf-042); a call operator in quoted text is text (gf-043); `[IO.FileMode]::Create` is no WMI
+  method (gf-056); `-RegistryKey` is no registry API (gf-057); a redirection is no argument
+  (gf-058); a git verb of punctuation alone (`git '.'`) names no command (gf-041); Join-String and
+  Get-Counter are cmdlets (gf-040).
+- A splat of an array the guard reads is read word by word, once per array a foreach loop takes
+  (gf-038, gf-039); an array changed in place (`$g[0] = 'push'`, a method, a static call given it)
+  is not read (gd-017), and a loop that holds a push is refused (gd-018).
+- A path under a drive letter or under a known folder of the environment the command does not
+  write (`$env:TEMP`, `$env:USERPROFILE`, ...), directly or through the variables it assigns once,
+  defines nothing and is no search-path write (gf-050); a copy or a move to such a destination
+  neither, whatever its source (gf-053); a listing filtered by Where-Object or Sort-Object feeds
+  file paths (gf-051); a literal path with one plain word replaced is computed (gf-052, gd-030).
+  `"function:$f"` from a loop stays a definition (gd-031).
+- Programs read by their written name (D1 narrowed further): `Get-ChildItem "...\tf.exe" |
+  Select-Object -First 1` with `.FullName`, a quoted call operand whose last part is literal
+  (gf-055); in Bash, `vswhere -find`, `ls <path>` and `find -name <name>` captured in a variable and
+  narrowed to one line (gf-063; git found that way is git, gd-036), and a for loop over plain
+  names, each judged (gf-062, gd-032).
+- `bash -c "..."` whose only expansions are variables set to literals is that literal text
+  (gf-064, gd-033); an arithmetic `for ((...))` header is one expression (gf-065; a substitution
+  in it still runs, gd-034); a subshell opening on an assignment is no program word (gf-066).
+- A file the command downloads or generates runs from a shell text only where the text calls it
+  (gf-067); a text that runs text of its own still counts (gd-035, gd-038).
+- After a weak signal only, a guarded program written out is judged as itself on its own words and
+  as every program on its unread words as values (gf-049).
+- Code taken from a script file on disk (`iex $t.Substring(...)`, `. ([scriptblock]::Create($m.Value))`
+  after a regex match or an AST lookup) is read as the whole file, the user's ruling of
+  2026-12-18 (gf-046, gf-047, gd-021); a replacement, a format, a join or a concatenation keeps it
+  unread (gd-022, gd-039), and so do lines read without `-Raw` (gd-023) and a literal text cut
+  (gd-024).
+- `.Invoke()` on a UI Automation invoke pattern (gf-044) and on a method named by a literal of a
+  type from a library file (gf-045) runs no code the guard cannot read; any other `.Invoke()` stays
+  unread (gd-019, gd-020, gd-037).
+- A ProcessStartInfo built from a literal program and argument text, changed no other way, is read
+  (gf-059, gd-025, gd-026). The processes a command starts are now judged by the remote-writes rule
+  too, so `[Diagnostics.Process]::Start('git', 'push origin')`, allowed before, is refused (gd-027).
+- A `[scriptblock]` parameter of a function the command defines runs a block its callers write
+  (gf-060), unless a block forwards (gd-028). A function that only forwards `@args` to one program
+  written out is read as that call (gf-061, gd-029); ip-208 now asks, as the direct
+  `git config core.hooksPath` does.
+- `Add-Type -Path` stays a strong signal (the user's ruling of 2026-12-18, ip-393, gd-011).

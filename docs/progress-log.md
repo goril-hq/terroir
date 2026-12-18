@@ -1024,3 +1024,46 @@ in date order within an increment. Counts are the totals after the slice.
   h-028 flipped on purpose), packs `azure-devops` 379, `github` 185, `gitlab` 150, `tfvc` 38. New
   gaps in `docs/known-gaps.md` (sections 1, 3 and 6). Hygiene passes; the private-name check finds
   only the worktree's own `.git` file (the app made this worktree inside the repository).
+
+**2026-12-18, the v0.3.1 gate, round 2: the remaining refusals read** (branch
+`claude/gate-false-blocks-19bffb`, commits `6670549`, `99e93e0`, `3daa2fa`). The fresh replay after
+`7dd7bbc` refused 103 calls v0.3.0 let through. Each was traced to its reader, fixed in the reader,
+and pinned with a generic vector: gf-034 to gf-069 (32 of the 36 refused or asked at `bda2337`;
+gf-048 and gf-053 do not reproduce there and stay as guards, gf-068 and gf-069 were added for a
+mutation and a last case) and gd-017 to gd-039, the refusals next to them. Reader bugs: comments,
+backtick escapes and assignments inside quoted text, splats inside quoted text or a mail address,
+a folder named `gv`, a hashtable key `Start`, `[IO.FileMode]::Create`, `-RegistryKey`,
+redirections, a punctuation git verb, Join-String and Get-Counter unknown, and in the bash reading
+of a PowerShell command an unclosed backtick that shifted every quote after it. Readings added:
+splats of literal arrays and loops over them, paths under a drive letter or a known folder of the
+environment, copies to them, filtered listings, a replaced literal path, located programs in Bash
+and listed ones in PowerShell, loops over plain program names, `bash -c` with literal variables,
+arithmetic `for` headers, a guarded program after a weak signal, ProcessStartInfo, `[scriptblock]`
+parameters, forwarding functions, UI Automation invoke patterns, a literal method of a library type,
+and, on the user's ruling, code cut from a script file read as the whole file (`Add-Type -Path`
+stays strong, the user's second ruling). The remote-writes rule now judges what a command starts as
+a process: `[Diagnostics.Process]::Start('git', 'push origin')`, allowed before, is refused (gd-027).
+ip-208 asks, as the direct call does. Decision log, 2026-12-18 (round 2); three gaps in
+`docs/known-gaps.md` (sections 3, 5 and 6), one of them found on the way and present on `e225359`.
+**Fresh replay** (both native, enforce, packs `azure-devops,tfvc`, own data roots, ports 7611 and
+7612, the new code replayed alone first): v0.3.0 allow 74,935, deny 2,954, ask 3,915; the branch
+allow 75,127, deny 2,764, ask 3,913. **New refusals 8** (from 103): 33149 and 33150 build the code
+they run with `-replace` and 52133 loads a library with `Add-Type -Path`, both kept refused by the
+user's rulings; 62390 is a real catch (Bash runs the backticks of a `powershell -Command` text in
+double quotes); 30961, 30963 and 36862 are replay artefacts (the script or the folder they use is
+gone); 69988 imports a `.reg` file, read since P0 (fix round 2, N3) as a possible write of the
+user's PATH, and the file is gone in the replay. Questions 3,913 (12.62 per session, v0.3.0
+12.63); one new ask (36862, an artefact). p50 4 ms, p90 12, p99 25, max 369; no `core.deadline`
+refusal. **Mutations** (each through the vector, reader and here-string tests, the file restored
+from the commit): comment masking off: gf-068; splats counted in quoted text: gf-037; splat
+expansion off: gf-038, gf-039 and 2 unit cases; an array changed in place taken as literal: gd-017
+and a unit case; the text-making check off: gd-039; any `.Invoke()` read: gd-037; a changed start
+information read: gd-026; started processes not judged: gd-025, gd-027; loop names not resolved:
+gd-032; the call position in a shell text ignored: gd-038; forwarders read as another program: a
+unit case; an unclosed backtick opening a substitution: gf-069. The extra copy of a `bash -c`
+literal survived its mutation (the inner reading already reports the call), so it was removed.
+**Counts:** `dotnet test --configuration Release --artifacts-path artifacts`: 1612 tests, 1601
+passed, 11 skipped, 0 failed; vectors 4464 (core 3712, `gate-false-blocks.json` 107), packs
+`azure-devops` 379, `github` 185, `gitlab` 150, `tfvc` 38. The performance tests failed once on a
+loaded machine (the committed `bda2337` failed 17 of them in the same hour) and passed on the
+final run. Hygiene passes; the private-name check finds only the worktree's own `.git` file.
