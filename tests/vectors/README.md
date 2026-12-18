@@ -1077,10 +1077,10 @@ self-protection, remote-writes and autonomy, and every vector also through every
   given its verb in a value; a weak write then such a call; a script with no extension holding a NUL
   byte).
 
-**The v0.3.1 release gate, round 2 (same file, gf-034 to gf-068, gd-017 to gd-039, 2026-12-18).**
-The replay after `7dd7bbc` still refused 103 calls v0.3.0 let through, all false blocks; 32 of the
-35 new gf vectors are refused or asked at `bda2337` (gf-048 and gf-053 do not reproduce there and
-stay as guards; gf-068 was added for a mutation).
+**The v0.3.1 release gate, round 2 (same file, gf-034 to gf-069, gd-017 to gd-039, 2026-12-18).**
+The replay after `cfc7190` still refused 103 calls v0.3.0 let through, all false blocks; 34 of the
+36 new gf vectors are refused or asked at `883ef9f` (gf-048 and gf-053 do not reproduce there and
+stay as guards; gf-068 was added for a mutation, gf-069 for the last case).
 
 - Reader bugs: a comment (`#` at a token start, `<# #>`) is masked like quoted text (gf-034,
   gf-068); a backtick escapes the next character inside double quotes, so `` `$( `` is text

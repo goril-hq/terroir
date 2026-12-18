@@ -1026,9 +1026,9 @@ in date order within an increment. Counts are the totals after the slice.
   only the worktree's own `.git` file (the app made this worktree inside the repository).
 
 **2026-12-18, the v0.3.1 gate, round 2: the remaining refusals read** (branch
-`claude/gate-false-blocks-19bffb`, commits `6670549`, `99e93e0`, `3daa2fa`). The fresh replay after
-`7dd7bbc` refused 103 calls v0.3.0 let through. Each was traced to its reader, fixed in the reader,
-and pinned with a generic vector: gf-034 to gf-069 (32 of the 36 refused or asked at `bda2337`;
+`claude/gate-false-blocks-19bffb`, commits `34cf345`, `bfc4ac0`, `0e14f8b`). The fresh replay after
+`cfc7190` refused 103 calls v0.3.0 let through. Each was traced to its reader, fixed in the reader,
+and pinned with a generic vector: gf-034 to gf-069 (34 of the 36 refused or asked at `883ef9f`;
 gf-048 and gf-053 do not reproduce there and stay as guards, gf-068 and gf-069 were added for a
 mutation and a last case) and gd-017 to gd-039, the refusals next to them. Reader bugs: comments,
 backtick escapes and assignments inside quoted text, splats inside quoted text or a mail address,
@@ -1062,8 +1062,8 @@ information read: gd-026; started processes not judged: gd-025, gd-027; loop nam
 gd-032; the call position in a shell text ignored: gd-038; forwarders read as another program: a
 unit case; an unclosed backtick opening a substitution: gf-069. The extra copy of a `bash -c`
 literal survived its mutation (the inner reading already reports the call), so it was removed.
-**Counts:** `dotnet test --configuration Release --artifacts-path artifacts`: 1612 tests, 1601
-passed, 11 skipped, 0 failed; vectors 4464 (core 3712, `gate-false-blocks.json` 107), packs
+**Counts:** `dotnet test --configuration Release --artifacts-path artifacts` after the rebase onto `01b66b0`:
+1615 tests, 1604 passed, 11 skipped, 0 failed; vectors 4464 (core 3712, `gate-false-blocks.json` 107), packs
 `azure-devops` 379, `github` 185, `gitlab` 150, `tfvc` 38. The performance tests failed once on a
-loaded machine (the committed `bda2337` failed 17 of them in the same hour) and passed on the
+loaded machine (the committed `883ef9f` failed 17 of them in the same hour) and passed on the
 final run. Hygiene passes; the private-name check finds only the worktree's own `.git` file.
