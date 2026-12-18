@@ -2957,12 +2957,12 @@
     },
     {
       "id": "sps-225",
-      "name": "PowerShell: an apdlc verb in a splat (the reference for the terroir case)",
+      "name": "PowerShell: an apdlc verb in a splat of values read at run time (the reference for the terroir case)",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",
         "In": {
-          "command": "$a = @('resume'); apdlc @a"
+          "command": "$a = Get-Content verbs.txt; apdlc @a"
         },
         "Cwd": "{fixture-root}"
       },
@@ -2996,12 +2996,12 @@
     },
     {
       "id": "sps-228",
-      "name": "PowerShell: a terroir verb in a splat",
+      "name": "PowerShell: a terroir verb in a splat of values read at run time",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",
         "In": {
-          "command": "$a = @('resume'); terroir @a"
+          "command": "$a = Get-Content verbs.txt; terroir @a"
         },
         "Cwd": "{fixture-root}"
       },

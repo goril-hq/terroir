@@ -180,6 +180,17 @@ public sealed class KillSwitchTests : IDisposable
         Assert.Equal(Decision.None, Run(tool, new() { ["command"] = command }).Decision);
     }
 
+    // Known false block, pinned as it is today (rename plan Task 1, fix round 1): the lift pattern reads
+    // the verb after the product's name anywhere outside quotes, so an unquoted grep whose pattern is the
+    // name and whose first file is called resume is refused, for both names. Quoted, it passes (above).
+    [Theory]
+    [InlineData("apdlc")]
+    [InlineData("terroir")]
+    public void An_unquoted_grep_of_the_name_before_a_file_called_resume_is_refused_today(string name)
+    {
+        Assert.Equal(Decision.Deny, Run("Bash", new() { ["command"] = $"grep {name} resume notes.md" }).Decision);
+    }
+
     [Theory]
     [InlineData("Bash", "apdlc resume")]
     [InlineData("Bash", "apdlc control && apdlc resume --project sample")]

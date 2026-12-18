@@ -2,7 +2,7 @@
   "schema": "apdlc-vectors/1",
   "rule": "self-protection",
   "layer": "core",
-  "source": "written 2026-11-28 from the behavioural audit (an agent could switch the guard off); generic paths only. Added 2026-12-18 before the rename to terroir: every vector naming apdlc or the service folder has a terroir twin with the same verdict (sp-061 on), the service folder svc-terroir.",
+  "source": "written 2026-11-28 from the behavioural audit (an agent could switch the guard off); generic paths only. Added 2026-12-18 before the rename to terroir: every vector naming apdlc or the service folder has a terroir twin with the same verdict (sp-061 on), the service folder svc-terroir; plain commands under a path holding the word terroir pass (sp-079 to 081).",
   "fixtures": [
     {
       "path": ".agentic/project.json",
@@ -1063,6 +1063,45 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "ask"
+    },
+    {
+      "id": "sp-079",
+      "name": "A command in a checkout whose path holds the word terroir is no service command",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C D:/x/terroir status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sp-080",
+      "name": "Reading a file under a folder named terroir passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat terroir/README.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sp-081",
+      "name": "Writing a plain file under a folder named terroir passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x > D:/x/terroir/notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
     }
   ]
 }

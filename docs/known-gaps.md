@@ -147,6 +147,16 @@ runs no hygiene or private-name check from the hook; CI and the review still run
 | `git am`, `git merge`, `git cherry-pick`, `git revert`: commands that create commits without the word | Bash, PowerShell | a commit | 2026-12-18 (final review) | capability boundary |
 | A command run through another tool: an MCP terminal tool, an IDE's terminal command tool (the hook matches only `Bash` and `PowerShell`) | any | `git commit` | 2026-12-18 (final review) | capability boundary |
 
+## 10. A lift of the kill switch with its verb built at run time
+
+The kill switch and self-protection rules read the verb written right after the product's name
+(`apdlc resume`, `terroir restore`). A verb PowerShell builds from parts passes both rules.
+
+| Probe | Shell | What runs | Found | Closed by |
+|---|---|---|---|---|
+| `apdlc ('res'+'ume')`, `terroir ('res'+'ume')`: the verb as an expression | PowerShell | `resume`: the kill switch lifted | 2026-12-18 (rename Task 1 review) | data root |
+| `$a = @('resume'); apdlc @a`, the same with `terroir`: a splat of a literal array, read as plain words since the gate's round 2 | PowerShell | `resume`: the kill switch lifted | 2026-12-18 (rename Task 1, fix round 1) | data root |
+
 ## Not gaps: follow-ups
 
 - `$n='V'; Set-Item "env:$n" x; kubectl -n $env:V get pods` (PowerShell): an environment variable is
@@ -156,3 +166,8 @@ runs no hygiene or private-name check from the hook; CI and the review still run
   writes are masked (Task 5c): a consistency follow-up, not a bypass.
 - No rule judges shell-written content as guard configuration (a body written to `.claude/settings.json`
   is asked by target, never read).
+- A false deny, not a bypass: `grep apdlc resume notes.md` (and `grep terroir resume notes.md`), with
+  the words unquoted, is refused by the kill switch rule and asked by self-protection, because the lift
+  pattern reads the word after the product's name anywhere outside quotes. The quoted form passes.
+  Pinned as it is in `KillSwitchTests` and sps-217, sps-218 (2026-12-18, rename Task 1); a fix would
+  read the verb only where the product is the program run.

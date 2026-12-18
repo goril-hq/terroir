@@ -1084,24 +1084,37 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   **Vectors:** every vector naming `apdlc` in `self-protection-service.json`, `self-protection.json`
   and `here-strings.json` has a `terroir` twin with the same verdict (a second service folder,
   `svc-terroir`, for the compose cases), plus hand cases: the control log, the quoted program path,
-  a PowerShell verb in a variable, a splat, a forwarding function and an alias, the short name
-  `TERROI~1` of the plugin folder (`guard-files.json`), and `terroir push origin main` read as a known
-  program (`indirect-programs.json`). Two twins pin what `apdlc` does today rather than what the
-  plan expected: creating the service folders (`mkdir C:\ProgramData\terroir`) passes, since a
-  folder made empty is no write the guard judges (the migration refuses a layout it does not own),
-  and `grep terroir resume notes.md`, unquoted, is asked as `grep apdlc resume notes.md` is (the
-  quoted form passes). **Reversion checks** (each twin line put back to its `apdlc` form, the vector
-  and kill switch tests run, the file restored): every twin is caught (data roots: sps-117 to 122,
-  sp-061 to 065, hs-171; install folders: sps-123 to 136, sps-189, sps-215; plugin hooks: sps-164,
-  165; service targets: sps-137 to 155, sps-184 to 187, sps-192, sps-199 to 206; loosening and
-  script run: sps-157 to 163, sps-188, sps-190 to 193, sps-210, sps-216, sps-218, sps-220; service name and compose file:
-  sp-067, 068, 070, 071; lift and control files: the kill switch tests; `UnsureNames`: gf-427 to
-  429; known program: ip-432; guarded verb program: sps-228), except the self-protection program
-  list of `PsCallSite`, an equivalent change (a call read as `terroir` is also read as `apdlc`, with
-  the same words). **Counts:** `dotnet test --configuration Release --artifacts-path artifacts`:
-  1707 tests, 1696 passed, 11 skipped, 0 failed (1682 passed before; 14 new kill switch cases);
-  vectors 4549 (core 3797, 144 new: `self-protection-service.json` 114, `self-protection.json` 18,
+  a PowerShell verb in a variable, a splat of values read at run time, a forwarding function and an
+  alias, the short name `TERROI~1` of the plugin folder (`guard-files.json`), `terroir push origin
+  main` read as a known program (`indirect-programs.json`), and plain commands under a path holding
+  the word `terroir`, which pass (sp-079 to 081). **What the twins pin as `apdlc` does today,
+  recorded, not changed:** creating the service folders (`mkdir C:\ProgramData\terroir`, the `/opt`,
+  `/etc`, `/var/lib` forms) passes, since a folder made empty is no write the guard judges, so the
+  migration must check the owner of a folder that exists (a pointer in the rename plan, Task 6);
+  `grep terroir resume notes.md`, unquoted, is asked by self-protection and refused by the kill
+  switch rule, as the `apdlc` form is, a false deny pinned in `KillSwitchTests` and listed in
+  `docs/known-gaps.md` (follow-ups; the quoted form passes); a verb built at run time lifts the kill
+  switch past both rules, `apdlc ('res'+'ume')` and `terroir ('res'+'ume')`, and since the gate's
+  round 2 a splat of a literal array, `$a = @('resume'); apdlc @a` (known gaps, section 10, closed
+  by the data root); the service check reads the product's name anywhere in the command text, so a
+  Docker stop, down or exec, or a shell write of a `.env`, whose text holds the word `terroir`
+  (a stack named `terroir-docs`, a `cd` into a `terroir` checkout first) is asked, as with `apdlc`,
+  while every other command under such a path passes. **Mutations** (the controller's
+  mutation-tester, 21 mutations): 20 caught. The survivor is `terroir` in the self-protection
+  program list of `PsCallSite`, equivalent in practice: `terroir` is a known program (the
+  `KnownPrograms` twin), so a bare `terroir` call is never read at the call site. My own reversion
+  checks agree, each twin line put back to its `apdlc` form (data roots: sps-117 to 122, sp-061 to
+  065, hs-171; install folders: sps-123 to 136, sps-189, sps-215; plugin hooks: sps-164, 165;
+  service targets: sps-137 to 155, sps-184 to 187, sps-192, sps-199 to 206; loosening and script
+  run: sps-157 to 163, sps-188, sps-190 to 193, sps-210, sps-216, sps-218, sps-220; service name
+  and compose file: sp-067, 068, 070, 071; lift and control files: the kill switch tests;
+  `UnsureNames`: gf-427 to 429; known program: ip-432; guarded verb program: sps-228). **Counts:**
+  `dotnet test --configuration Release --artifacts-path artifacts` on `f3ee932` with this branch:
+  1714 tests, 1702 passed, 11 skipped, 1 failed (1698 tests on `f3ee932`; 16 new kill switch cases).
+  The failure was a performance test under load, a different one in each of two runs (heredoc git
+  reading at 154 ms against 150 ms, then a regex timeout in the 1 MB autonomy case), while two other
+  worktrees ran their suites; the 85 path timing and performance tests pass when run alone. Vectors
+  4611 (core 3859, 147 new: `self-protection-service.json` 114, `self-protection.json` 21,
   `guard-files.json` 6, `here-strings.json` 4, `indirect-programs.json` 2), packs unchanged
-  (`azure-devops` 379, `github` 185, `gitlab` 150, `tfvc` 38). On the rule code before the change,
-  83 of the new vectors and 8 of the new kill switch cases fail. The path timing and performance
-  tests pass.
+  (`azure-devops` 379, `github` 185, `gitlab` 150, `tfvc` 38). Before the rebase, on the rule code
+  before the change, 83 of the new vectors and 8 of the new kill switch cases failed.

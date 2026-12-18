@@ -43,7 +43,7 @@ public class VectorFileTests
         ["core/replay-regressions.json"] = 43,
         ["core/secret-leak.json"] = 9,
         ["core/secret-write.json"] = 10,
-        ["core/self-protection.json"] = 78,
+        ["core/self-protection.json"] = 81,
         ["core/self-protection-service.json"] = 230,
         ["core/shell-writes.json"] = 51,
         ["core/spliced-programs.json"] = 22,
