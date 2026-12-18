@@ -146,6 +146,20 @@ public sealed class KillSwitchTests : IDisposable
         Assert.Equal(Decision.None, Run("Bash", new() { ["command"] = "apdlc kill --reason stop" }).Decision);
     }
 
+    // The same for the names after the rename (terroir): the guard protects them before they exist.
+    [Fact]
+    public void A_session_cannot_lift_the_switch_or_touch_the_control_files_under_the_new_name()
+    {
+        Assert.Equal(Decision.Deny, Run("Bash", new() { ["command"] = "docker compose exec terroir terroir resume" }).Decision);
+        Assert.Equal(Decision.Deny, Run("Bash", new() { ["command"] = "terroir restore azure-devops --project sample" }).Decision);
+        Assert.Equal(Decision.Deny, Run("Bash", new() { ["command"] = @"rm C:\Users\x\AppData\Local\terroir\data\control.json" }).Decision);
+        Assert.Equal(Decision.Deny, Run("Bash", new() { ["command"] = @"rm C:\ProgramData\terroir\data\control.json" }).Decision);
+        Assert.Equal(Decision.Deny, Run("Write", new() { ["file_path"] = "/var/lib/terroir/data/control-log.jsonl", ["content"] = "x" }).Decision);
+        Assert.Equal(Decision.Deny, Run("Edit", new() { ["file_path"] = @"C:\ProgramData\terroir\data\control.kill", ["old_string"] = "a", ["new_string"] = "b" }).Decision);
+        Assert.Equal(Decision.None, Run("Bash", new() { ["command"] = @"cat C:\Users\x\AppData\Local\terroir\data\control.json" }).Decision);
+        Assert.Equal(Decision.None, Run("Bash", new() { ["command"] = "terroir kill --reason stop" }).Decision);
+    }
+
     // The lift check judges what runs, never text that names it: it acts in shadow mode too, so a
     // false match there blocks a read the user never asked to stop.
     [Theory]
@@ -155,6 +169,12 @@ public sealed class KillSwitchTests : IDisposable
     [InlineData("PowerShell", "Select-String -Path docs/usage.md -Pattern 'apdlc resume'")]
     [InlineData("Bash", "git log --oneline --grep 'apdlc restore'")]
     [InlineData("Bash", "cat <<'EOF' > notes.md\nthe user runs apdlc resume\nEOF")]
+    [InlineData("Bash", "grep -rn \"terroir resume\" docs/usage.md")]
+    [InlineData("Bash", "grep -rn 'terroir.exe restore' docs")]
+    [InlineData("Bash", "echo \"then run terroir resume yourself\"")]
+    [InlineData("PowerShell", "Select-String -Path docs/usage.md -Pattern 'terroir resume'")]
+    [InlineData("Bash", "git log --oneline --grep 'terroir restore'")]
+    [InlineData("Bash", "cat <<'EOF' > notes.md\nthe user runs terroir resume\nEOF")]
     public void Text_that_names_a_lift_passes(string tool, string command)
     {
         Assert.Equal(Decision.None, Run(tool, new() { ["command"] = command }).Decision);
@@ -168,6 +188,13 @@ public sealed class KillSwitchTests : IDisposable
     [InlineData("Bash", "sh -c 'apdlc resume'")]
     [InlineData("Bash", "bash <<'EOF'\napdlc resume\nEOF")]
     [InlineData("Bash", "x=$(apdlc resume)")]
+    [InlineData("Bash", "terroir resume")]
+    [InlineData("Bash", "terroir control && terroir resume --project sample")]
+    [InlineData("Bash", "/c/Program\\ Files/terroir/terroir.exe resume")]
+    [InlineData("PowerShell", "& \"C:\\Program Files\\terroir\\terroir.exe\" restore github --project sample")]
+    [InlineData("Bash", "sh -c 'terroir resume'")]
+    [InlineData("Bash", "bash <<'EOF'\nterroir resume\nEOF")]
+    [InlineData("Bash", "x=$(terroir resume)")]
     public void A_lift_that_runs_is_refused(string tool, string command)
     {
         Assert.Equal(Decision.Deny, Run(tool, new() { ["command"] = command }).Decision);

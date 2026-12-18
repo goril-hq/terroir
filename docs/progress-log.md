@@ -1068,3 +1068,40 @@ a repository from the worktree: Unix sockets under `%TEMP%` do not work on this 
 `azure-devops` 379, `github` 185, `gitlab` 150, `tfvc` 38. The performance tests failed once on a
 loaded machine (the round-1 code failed 17 of them in the same hour) and passed on the
 final run. Hygiene passes; the private-name check finds only the worktree's own `.git` file.
+
+- **The guard protects the terroir names before the rename** (2026-12-18, branch
+  `feat/guard-terroir-names`; Task 1 of the rename plan). The product becomes `terroir` in a later
+  release; the installed service must refuse a session that uses the new names before they exist (a
+  `terroir resume`, a write under `C:\ProgramData\terroir` or `/var/lib/terroir`, a squatted plugin
+  hook script). Every pattern that names the product now matches both names, and nothing is
+  renamed: in `SelfProtectionRule` the data roots, the service install folders, the plugin's hook
+  folder, the service targets of `sc`, `net`, the service cmdlets, `systemctl`, `launchctl` and
+  `service`, the loosening commands, the service script run from its output, the service's compose
+  file and container name; in `KillSwitchRule` the lift command and the control files;
+  `GuardPaths.UnsureNames` gains `terroir-core` (a short name starting `TE` the guard cannot expand
+  is now read as a guard name, as `AP` already was); `PsCallSite` knows `terroir` as it knows `apdlc`
+  (a known program, a guarded program whose verb is read, a program self-protection keys on).
+  **Vectors:** every vector naming `apdlc` in `self-protection-service.json`, `self-protection.json`
+  and `here-strings.json` has a `terroir` twin with the same verdict (a second service folder,
+  `svc-terroir`, for the compose cases), plus hand cases: the control log, the quoted program path,
+  a PowerShell verb in a variable, a splat, a forwarding function and an alias, the short name
+  `TERROI~1` of the plugin folder (`guard-files.json`), and `terroir push origin main` read as a known
+  program (`indirect-programs.json`). Two twins pin what `apdlc` does today rather than what the
+  plan expected: creating the service folders (`mkdir C:\ProgramData\terroir`) passes, since a
+  folder made empty is no write the guard judges (the migration refuses a layout it does not own),
+  and `grep terroir resume notes.md`, unquoted, is asked as `grep apdlc resume notes.md` is (the
+  quoted form passes). **Reversion checks** (each twin line put back to its `apdlc` form, the vector
+  and kill switch tests run, the file restored): every twin is caught (data roots: sps-117 to 122,
+  sp-061 to 065, hs-171; install folders: sps-123 to 136, sps-189, sps-215; plugin hooks: sps-164,
+  165; service targets: sps-137 to 155, sps-184 to 187, sps-192, sps-199 to 206; loosening and
+  script run: sps-157 to 163, sps-188, sps-190 to 193, sps-210, sps-216, sps-218, sps-220; service name and compose file:
+  sp-067, 068, 070, 071; lift and control files: the kill switch tests; `UnsureNames`: gf-427 to
+  429; known program: ip-432; guarded verb program: sps-228), except the self-protection program
+  list of `PsCallSite`, an equivalent change (a call read as `terroir` is also read as `apdlc`, with
+  the same words). **Counts:** `dotnet test --configuration Release --artifacts-path artifacts`:
+  1707 tests, 1696 passed, 11 skipped, 0 failed (1682 passed before; 14 new kill switch cases);
+  vectors 4549 (core 3797, 144 new: `self-protection-service.json` 114, `self-protection.json` 18,
+  `guard-files.json` 6, `here-strings.json` 4, `indirect-programs.json` 2), packs unchanged
+  (`azure-devops` 379, `github` 185, `gitlab` 150, `tfvc` 38). On the rule code before the change,
+  83 of the new vectors and 8 of the new kill switch cases fail. The path timing and performance
+  tests pass.

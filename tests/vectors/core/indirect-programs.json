@@ -2,7 +2,7 @@
   "schema": "apdlc-vectors/1",
   "rule": "remote-writes, self-protection",
   "layer": "core",
-  "source": "written 2026-12-16 from the guard audit (audit/2026-12-16, SEC-A01, SEC-A02 and decision D1): a program reached through an expansion, an alias, a function, a call operator on a computed value or a variable. Each deny case ran as allow before the fix; the pass cases are reads, a variable holding a literal, and one residual (an alias defined outside the command). Generic remote and paths only.",
+  "source": "written 2026-12-16 from the guard audit (audit/2026-12-16, SEC-A01, SEC-A02 and decision D1): a program reached through an expansion, an alias, a function, a call operator on a computed value or a variable. Each deny case ran as allow before the fix; the pass cases are reads, a variable holding a literal, and one residual (an alias defined outside the command). Generic remote and paths only. Added 2026-12-18 before the rename to terroir: terroir is a program the guard knows, as apdlc is (ip-431, ip-432).",
   "fixtures": [
     {
       "path": "build.ps1",
@@ -5604,6 +5604,32 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "deny"
+    },
+    {
+      "id": "ip-431",
+      "name": "apdlc is a program the guard knows: its words are not read as a guarded program's (the reference for the next case)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "apdlc push origin main"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-432",
+      "name": "terroir is a program the guard knows, as apdlc is: its words are not read as a guarded program's",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "terroir push origin main"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
     }
   ]
 }

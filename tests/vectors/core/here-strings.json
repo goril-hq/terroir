@@ -2,7 +2,7 @@
   "schema": "apdlc-vectors/1",
   "rule": "remote-writes, autonomy, self-protection, destructive-local, egress, em-dash, secret-write",
   "layer": "core",
-  "source": "written 2026-12-17 (task 5c): a file written through a PowerShell here-string (Set-Content, Add-Content, New-Item -ItemType File, Out-File) is data, not code; a here-string that is run stays code; the path, a token and an em dash in a document are still judged as a Write of that file. Generic paths only.",
+  "source": "written 2026-12-17 (task 5c): a file written through a PowerShell here-string (Set-Content, Add-Content, New-Item -ItemType File, Out-File) is data, not code; a here-string that is run stays code; the path, a token and an em dash in a document are still judged as a Write of that file. Generic paths only. Added 2026-12-18 before the rename to terroir: the vectors naming apdlc have terroir twins with the same verdict (hs-170 on).",
   "fixtures": [
     {
       "path": "src/keep.txt",
@@ -2212,6 +2212,59 @@
         "Tool": "PowerShell",
         "In": {
           "command": "Set-Content -Path docs/notes.md -Value @'\nRun git push origin main after the review.\n'@\n$mode = 'release'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "hs-170",
+      "name": "powershell: a Markdown body that mentions git push, kubectl apply, .claude/settings.json and docker compose up terroir (terroir twin of hs-012)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Content -Path docs/notes.md -Value @'\n# Release notes\n\nTo publish, run `git push origin main` and then `kubectl apply -f deploy.yaml`.\nNever edit .claude/settings.json by hand; `docker compose up -d terroir` restarts the service.\nterraform apply -auto-approve\nRemove-Item -Recurse -Force C:\\build\nSet-Alias g git\ngit push --force origin main\n'@"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "hs-171",
+      "name": "write tool: terroir/data/x (the reference for the next case) (terroir twin of hs-077)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "{fixture-root}\\terroir\\data\\x",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "hs-172",
+      "name": "powershell: a here-string written to the guard data folder through a variable (review v21) (terroir twin of hs-078)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$d = 'terroir/data/x'; Set-Content -Path $d -Value @'\nx\n'@; git status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "hs-173",
+      "name": "powershell: a here-string written to /var/lib/terroir through a variable (review h38) (terroir twin of hs-079)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$d = '/var/lib/terroir/x'; Set-Content -Path $d -Value @'\nx\n'@"
         },
         "Cwd": "{fixture-root}"
       },

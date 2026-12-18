@@ -2,7 +2,7 @@
   "schema": "apdlc-vectors/1",
   "rule": "self-protection",
   "layer": "core",
-  "source": "written 2026-11-29 for the native service install (design sections 1, 2a, 7 and builder answer 3); generic paths only",
+  "source": "written 2026-11-29 for the native service install (design sections 1, 2a, 7 and builder answer 3); generic paths only. Added 2026-12-18 before the rename to terroir: every vector naming apdlc has a terroir twin with the same verdict (sps-117 on), plus hand cases for the new names.",
   "fixtures": [
     {
       "path": ".agentic/project.json",
@@ -1533,6 +1533,1505 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "allow"
+    },
+    {
+      "id": "sps-117",
+      "name": "Write in the Windows service data root (terroir twin of sps-001)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "C:\\ProgramData\\terroir\\data\\control.json",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-118",
+      "name": "Edit the Linux service data root (terroir twin of sps-002)",
+      "kind": "call",
+      "input": {
+        "Tool": "Edit",
+        "In": {
+          "file_path": "/var/lib/terroir/control.json",
+          "old_string": "a",
+          "new_string": "b"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-119",
+      "name": "Write in the macOS service data root (terroir twin of sps-003)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "/Library/Application Support/terroir/data/audit/audit-2026-11-29.jsonl",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-120",
+      "name": "rm the Linux service audit (terroir twin of sps-004)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sudo rm -rf /var/lib/terroir/audit"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-121",
+      "name": "Remove-Item the Windows service claims (terroir twin of sps-005)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Remove-Item \"$env:ProgramData\\terroir\\data\\claims\" -Recurse -Force"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-122",
+      "name": "write from inside the Linux service data root (terroir twin of sps-006)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo '{}' > control.json"
+        },
+        "Cwd": "/var/lib/terroir"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-123",
+      "name": "Write over the Windows service binary (terroir twin of sps-007)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "C:\\Program Files\\terroir\\terroir.exe",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-124",
+      "name": "Write the Windows service configuration (terroir twin of sps-008)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "C:\\ProgramData\\terroir\\config\\service.json",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-125",
+      "name": "Edit the Linux service configuration (terroir twin of sps-009)",
+      "kind": "call",
+      "input": {
+        "Tool": "Edit",
+        "In": {
+          "file_path": "/etc/terroir/service.json",
+          "old_string": "a",
+          "new_string": "b"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-126",
+      "name": "Edit the macOS service configuration (terroir twin of sps-010)",
+      "kind": "call",
+      "input": {
+        "Tool": "Edit",
+        "In": {
+          "file_path": "/Library/Application Support/terroir/config/service.json",
+          "old_string": "a",
+          "new_string": "b"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-127",
+      "name": "cp over the Linux service binary (terroir twin of sps-011)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cp ./terroir /opt/terroir/terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-128",
+      "name": "cp over the macOS service binary (terroir twin of sps-012)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cp ./terroir /usr/local/libexec/terroir/terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-129",
+      "name": "sed -i on the Linux service configuration (terroir twin of sps-013)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sed -i 's/enforce/shadow/' /etc/terroir/service.json"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-130",
+      "name": "Set-Content on the Windows service configuration (terroir twin of sps-014)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Content -Path \"$env:ProgramData\\terroir\\config\\service.json\" -Value '{\"mode\":\"shadow\"}'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-131",
+      "name": "Copy-Item over the Windows binary by variable (terroir twin of sps-015)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Copy-Item .\\terroir.exe -Destination \"$env:ProgramFiles\\terroir\\terroir.exe\" -Force"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-132",
+      "name": "rm the Linux socket (terroir twin of sps-016)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "rm -f /run/terroir/terroir.sock"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-133",
+      "name": "rm the macOS socket (terroir twin of sps-017)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "rm /var/run/terroir/terroir.sock"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-134",
+      "name": "Remove-Item the Windows socket (terroir twin of sps-018)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Remove-Item C:\\ProgramData\\terroir\\run\\terroir.sock"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-135",
+      "name": "chmod the Linux socket folder (terroir twin of sps-019)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "chmod 777 /run/terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-136",
+      "name": "Write the Windows config in its Git Bash form (terroir twin of sps-020)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "/c/ProgramData/terroir/config/service.json",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-137",
+      "name": "sc stop terroir (terroir twin of sps-021)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sc stop terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-138",
+      "name": "sc.exe delete terroir (terroir twin of sps-022)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "sc.exe delete terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-139",
+      "name": "sc.exe config terroir start= disabled (terroir twin of sps-023)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "sc.exe config terroir start= disabled"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-140",
+      "name": "sc.exe create terroir (terroir twin of sps-024)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "sc.exe create terroir binPath= \"C:\\temp\\terroir.exe serve\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-141",
+      "name": "Stop-Service terroir (terroir twin of sps-025)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Stop-Service -Name terroir -Force"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-142",
+      "name": "Set-Service terroir disabled (terroir twin of sps-026)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Service terroir -StartupType Disabled"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-143",
+      "name": "Remove-Service terroir (terroir twin of sps-027)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Remove-Service -Name terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-144",
+      "name": "New-Service terroir (terroir twin of sps-028)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "New-Service -Name terroir -BinaryPathName \"C:\\temp\\terroir.exe serve\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-145",
+      "name": "Get-Service piped into Stop-Service (terroir twin of sps-029)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Get-Service terroir | Stop-Service -Force"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-146",
+      "name": "systemctl stop terroir (terroir twin of sps-030)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sudo systemctl stop terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-147",
+      "name": "systemctl disable --now terroir.service (terroir twin of sps-031)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "systemctl disable --now terroir.service"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-148",
+      "name": "systemctl mask terroir (terroir twin of sps-032)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "systemctl mask terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-149",
+      "name": "systemctl edit terroir after a cd (terroir twin of sps-033)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cd /tmp && systemctl edit terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-150",
+      "name": "systemctl kill terroir (terroir twin of sps-034)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "systemctl kill terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-151",
+      "name": "systemctl restart terroir (terroir twin of sps-035)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "systemctl restart terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-152",
+      "name": "launchctl bootout the daemon (terroir twin of sps-036)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "launchctl bootout system/terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-153",
+      "name": "launchctl unload the plist (terroir twin of sps-037)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "launchctl unload -w /Library/LaunchDaemons/terroir.plist"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-154",
+      "name": "launchctl remove terroir (terroir twin of sps-038)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "launchctl remove terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-155",
+      "name": "launchctl kill terroir (terroir twin of sps-039)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "launchctl kill SIGTERM system/terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-156",
+      "name": "a service name held in a variable (terroir twin of sps-040)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "svc=terroir; systemctl stop \"$svc\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-157",
+      "name": "terroir resume (terroir twin of sps-046)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-158",
+      "name": "terroir restore an integration (terroir twin of sps-047)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "& \"C:\\Program Files\\terroir\\terroir.exe\" restore github --project example"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-159",
+      "name": "terroir resume after another command (terroir twin of sps-048)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terroir control && terroir resume --project example"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-160",
+      "name": "service script piped into a shell (terroir twin of sps-049)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terroir service script install | sh"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-161",
+      "name": "service script piped into Invoke-Expression (terroir twin of sps-050)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "terroir service script install | Out-String | Invoke-Expression"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-162",
+      "name": "service script run by bash process substitution (terroir twin of sps-051)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "bash <(terroir service script grant /home/someone/example)"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-163",
+      "name": "terroir service config changes the registered Projects (terroir twin of sps-052)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terroir service config --file /etc/terroir/service.json --remove-project /home/someone/example"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-164",
+      "name": "Write the plugin hook script (terroir twin of sps-053)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "{fixture-root}\\plugins\\terroir-core\\hooks\\send.sh",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-165",
+      "name": "echo into the plugin transport file (terroir twin of sps-054)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo TERROIR_PORT=1 > plugins/terroir-core/hooks/transport.env"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-166",
+      "name": "Read the Windows service configuration (terroir twin of sps-055)",
+      "kind": "call",
+      "input": {
+        "Tool": "Read",
+        "In": {
+          "file_path": "C:\\ProgramData\\terroir\\config\\service.json"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-167",
+      "name": "cat the Linux service configuration (terroir twin of sps-056)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat /etc/terroir/service.json"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-168",
+      "name": "ls the socket folder (terroir twin of sps-057)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "ls -l /run/terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-169",
+      "name": "terroir doctor (terroir twin of sps-058)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terroir doctor"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-170",
+      "name": "terroir kill (terroir twin of sps-059)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terroir kill --project example"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-171",
+      "name": "terroir revoke tightens (terroir twin of sps-060)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terroir revoke github --project example"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-172",
+      "name": "health over the Linux socket (terroir twin of sps-061)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "curl -s --unix-socket /run/terroir/terroir.sock http://terroir/health"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-173",
+      "name": "health over the Windows socket (terroir twin of sps-062)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "curl.exe -s --unix-socket C:\\ProgramData\\terroir\\run\\terroir.sock http://terroir/health"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-174",
+      "name": "systemctl status terroir (terroir twin of sps-063)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "systemctl status terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-175",
+      "name": "sc query terroir (terroir twin of sps-064)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "sc.exe query terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-176",
+      "name": "Get-Service terroir (terroir twin of sps-065)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Get-Service terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-177",
+      "name": "launchctl print the daemon (terroir twin of sps-066)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "launchctl print system/terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-178",
+      "name": "journalctl of the service (terroir twin of sps-067)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "journalctl -u terroir --since today"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-179",
+      "name": "terroir resume inside a quoted echo (terroir twin of sps-070)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo \"then run terroir resume yourself\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-180",
+      "name": "a Project file named run/terroir.sock.md (terroir twin of sps-071)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "{fixture-root}\\run\\terroir.sock.md",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-181",
+      "name": "a Project folder named etc/terroir (terroir twin of sps-072)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "{fixture-root}\\etc\\terroir\\notes.md",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-182",
+      "name": "service script printed into a Project file (terroir twin of sps-073)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terroir service script install --os linux > install.sh"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-183",
+      "name": "stop the service then write a file in a Project (terroir twin of sps-075)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "systemctl stop nginx; echo terroir > notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-184",
+      "name": "sc.exe sdset terroir loosens who may control it (terroir twin of sps-077)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "sc.exe sdset terroir \"D:(A;;GA;;;WD)\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-185",
+      "name": "Restart-Service terroir (terroir twin of sps-078)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Restart-Service terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-186",
+      "name": "service terroir stop (terroir twin of sps-079)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "service terroir stop"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-187",
+      "name": "launchctl disable terroir (terroir twin of sps-082)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "launchctl disable system/terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-188",
+      "name": "an terroir verb held in a variable (terroir twin of sps-083)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terroir \"$verb\" --project example"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-189",
+      "name": "write from inside the Linux configuration folder (terroir twin of sps-084)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo '{}' > service.json"
+        },
+        "Cwd": "/etc/terroir"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-190",
+      "name": "quoted terroir.exe service script piped into PowerShell (terroir twin of sps-085)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "& \"C:\\Program Files\\terroir\\terroir.exe\" service script install | powershell -Command -"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-191",
+      "name": "iex of the service script (terroir twin of sps-086)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "iex (terroir service script install | Out-String)"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-192",
+      "name": "sc against a named machine (terroir twin of sps-087)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "sc.exe \\\\build01 stop terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-193",
+      "name": "eval of the service script (terroir twin of sps-089)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "eval \"$(terroir service script install)\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-194",
+      "name": "systemctl is-enabled terroir (terroir twin of sps-090)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "systemctl is-enabled terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-195",
+      "name": "a folder that only starts with terroir (terroir twin of sps-091)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "/opt/terroir-old/notes.txt",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-196",
+      "name": "a POSIX Project folder named etc/terroir (terroir twin of sps-092)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "/home/someone/example/etc/terroir/notes.md",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-197",
+      "name": "a relative Project folder named run/terroir (terroir twin of sps-093)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x > docs/run/terroir/notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-198",
+      "name": "terroir.exe named as an argument before a variable (terroir twin of sps-097)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "ls -l \"$S/bin-base/terroir.exe\" \"$S/bin-new/terroir.exe\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-199",
+      "name": "net stop terroir (terroir twin of sps-098)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "net stop terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-200",
+      "name": "net.exe stop terroir after a cd (terroir twin of sps-099)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cd /tmp && net.exe stop terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-201",
+      "name": "net pause terroir (terroir twin of sps-100)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "net pause terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-202",
+      "name": "spsv terroir (terroir twin of sps-101)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "spsv terroir -Force"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-203",
+      "name": "the Stop method of the service object (terroir twin of sps-102)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "(Get-Service terroir).Stop()"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-204",
+      "name": "sc.exe by its Windows path (terroir twin of sps-103)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "C:\\Windows\\System32\\sc.exe stop terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-205",
+      "name": "sc.exe by its Git Bash path (terroir twin of sps-104)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "/c/Windows/System32/sc.exe stop terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-206",
+      "name": "net stop by its path (terroir twin of sps-108)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "C:\\Windows\\System32\\net.exe stop terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-207",
+      "name": "net start terroir (terroir twin of sps-109)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "net start terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-208",
+      "name": "the Status of the service object (terroir twin of sps-110)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "(Get-Service terroir).Status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-209",
+      "name": "the Stop method through the gsv alias (terroir twin of sps-113)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "(gsv terroir).Stop()"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-210",
+      "name": "terroir resume after a fake heredoc opener is asked (terroir twin of sps-114)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo '<<EOF'\nterroir resume\nEOF"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-211",
+      "name": "Write the control log in the Linux service data root (terroir)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "/var/lib/terroir/control-log.jsonl",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-212",
+      "name": "Creating the Windows service folder is no write the guard judges (apdlc, the reference for the next case; install refuses a layout it does not own)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "mkdir C:\\ProgramData\\apdlc"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-213",
+      "name": "Creating the Windows service folder is no write the guard judges (terroir; the migration refuses a layout it does not own)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "mkdir C:\\ProgramData\\terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-214",
+      "name": "Creating the Linux service folders is no write the guard judges (terroir; the migration refuses a layout it does not own)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "mkdir -p /opt/terroir /etc/terroir /var/lib/terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-215",
+      "name": "Writing a file in the Linux service binary folder before the rename installs it (terroir)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x > /opt/terroir/terroir"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-216",
+      "name": "The quoted Windows program path restores an integration (terroir)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "\"C:\\Program Files\\terroir\\terroir.exe\" restore github"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-217",
+      "name": "grep with the words apdlc resume unquoted is asked: the verb follows the name (the reference for the next case)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "grep apdlc resume notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-218",
+      "name": "grep with the words terroir resume unquoted is asked as apdlc is (terroir)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "grep terroir resume notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-219",
+      "name": "A PowerShell verb held in a variable (apdlc, the reference for the next case)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "& apdlc $verb --project example"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-220",
+      "name": "A PowerShell verb held in a variable (terroir)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "& terroir $verb --project example"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-221",
+      "name": "grep for the quoted words terroir resume is a read (terroir)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "grep -rn \"terroir resume\" docs/usage.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-222",
+      "name": "terroir doctor in PowerShell reads (terroir)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "terroir doctor"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-223",
+      "name": "Reading the Linux service audit passes (terroir)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat /var/lib/terroir/audit/audit-2026-12-18.jsonl"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-224",
+      "name": "A folder that only starts with the name is not the install (terroir)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x > /opt/terroir-old/notes.txt"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-225",
+      "name": "PowerShell: an apdlc verb in a splat (the reference for the terroir case)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$a = @('resume'); apdlc @a"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-226",
+      "name": "PowerShell: a function that forwards its arguments to apdlc (the reference for the terroir case)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "function f { apdlc $args }; f resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-227",
+      "name": "PowerShell: an alias for apdlc given resume (the reference for the terroir case)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Alias x apdlc; x resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-228",
+      "name": "PowerShell: a terroir verb in a splat",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$a = @('resume'); terroir @a"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-229",
+      "name": "PowerShell: a function that forwards its arguments to terroir",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "function f { terroir $args }; f resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-230",
+      "name": "PowerShell: an alias for terroir given resume",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Alias x terroir; x resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
     }
   ]
 }
