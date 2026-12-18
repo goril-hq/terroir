@@ -11,7 +11,7 @@ service and its audit data without a gap in protection.
 **Architecture:** a clean switch, no aliases. The guard learns the new names first (Task 1, shipped
 with P1, after P0), so the running service protects `terroir` paths before they exist.
 Then one branch renames everything, adds a refusal for leftover `APDLC_*` variables and a `migrate`
-service script; it ships as v0.4.0 after enforce. The repository is renamed last.
+service script; it ships as v0.4.0, before enforce (decision 4). The repository is renamed last.
 
 **Tech stack:** .NET 11 native AOT (C#), xunit, JSON vectors, POSIX sh and PowerShell service
 scripts, GitHub Actions, GHCR.
@@ -26,10 +26,12 @@ them in `docs/decision-log.md`.
    `Terroir.Cli`, `Terroir.Tests`.
 3. Clean switch: new names only. A migration script moves an install from `apdlc` to `terroir`. Any
    `APDLC_*` variable still set makes `terroir` refuse to start, naming the variable.
-4. Ships as v0.4.0, after the v0.3.0 shadow read and the switch to enforce. Slot in the project
-   order (`2026-12-16-audit-remediation.md`, R5): P0, then P1 with Task 1, then enforce, then the
-   rename (Tasks 2 to 10) as one window with no other branch open, then the runtime-edge refactor and
-   everything after it (runtimes phase B, P2 code, CISO track, P3), written in the new names.
+4. Ships as v0.4.0, after the v0.3.1 release and before the switch to enforce. Slot in the project
+   order (`2026-12-16-audit-remediation.md`, R5): P0, then P1, then v0.3.1 (Task 1 with the release
+   gate fixes), then the rename (Tasks 2 to 10) as v0.4.0 in one window with no other branch open,
+   then enforce, then the runtime-edge refactor and everything after it (runtimes phase B, P2 code,
+   CISO track, P3), written in the new names. Amended by the user on 2026-12-18 (decision log):
+   first written with enforce before the rename.
 5. The GitHub repository is renamed from `agentic-pdlc` to `terroir`, last, on the user's word.
    Superseded on 2026-12-18 (decision log): the repository moved early, as the public
    `goril-hq/terroir` with a fresh history; `agentic-pdlc` stays private as the archive. The code
