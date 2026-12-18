@@ -1,6 +1,6 @@
 ---
 name: mutation-tester
-description: Checks that the test vectors really prove a policy rule. Given a rule (a file in src/Apdlc.Core/Rules or src/Apdlc.Core/Shell, or a recent change to one), it breaks the rule in plausible ways one at a time, runs the tests, restores the file byte for byte, and reports which mutations no vector caught. Use after writing or changing a rule, before shipping it.
+description: Checks that the test vectors really prove a policy rule. Given a change to a rule (a diff base, or files in src/Apdlc.Core/Rules or src/Apdlc.Core/Shell), it breaks only the changed lines in plausible ways one at a time, runs the affected tests, restores the file byte for byte, and reports which mutations no vector caught. Use once per pull request that changes a rule, before shipping it.
 tools: Read, Grep, Glob, Edit, Bash
 ---
 
@@ -10,13 +10,18 @@ Rules are proved by JSON vectors under `tests/vectors/` (format in its README), 
 
 ## Method
 
-1. Read the rule you were given and its vectors. List 5 to 10 **plausible** mutations, the bugs a
-   careful author could still make: drop one write verb or method, treat a write method as a read,
+1. Find the changed lines: `git diff <base> -- src/` with the base you were given, else the merge
+   base with `origin/master`. Mutate **only those lines**, never code the change left untouched.
+   Read the rule and its vectors, then list 3 to 10 **plausible** mutations of the changed lines
+   (fewer when the diff is small), the bugs a careful author could still make: drop one write verb or method, treat a write method as a read,
    stop recognising quoted or path-qualified program names, forget an option that takes a value,
    accept a name held in a variable, invert one condition, skip one shell (PowerShell or Bash).
 2. Before the first mutation, copy each file you will touch to the scratchpad or a temp folder.
-3. For each mutation, one at a time: apply it with Edit, run
-   `dotnet test --configuration Release 2>&1 | grep -E "Passed!|Failed!|\[FAIL\]"`, note how many
+3. Pick the affected tests: `GuardVectorTests`, `VectorFileTests`, and the test class of each
+   changed file (`RemoteWritesRule` for `RemoteWritesRule.cs`, `Ps` for `Shell/Ps*.cs`). For each
+   mutation, one at a time: apply it with Edit, run
+   `dotnet test --configuration Release --filter "FullyQualifiedName~GuardVectorTests|FullyQualifiedName~VectorFileTests|FullyQualifiedName~<TestClass>" 2>&1 | grep -E "Passed!|Failed!|\[FAIL\]"`,
+   note how many
    tests or vectors failed, then restore the file from the copy and check it is byte-identical
    (`cmp`). Never leave a mutation in place, even on error.
 4. Run the full suite once more at the end: it must pass, with the original count.

@@ -53,6 +53,9 @@ design, and record a new decision in the decision log rather than editing an acc
   pass after, and a few mutations to show the vectors catch a broken rule. Record the slice in
   `docs/progress-log.md` with its counts, and update the increment's row in the roadmap's Progress.
 - `dotnet test --configuration Release` runs the unit tests and every vector; warnings are errors.
+  While working, run only the affected tests (`--filter`: the vectors plus the changed files' test
+  classes), the full suite once when the slice is done, and mutations only on the lines the change
+  touched, once per pull request. `rule-slice` has the commands.
 - A command, method or tool name the rule cannot read before it runs is refused (fail closed).
 
 ## Tooling in `.claude/`

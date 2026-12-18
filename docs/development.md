@@ -103,9 +103,11 @@ vectors first, then the rule, then mutations, then the progress-log record.
    `AzureDevOpsPack` and `TfvcPack` in `RemoteWritesRule.cs`, `GitHubPack` and `GitLabPack` in
    `ForgePacks.cs`. A pack is accepted in a Project's `packs` once it is in `KnownPacks`; `dotnet`
    is there with no rule.
-4. **Mutations.** Break the rule in a few plausible ways, one at a time, and check that a vector
-   fails each time (the `mutation-tester` agent does it). A mutation no vector catches is a missing
-   vector.
+4. **Mutations.** Break the lines the change touched in a few plausible ways, one at a time, run
+   the affected tests (the vectors and the changed files' test classes, through `--filter`), and
+   check that a vector fails each time (the `mutation-tester` agent does it, once per pull
+   request). A mutation no vector catches is a missing vector. While working, run the affected
+   tests only; the full suite runs once when the slice is done, and in CI.
 5. **Record.** The slice and its counts go in `docs/progress-log.md`; the increment's row in the roadmap's Progress is updated.
 
 Pattern helpers: `Ps.Match` (`src/Apdlc.Core/Shell/Ps.cs`) ignores case, as PowerShell does;

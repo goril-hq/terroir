@@ -34,13 +34,22 @@ inside a quoted argument, PowerShell and Bash forms. Use only generic names (own
 
 ## 4. Prove it
 
-1. `dotnet test --configuration Release` (then `dotnet build-server shutdown`): every test and
-   vector passes, and the counts went up.
-2. **Mutations**: break the rule in three to seven plausible ways (drop a verb, accept a write
-   method, skip quoted names, ignore an option that takes a value), run the tests for each, note
-   how many vectors fail, and restore the file byte for byte. A mutation no vector catches means a
-   missing vector: add it.
-3. If the slice changes a Project's verdicts, `apdlc vectors --project <root>` replays that
+1. **Affected tests while you work.** Run only the tests that cover what you changed:
+   `dotnet test --configuration Release --filter "FullyQualifiedName~GuardVectorTests|FullyQualifiedName~VectorFileTests|FullyQualifiedName~<TestClass>"`,
+   with one `FullyQualifiedName~` term per test class of a file you changed (`RemoteWritesRule`
+   for `RemoteWritesRule.cs`, `Ps` for `Shell/Ps*.cs`). The vectors always run: they are the
+   rules' proof. A change to the dispatcher, `ServiceRules`, the service or the Project layer has
+   no narrow set: run the full suite.
+2. **The full suite once** when the slice is done, before its review:
+   `dotnet test --configuration Release` (then `dotnet build-server shutdown`). Every test and
+   vector passes, and the counts went up. CI runs it again on the pull request.
+3. **Mutations on the changed lines only**: break what the diff changed (`git diff <base> --
+   src/`), never untouched code, in plausible ways (drop a verb, accept a write method, skip
+   quoted names, ignore an option that takes a value). Each mutation runs the affected tests of
+   step 1, not the full suite. Note how many vectors fail and restore the file byte for byte. A
+   mutation no vector catches means a missing vector: add it. Mutations run once per pull request,
+   on its whole diff, not once per task.
+4. If the slice changes a Project's verdicts, `apdlc vectors --project <root>` replays that
    Project's own vectors, with the native `apdlc` or inside the container (`docs/usage.md`,
    `docs/development.md`).
 
