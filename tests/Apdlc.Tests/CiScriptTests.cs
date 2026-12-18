@@ -326,4 +326,99 @@ public class CiScriptTests
         Assert.Equal(1, exit);
         Assert.Contains("gh workflow run ci.yml --ref v1.2.3", output);
     }
+
+    private const string CodeChanged = ".github/scripts/code-changed.sh";
+
+    private static (int Exit, string Output) RunCodeChanged(params string[] paths)
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("paths.txt", string.Join("\n", paths) + "\n");
+        return CiScripts.Run(CodeChanged, null, file);
+    }
+
+    [ScriptTheory]
+    [InlineData("README.md")]
+    [InlineData("CHANGELOG.md")]
+    [InlineData("docs/development.md")]
+    [InlineData("docs/architecture-decisions/0001-x.md")]
+    [InlineData("docs/assets/diagram.svg")]
+    [InlineData("templates/.agentic/README.md")]
+    [InlineData(".github/dependabot.yml")]
+    [InlineData(".github/release.yml")]
+    [InlineData(".github/rulesets/master.json")]
+    [InlineData(".claude/settings.json")]
+    [InlineData(".mcp.json")]
+    public void A_document_or_setting_alone_skips_the_steps(string path)
+    {
+        var (exit, output) = RunCodeChanged(path);
+
+        Assert.Equal(0, exit);
+        Assert.Contains("code=false", output);
+        Assert.Contains("all 1 changed paths are documents or settings", output);
+    }
+
+    [ScriptTheory]
+    [InlineData("src/Apdlc.Core/Rules/CoreRules.cs")]
+    [InlineData("src/Apdlc.Cli/README.md")]
+    [InlineData("tests/vectors/core/deploy.json")]
+    [InlineData("templates/.agentic/project.json")]
+    [InlineData(".github/workflows/ci.yml")]
+    [InlineData(".github/scripts/code-changed.sh")]
+    [InlineData("Dockerfile")]
+    [InlineData("global.json")]
+    [InlineData("LICENSE")]
+    public void Anything_else_runs_ci(string path)
+    {
+        var (exit, output) = RunCodeChanged(path);
+
+        Assert.Equal(0, exit);
+        Assert.Contains("code=true", output);
+    }
+
+    [ScriptFact]
+    public void One_code_path_among_documents_runs_ci()
+    {
+        var (exit, output) = RunCodeChanged("README.md", "docs/a.md", "src/x.cs");
+
+        Assert.Equal(0, exit);
+        Assert.Contains("code=true", output);
+        Assert.Contains("1 of 3 changed paths need ci", output);
+    }
+
+    [ScriptFact]
+    public void No_path_runs_ci()
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("empty.txt", "");
+
+        var (exit, output) = CiScripts.Run(CodeChanged, null, file);
+
+        Assert.Equal(0, exit);
+        Assert.Contains("code=true", output);
+        Assert.Contains("no changed path read", output);
+    }
+
+    [ScriptFact]
+    public void Crlf_paths_read_like_lf()
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("crlf.txt", "docs/a.md\r\nREADME.md\r\n");
+
+        var (exit, output) = CiScripts.Run(CodeChanged, null, file);
+
+        Assert.Equal(0, exit);
+        Assert.Contains("code=false", output);
+    }
+
+    [Fact]
+    public void Ci_has_no_path_filter()
+    {
+        // A required check whose workflow a path filter skipped never reports and blocks the merge:
+        // ci runs on every change and skips its steps through code-changed.sh instead.
+        var ci = File.ReadAllText(Path.Combine(CiScripts.RepoRoot(), ".github", "workflows", "ci.yml"));
+
+        Assert.DoesNotContain("paths-ignore", ci);
+        Assert.DoesNotContain("paths:", ci);
+        Assert.Contains("code-changed.sh", ci);
+    }
 }
