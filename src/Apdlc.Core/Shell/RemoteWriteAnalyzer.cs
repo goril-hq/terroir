@@ -2914,8 +2914,6 @@ public sealed partial class RemoteWriteAnalyzer(Func<string, string?> resolve)
                             return (scripts, resolved, innerLiteral);
                         }
 
-                        // The text as it will run, for the content checks (the command holds only $F).
-                        resolved.Add(literalText);
                         continue;
                     }
 
