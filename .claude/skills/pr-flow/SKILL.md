@@ -6,9 +6,10 @@ disable-model-invocation: true
 
 # Ship a change through a pull request
 
-The user's invocation is their word for this flow's writes: the commit, the push, the pull
-request and the merge of **this** change. Nothing else (no tag, no release, no setting). Stop and
-ask if CI fails, if the diff holds something the user did not ask for, or if a check refuses.
+The user's invocation, or their "ship it" for a named change, is their word for this flow's
+writes: the commit, the push, the pull request and the merge of **this** change once CI is green.
+Nothing else (no tag, no release, no setting, no comment). Stop and ask if CI fails, if the diff
+holds something the user did not ask for, or if a check refuses: going on then needs a new word.
 
 **Needs `gh`**, installed and signed in (`gh auth status`; the user signs in with `gh auth login`
 in their own terminal, never in a session). The pull request and the merge go through `gh`, never

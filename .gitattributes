@@ -4,3 +4,7 @@
 *.bat text eol=crlf
 *.png binary
 *.ico binary
+# Append-only logs: every slice adds lines at the end of a section, so a rebase keeps both sides
+# instead of stopping on a conflict. Check the order of the merged lines before committing.
+docs/progress-log.md merge=union
+docs/decision-log.md merge=union

@@ -24,7 +24,11 @@ design, and record a new decision in the decision log rather than editing an acc
   (`type(scope): subject`, a body saying why), no Claude signature or `Co-Authored-By`.
 - **Anything that leaves the PC** (push, tag, pull request, merge, comment, a repository setting,
   a release) only on the user's word in the same turn. Hooks may require the marker
-  `CLAUDE_REMOTE_WRITE_OK=1` on such a command: add it only after that word.
+  `CLAUDE_REMOTE_WRITE_OK=1` on such a command: add it only after that word. **One word per
+  pull request:** "ship it" (or `/pr-flow`) for a named change covers its commit, push, pull
+  request and squash merge once CI is green, and nothing else: no tag, release, setting or
+  comment, and no other change. A failing CI, a refused check or a diff that grew stops the flow
+  and needs a new word.
 - **Pull request flow** (the `master` ruleset is enforced by GitHub, see `docs/development.md`):
   branch `type/subject`, pull request titled like a commit, squash merge once CI is green, then update
   local `master` and delete the branch. Never push to `master` directly, never force push it.
@@ -51,7 +55,11 @@ design, and record a new decision in the decision log rather than editing an acc
 
 - A rule change comes with vectors (`tests/vectors/`, format in its README) that fail before and
   pass after, and a few mutations to show the vectors catch a broken rule. Record the slice in
-  `docs/progress-log.md` with its counts, and update the increment's row in the roadmap's Progress.
+  `docs/progress-log.md` with its counts. The increment's row in the roadmap's Progress is
+  updated once, in the release pull request, not by each slice.
+- **Review path:** a task is reviewed once; a fix that only changes records or documents (the
+  progress log, known gaps, a plan) needs no re-review. The review of the whole branch runs once
+  per pull request.
 - `dotnet test --configuration Release` runs the unit tests and every vector; warnings are errors.
   While working, run only the affected tests (`--filter`: the vectors plus the changed files' test
   classes), the full suite once when the slice is done, and mutations only on the lines the change
@@ -64,7 +72,8 @@ design, and record a new decision in the decision log rather than editing an acc
   private-name check and refuses the commit if either fails or cannot run. Fix the finding; never
   bypass it.
 - **Skills**: `/pr-flow` ships a change through a branch and a pull request (the user's word starts
-  it); `rule-slice` is the method for any rule or pack change.
+  it); `rule-slice` is the method for any rule or pack change; `/status` shows every live session,
+  what it is for, what it waits on and the ship order (read-only).
 - **Agents**: `mutation-tester` (do the vectors catch a broken rule?) and
   `design-conformance-reviewer` (does a change contradict an ADR or make a document stale?).
 - **MCP** (`.mcp.json`): Microsoft Learn, for .NET 11, native AOT and xunit documentation. Never

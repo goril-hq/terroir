@@ -28,7 +28,8 @@ One status row per increment. The journal, one dated entry per slice with its co
 `docs/progress-log.md`.
 
 A plan's "roadmap Progress entry" (or "counts in the roadmap's Progress section") now means a dated entry in
-`docs/progress-log.md` plus an update of the increment's row in the table below (decision P2-d, 2026-12-16).
+`docs/progress-log.md`; the increment's row in the table below is updated once, in the release
+pull request (decision P2-d, 2026-12-16, amended 2026-12-19).
 
 | Increment | State | Left |
 |---|---|---|
