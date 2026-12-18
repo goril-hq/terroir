@@ -1177,6 +1177,13 @@ public sealed class AutonomyRule : IRule
             var w = call[i];
             if (w.Length > 1 && w[0] == '-')
             {
+                // az: an option after a group and a command (az boards query --wiql $w) ends the
+                // command path, so no word after it is a verb (gate of 2026-12-18).
+                if (name.Equals("az", StringComparison.OrdinalIgnoreCase) && operands >= 2 && !unread(w))
+                {
+                    fixedNoRow = true;
+                }
+
                 // An option: a name the guard cannot read may be any option or verb; a value it
                 // cannot read after a literal name is no verb, but for a row keyed on an option.
                 var eq = w.IndexOfAny(['=', ':']);

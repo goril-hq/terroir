@@ -60,6 +60,10 @@ public sealed class GuardVectorTests : IDisposable
     public void Unreadable_script_vectors() => Run("core/unreadable-scripts.json", new RemoteWritesRule(RemoteWritePolicy.Core));
 
     [Fact]
+    public void Gate_false_block_vectors() => Run("core/gate-false-blocks.json",
+        new SelfProtectionRule(), new RemoteWritesRule(RemoteWritePolicy.Core), new AutonomyRule());
+
+    [Fact]
     public void Azure_devops_cli_vectors() => Run("packs/azure-devops/cli.json", new RemoteWritesRule(RemoteWritePolicy.FromList("azure-devops")));
 
     [Fact]

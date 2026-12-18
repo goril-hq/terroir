@@ -113,7 +113,6 @@ public class PsIndirectionTests
     }
 
     [Theory]
-    [InlineData("& (Join-Path $root 'git.exe') push origin HEAD")]
     [InlineData("Set-Alias g $x; g push origin HEAD")]
     [InlineData("& { git @args } push origin HEAD")]
     public void Rewrite_refuses_what_it_cannot_read(string command)
@@ -329,11 +328,13 @@ public class PsIndirectionTests
     [InlineData("./g.exe push", "git push")]
     [InlineData("$a = 'push'; g $a origin", "git 'push' origin")]
     [InlineData("$a = 'push'; g @a", "git 'push'")]
-    [InlineData("g @a", "git $a")]
+    [InlineData("g @a", "git 'value'")]
     [InlineData("$a = 'push','origin'; git @a", "git $a")]
-    [InlineData("g (Get-Verb) origin", "git $expr origin")]
+    [InlineData("g (Get-Verb) origin", "git 'value' origin")]
+    [InlineData("& $env:G (Get-Verb) origin", "git $expr origin")]
     [InlineData("Set-Item $p { x }; Get-Date push", "git push")]
-    [InlineData("function Get-Date { 'x' }; Get-Date push", "git push")]
+    [InlineData("function Get-Date { git @args }; Get-Date push", "git push")]
+    [InlineData("function g { 'x' }; Set-Item $p { x }; g $v", "git $v")]
     [InlineData("throw 1; Get-Date push; trap { Set-Item function:Get-Date { x }; continue }", "git push")]
     [InlineData("Set-Item ('ali'+'as:New-PSDrive') git; New-PSDrive push", "git push")]
     [InlineData("Import-Module x; Invoke-Pester -Path $p", "git -Path:$p")]
@@ -344,6 +345,10 @@ public class PsIndirectionTests
     [InlineData("./fwd.cmd push", "git push")]
     [InlineData("./build.ps1 -Configuration Release", "git -Configuration Release")]
     [InlineData("git ('pu'+'sh') origin", "git 'push' origin")]
+    // A located program is judged by its name, as itself (gate of 2026-12-18).
+    [InlineData("& (Join-Path $root 'git.exe') push origin HEAD", "git push origin HEAD")]
+    [InlineData("$m = & vswhere -latest -find 'MSBuild\\**\\Bin\\MSBuild.exe' | Select-Object -First 1; & $m x.sln", "MSBuild x.sln")]
+    [InlineData("$g = \"$env:X\\git.exe\"; & $g push origin main", "git push origin main")]
     public void CallSiteReading_judges_a_call_as_the_guarded_program(string command, string line)
     {
         var reading = PsIndirection.CallSiteReading(command, ["git"], out var unreadable);
@@ -363,6 +368,8 @@ public class PsIndirectionTests
     [InlineData("C:\\tools\\MSBuild.exe example.sln")]
     [InlineData("Microsoft.PowerShell.Utility\\Write-Output push")]
     [InlineData("Get-ChildItem *.md | ForEach-Object { (Get-Content $_) -replace 'a','b' | Set-Content $_ }")]
+    [InlineData("function Get-Date { 'x' }; Get-Date push")]
+    [InlineData("$c = { param($s) $s.Trim() }; & $c $x")]
     public void CallSiteReading_leaves_known_commands_alone(string command)
     {
         Assert.Null(PsIndirection.CallSiteReading(command, ["git"], out var unreadable));

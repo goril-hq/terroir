@@ -359,7 +359,7 @@
     },
     {
       "id": "h-028",
-      "name": "PowerShell: a tool path in a variable from a command, then called to build, is refused (D1, 2026-12-16)",
+      "name": "PowerShell: the locator's -find pattern names the program, so the call is read as MSBuild (D1 narrowed, gate of 2026-12-18)",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",
@@ -368,7 +368,7 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "deny"
+      "expect": "allow"
     },
     {
       "id": "h-029",

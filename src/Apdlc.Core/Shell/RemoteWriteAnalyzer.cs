@@ -2350,11 +2350,117 @@ public sealed class RemoteWriteAnalyzer(Func<string, string?> resolve)
         return PosixRuns(command, 0);
     }
 
+    /// <summary>
+    /// Each arithmetic expansion <c>$(( ... ))</c> written as the no-op command <c>$(: ... )</c>, its
+    /// own parentheses blanked (gate of 2026-12-18): <c>$(($(wc -l &lt; f)-1))</c> was read as a
+    /// subshell whose program word a substitution builds. The command substitutions inside it still
+    /// run, and are still read, as substitutions of the no-op's arguments.
+    /// </summary>
+    internal static string ArithmeticAsCommand(string command)
+    {
+        var at = command.IndexOf("$((", StringComparison.Ordinal);
+        if (at < 0)
+        {
+            return command;
+        }
+
+        var text = command.ToCharArray();
+        var colons = new List<int>();
+        while (at >= 0)
+        {
+            // Inside the expansion: a nested $( ... ) is kept whole; a bare ( ... ) is blanked.
+            var i = at + 3;
+            var depth = 0;
+            var end = -1;
+            for (; i < text.Length; i++)
+            {
+                if (text[i] == '$' && i + 1 < text.Length && text[i + 1] == '(')
+                {
+                    var close = SubstitutionEnd(text, i + 1);
+                    if (close < 0)
+                    {
+                        break;
+                    }
+
+                    i = close;
+                }
+                else if (text[i] == '(')
+                {
+                    depth++;
+                    text[i] = ' ';
+                }
+                else if (text[i] == ')')
+                {
+                    if (depth > 0)
+                    {
+                        depth--;
+                        text[i] = ' ';
+                    }
+                    else
+                    {
+                        end = i + 1 < text.Length && text[i + 1] == ')' ? i : -1;
+                        break;
+                    }
+                }
+            }
+
+            if (end < 0)
+            {
+                return command; // not an arithmetic expansion the guard can close: read as written
+            }
+
+            text[at + 2] = ':';
+            text[end + 1] = ' ';
+            colons.Add(at + 3);
+            at = new string(text).IndexOf("$((", end, StringComparison.Ordinal);
+        }
+
+        // A blank after each no-op, so its first argument is a word of its own.
+        var result = new System.Text.StringBuilder(new string(text));
+        for (var k = colons.Count - 1; k >= 0; k--)
+        {
+            result.Insert(colons[k], ' ');
+        }
+
+        return result.ToString();
+    }
+
+    // The index of the ) closing the ( at `open`, quotes and nested parentheses skipped; -1 if none.
+    private static int SubstitutionEnd(char[] text, int open)
+    {
+        var depth = 0;
+        for (var i = open; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (c is '\'' or '"')
+            {
+                var q = Array.IndexOf(text, c, i + 1);
+                if (q < 0)
+                {
+                    return -1;
+                }
+
+                i = q;
+            }
+            else if (c == '(')
+            {
+                depth++;
+            }
+            else if (c == ')' && --depth == 0)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
     // How deep a literal sh -c or eval text is read again inside another one.
     private const int MaxInnerTexts = 8;
 
     private (List<string> Scripts, List<string> Resolved, string? Unreadable) PosixRuns(string command, int depth)
     {
+        command = ArithmeticAsCommand(command);
         var scripts = new List<string>();
         var resolved = new List<string>();
         List<string> stages;

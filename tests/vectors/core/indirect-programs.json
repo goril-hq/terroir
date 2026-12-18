@@ -4203,7 +4203,7 @@
     },
     {
       "id": "ip-323",
-      "name": "powershell: cost of D-a: a program the guard does not know with its first argument in a variable is refused",
+      "name": "powershell: D-a narrowed (gate of 2026-12-18): a program defined outside the command with a variable argument passes; that value is no verb",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",
@@ -4212,7 +4212,7 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "deny"
+      "expect": "allow"
     },
     {
       "id": "ip-324",

@@ -22,7 +22,7 @@ public static partial class PsIndirection
     // (.(...)( and ::(...)( ) is found by ComputedInvocation. Reads pass: a property by a computed
     // or quoted name, GetType(), a [type] cast.
     private const string Reflection =
-        @"(?i)(?:::|(?<=[\w)\]}])\.)\s*(?:\$\w+|'[^']*'|""[^""]*"")\s*\(|(?:ForEach-Object|(?<=\|\s*)(?:%|foreach))\s+(?:-M\w*\s*:?\s*)?(?:[($@'""]|Start\b)|\.psobject\.Methods\b|\.Methods\s*\[|\[\s*(?:System\.)?Activator\s*\]|\bInvokeMember\b|\bGetMethods?\s*\(";
+        @"(?i)(?:::|(?<=[\w)\]}])\.)\s*(?:\$\w+|'[^']*'|""[^""]*"")[ \t]*\(|(?:ForEach-Object|(?<=\|\s*)(?:%|foreach))\s+(?:-M\w*\s*:?\s*)?(?:[($@'""]|Start\b)|\.psobject\.Methods\b|\.Methods\s*\[|\[\s*(?:System\.)?Activator\s*\]|\bInvokeMember\b|\bGetMethod\s*\(";
 
     // A member reached by an expression's value: ::( or .( , then the call's own parenthesis.
     private const string ComputedMember = @"(?:::|(?<=[\w)\]}])\.)\s*\(";
@@ -119,6 +119,16 @@ public static partial class PsIndirection
         }
 
         var values = VariableValues(command);
+
+        // A program located in a folder known only when it runs (vswhere -find, "$env:windir\...\x.exe")
+        // is started by its name (PsProgramLeaves, gate of 2026-12-18).
+        foreach (var (name, leaf) in ProgramLeaves(command))
+        {
+            if (values.TryGetValue(name, out var value) && value is null)
+            {
+                values[name] = leaf;
+            }
+        }
         foreach (Match m in Ps.RxMatches(command, StartProcess))
         {
             var cmd = m.Groups["cmd"];
@@ -356,6 +366,11 @@ public static partial class PsIndirection
         if (StaticString(word) is { } literal)
         {
             return literal;
+        }
+
+        if (PathLeaf(word) is { } leaf)
+        {
+            return leaf;
         }
 
         return word.IndexOfAny(['$', '(', '@', '`', '\'', '"']) < 0 ? word : null;
