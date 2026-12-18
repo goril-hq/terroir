@@ -230,18 +230,19 @@ digest is in the release notes). The releases up to v0.3.x stay in the earlier p
 
 ## Pull requests into a protected master
 
-`master` changes only through a pull request whose seven CI checks passed (`hygiene`, `doc tests`,
-`test (windows-latest)`, `test (ubuntu-latest)`, `image`, `service install (windows-latest)`,
-`service install (ubuntu-latest)`) on a branch up to date with `master`.
-No force push, no deletion, linear history (squash or rebase merges), conversations resolved. No
-approval is required while there is one maintainer. The rule set is kept in
-`.github/rulesets/master.json`. **It is not enforced today**: the rules hold by convention (decision
-of 2026-11-28). GitHub enforces rule sets on a public repository at no cost, so it can be enforced
-now (decision log, 2026-12-18): import the file in the repository settings (Rules, Rulesets, New ruleset, Import a
-ruleset); a change to it is made in the file first, then imported again. Before enforcing it, make
-`test`, `service install (...)` and `image` skip inside the job instead of through `paths-ignore`:
-a required check whose workflow is skipped by a path filter stays pending forever and blocks the
-merge.
+`master` changes only through a pull request whose required checks passed (`hygiene` and
+`doc tests`) on a branch up to date with `master`. No force push, no deletion, linear history
+(squash merges only), conversations resolved. No approval is required while there is one
+maintainer. The rule set is kept in `.github/rulesets/master.json` and **enforced by GitHub since
+2026-12-18** (decision log). A change to it is made in the file first, then applied in the
+repository settings (Rules, Rulesets, `master`, or Import a ruleset).
+
+Only `hygiene` and `doc tests` are required because they run on every pull request. `test`,
+`service install (...)` and `image` still run, and the flow waits for them (merged once CI is
+green), but they are not required yet: `ci` skips a change made only of documents through
+`paths-ignore`, and a required check whose workflow is skipped by a path filter stays pending
+forever and blocks the merge. Once those jobs skip inside the job instead, they join the required
+checks.
 
 The flow: a branch named `type/subject` (for example `ci/dependabot`), commits in Conventional
 Commits, a pushed branch, a pull request titled like a commit (a squash merge makes the title the
