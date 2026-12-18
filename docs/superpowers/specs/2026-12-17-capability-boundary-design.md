@@ -138,6 +138,9 @@ Proposed (the user's decision R1 and R5 otherwise stand):
    approach; the CISO track phases after 1 follow, with the enforcing layer per row.
 6. Runtimes phase B, P2 code (with the shared reader aimed at false blocks), P3.
 
+Amended by the user on 2026-12-18 (decision log): v0.3.1 ships P0, P1 and the rename's Task 1, then
+the rename (v0.4.0) comes before enforce; steps 2 and 4 above read in that order.
+
 ## 8. The spike (before any design detail of 5.2)
 
 Questions, each answered on this lab repository with a throwaway account or container, and recorded in
