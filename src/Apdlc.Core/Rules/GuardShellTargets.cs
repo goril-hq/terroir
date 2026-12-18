@@ -176,11 +176,22 @@ internal static class GuardShellTargets
     // -Destination:X, /EXCLUDE:X.
     private static IEnumerable<string> Candidates(string word)
     {
-        yield return word;
         var attached = Regex.Match(word, @"^(?:--?[A-Za-z][\w-]*[=:]|/[A-Za-z]+:)(.+)$");
-        if (attached.Success)
+
+        // An attached value that is a rooted path (-Out:C:\x\a.txt, -Out:'C:\x'): the whole word names no
+        // file (a drive cannot follow a colon inside a name), so only the value is read; read whole, a
+        // short name in the value counted as one after a missing folder (gate of 2026-12-18).
+        var value = attached.Success ? attached.Groups[1].Value.Trim('"', '\'') : null;
+        if (value is not null && Regex.IsMatch(value, @"^[A-Za-z]:[\\/]"))
         {
-            yield return attached.Groups[1].Value;
+            yield return value;
+            yield break;
+        }
+
+        yield return word;
+        if (value is not null)
+        {
+            yield return value;
         }
 
         // A short flag cluster: the value starts after the first letter that takes one, and every
@@ -459,12 +470,15 @@ internal static class GuardShellTargets
     }
 
     // PowerShell reads an item type as a prefix or a wildcard (j, Junc, J*): a link when it names a
-    // link type, or when it names none of the plain ones (fail closed).
+    // link type, or when a wildcard in it names none of the plain ones (fail closed). A literal word
+    // that names no item type (-Type 'Text', an argument of a script's own parameter read at the call
+    // site) is no link: the file system refuses it (gate of 2026-12-18).
     // The type is matched as a prefix: the pattern with a * after it, as the regex this replaces did.
     internal static bool IsLinkType(string type)
     {
         var prefix = type + "*";
-        return new[] { "SymbolicLink", "Junction", "HardLink" }.Any(t => Wildcard(prefix, t)) || !new[] { "Directory", "File", "Container" }.Any(t => Wildcard(prefix, t));
+        return new[] { "SymbolicLink", "Junction", "HardLink" }.Any(t => Wildcard(prefix, t)) ||
+            type.IndexOfAny(['*', '?', '[']) >= 0 && !new[] { "Directory", "File", "Container" }.Any(t => Wildcard(prefix, t));
     }
 
     // A PowerShell parameter written as a prefix of its name, two letters at least (-it, -Ta, -Va).

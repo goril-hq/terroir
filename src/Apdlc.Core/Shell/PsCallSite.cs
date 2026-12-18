@@ -40,6 +40,10 @@ public static partial class PsIndirection
         "Set-Content", "Copy-Item", "Move-Item", "Remove-Item", "New-Item",
     ];
 
+    // The guarded programs that are cmdlets: a name defined outside the command is not judged as one.
+    private static readonly string[] Cmdlets =
+        ["Set-Content", "Copy-Item", "Move-Item", "Remove-Item", "New-Item", "Stop-Process", "Start-Process", "Invoke-RestMethod", "Invoke-WebRequest"];
+
     // At most this much argument text (each distinct call once) is judged; more is refused.
     private const int MaxCallSiteText = 32 * 1024;
 
@@ -208,7 +212,13 @@ public static partial class PsIndirection
             }
 
             var args = line.Args;
-            IEnumerable<string> those = ownPrograms is null || line.General ? programs : line.Own.Where(ownPrograms.Contains);
+            // A name the command does not define, with no signal before it (D-a), is judged as each
+            // guarded native program, not as each guarded cmdlet: a helper defined outside the command
+            // takes named parameters as a cmdlet does (-Name, -Path, -Out), which read as that cmdlet's
+            // would only refuse it (gate of 2026-12-18; docs/known-gaps.md section 1).
+            IEnumerable<string> those = ownPrograms is null
+                ? line.General ? programs : line.Unknown ? programs.Where(p => !Ps.In(p, Cmdlets)).Concat(line.Self) : line.Self
+                : line.General ? programs : line.Own.Where(ownPrograms.Contains);
             foreach (var p in those)
             {
                 if (reading.Length > 0)
@@ -271,6 +281,12 @@ public static partial class PsIndirection
         public bool Legacy { get; set; }
 
         public HashSet<string> Own { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        // A program word the guard does not know, with no signal before it (D-a): judged as each program.
+        public bool Unknown { get; set; }
+
+        // The guarded programs judged as themselves only (written as called).
+        public HashSet<string> Self { get; } = new(StringComparer.OrdinalIgnoreCase);
     }
 
     private static CallSiteMemo? _lastCallSite;
@@ -289,20 +305,60 @@ public static partial class PsIndirection
         var signals = Signals(command, quoted);
         var depths = signals.FirstEnd < int.MaxValue ? BlockDepths(command, quoted) : null;
         var values = VariableValues(command);
-        foreach (var (at, program, dynamic, argsAt) in Calls(command, quoted))
+        Dictionary<string, string>? leaves = null;
+        HashSet<string>? blocks = null;
+        foreach (var (at, written, wasDynamic, argsAt) in Calls(command, quoted))
         {
+            // A program in a variable the command sets to a literal (`$h = 'tool.ps1'; & $h -Action a`)
+            // is that literal, read as a program written out (gate of 2026-12-18).
+            var program = written;
+            var dynamic = wasDynamic;
+            var located = false;
+            if (dynamic && ResolvedWord(written, values) is { Length: > 0 } resolved && resolved.IndexOf('$') < 0)
+            {
+                program = resolved;
+                dynamic = false;
+            }
+            else if (dynamic && Ps.RxMatch(written, @"^\$(?<name>\w+)$") is { Success: true } variable &&
+                     (leaves ??= ProgramLeaves(command)).TryGetValue(variable.Groups["name"].Value, out var leaf))
+            {
+                // A program named in a path from a folder known only when it runs: read by its name.
+                program = leaf;
+                dynamic = false;
+                located = true;
+            }
+            else if (dynamic && (JoinPathLeaf(written) ?? PathLeaf(written)) is { } joined)
+            {
+                program = joined;
+                dynamic = false;
+                located = true;
+            }
+
+            // A script block the command writes and holds in a variable, passing on nothing it is given:
+            // judged where it is written (PlainBlockVariables), its call read like a defined function's.
+            var block = dynamic && Ps.RxMatch(written, @"^\$(?<name>\w+)$") is { Success: true } held &&
+                (blocks ??= PlainBlockVariables(command)).Contains(held.Groups["name"].Value);
+            if (block)
+            {
+                program = written[1..];
+                dynamic = false;
+            }
+
+            var harmless = block || Known(program) || signals.Plain.Contains(program);
+
             // After the first signal statement (the calls in its own arguments run before it), or in a
             // block (a loop or a function body may run after it); a path cmdlet in a signal statement's
             // own arguments (Set-Location (Join-Path ...)) only computes its path.
             var afterSignal = depths is not null && (at >= signals.FirstEnd || depths[at] > 0) &&
                 !(Ps.In(program, PathCmdlets) && signals.Spans.Any(s => at > s.Start && at < s.End));
+            var afterStrong = afterSignal && signals.StrongEnd < int.MaxValue && (at >= signals.StrongEnd || depths![at] > 0);
 
             // After a write of the search path, a program it can find there, or a program in a variable
             // or an expression (& $_ after Get-Command dotnet), unless that is a literal path with a folder:
             // refused, whatever the command writes (fix round 1, C2 and C3: a script body the command
             // writes may not be the one that runs).
             if (depths is not null && (at >= signals.SearchEnd || signals.SearchEnd < int.MaxValue && depths[at] > 0) &&
-                (dynamic ? !FolderPath(program, values) : Shadowable(program, signals)))
+                !located && (dynamic ? !FolderPath(program, values) : Shadowable(program, signals)))
             {
                 shadowed ??= program;
             }
@@ -314,7 +370,7 @@ public static partial class PsIndirection
 
             // A guarded program given a splat or an expression (git @a, git ('pu'+'sh')): it may hold
             // any verb, so it is judged too.
-            var legacy = !(!afterSignal && !dynamic && !signals.Named.Contains(program) && Known(program) &&
+            var legacy = located || !(!afterSignal && !dynamic && !signals.Named.Contains(program) && harmless &&
                 !(Guarded(program) && CallRest(command, argsAt) is { } own && Ps.CMatch(own, DynamicArgument)));
 
             // A row program the guard knows (az, dotnet, docker) given a word it cannot read: judged
@@ -336,12 +392,19 @@ public static partial class PsIndirection
                 continue;
             }
 
-            var args = CallSiteArguments(rest, values, data);
-
             // A literal program name the command does not define, with no signal before it: judged by a
             // rule that reads no script body only as itself (task 4c; after a signal every call is
             // judged as each program, the coordinator's ruling of 2026-12-17).
             var bareOnly = !afterSignal && !dynamic && !signals.Named.Contains(program);
+
+            // Such a program the guard does not know (a script, a function from a file the command
+            // dot-sources, a tool) is read for its literal words only (gate of 2026-12-18): a value it
+            // cannot read is an argument, not a verb hidden in a variable. What the command defines, a
+            // program held in a value, and every call after a signal keep the strict reading.
+            // After a weak signal only, every call but a guarded program and a name the command defines
+            // is read the same way.
+            var args = CallSiteArguments(rest, values, data, opaque: !dynamic && !signals.Named.Contains(program) && !afterStrong &&
+                (bareOnly ? !harmless : !Guarded(program)));
             if (seen.TryGetValue(args, out var line))
             {
                 // Charged to the other rules' budget the first time they judge it.
@@ -386,6 +449,18 @@ public static partial class PsIndirection
                 if (bareOnly)
                 {
                     l.Own.Add(LeafName(program));
+
+                    // A known program, judged only because a guarded one is given a word the guard
+                    // cannot read (git @a, Invoke-RestMethod -Body (...)): judged as itself, not as
+                    // each guarded program (gate of 2026-12-18). An unknown name is judged as each.
+                    if (harmless)
+                    {
+                        l.Self.Add(located ? LeafName(program) : program);
+                    }
+                    else
+                    {
+                        l.Unknown = true;
+                    }
                 }
                 else
                 {
@@ -494,7 +569,37 @@ public static partial class PsIndirection
     // literal in place of its variable (quoted), anything else the guard cannot read as a variable. A
     // variable after a named option is that option's value (-Path:$x); the arguments of an output
     // cmdlet are data (`data`: no signal the command writes comes before it).
-    private static string CallSiteArguments(string rest, Dictionary<string, string?> values, bool data)
+    private static string CallSiteArguments(string rest, Dictionary<string, string?> values, bool data, bool opaque = false)
+    {
+        var mapped = CallSiteWords(rest, values, data);
+        if (opaque)
+        {
+            for (var i = 0; i < mapped.Count; i++)
+            {
+                mapped[i] = OpaqueWord(mapped[i]);
+            }
+        }
+
+        return string.Join(' ', mapped);
+    }
+
+    // A word the guard cannot read, as an argument of a program defined outside the command (gate of
+    // 2026-12-18): a plain value, its option's name kept.
+    private static string OpaqueWord(string word)
+    {
+        var colon = word.StartsWith('-') ? word.IndexOf(':', StringComparison.Ordinal) : -1;
+        var value = colon > 0 ? word[(colon + 1)..] : word;
+        if (value.Length == 0 || !(value[0] is '$' or '@' or '(' or '{' || value[0] == '"' && value.IndexOf('$') >= 0))
+        {
+            return word;
+        }
+
+        return (colon > 0 ? word[..(colon + 1)] : "") + OpaqueValue;
+    }
+
+    private const string OpaqueValue = "'value'";
+
+    private static List<string> CallSiteWords(string rest, Dictionary<string, string?> values, bool data)
     {
         var words = Words(rest);
         var mapped = new List<string>(words.Count);
@@ -524,7 +629,7 @@ public static partial class PsIndirection
             mapped.Add(word);
         }
 
-        return string.Join(' ', mapped);
+        return mapped;
     }
 
     private static string CallSiteWord(string w, Dictionary<string, string?> values)
@@ -763,13 +868,19 @@ public static partial class PsIndirection
     private static SignalFacts Signals(string command, bool[] quoted)
     {
         var named = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var plain = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var spans = new List<(int Start, int End)>();
         var firstEnd = int.MaxValue;
-        void At(int at)
+        var strongEnd = int.MaxValue;
+        void At(int at, bool weak = false)
         {
             var end = at + (StatementRest(command, at, MaxCallText, call: true)?.Length ?? command.Length - at);
             spans.Add((at, end));
             firstEnd = Math.Min(firstEnd, end);
+            if (!weak)
+            {
+                strongEnd = Math.Min(strongEnd, end);
+            }
         }
 
         var aliases = Aliases(command);
@@ -785,6 +896,7 @@ public static partial class PsIndirection
         if (aliases.ContainsKey("*") || aliases.Values.Any(v => v.Length == 0) || Ps.RxMatches(command, TrapKeyword).Any(m => !quoted[m.Index]))
         {
             firstEnd = 0;
+            strongEnd = 0;
         }
 
         foreach (Match m in Ps.RxMatches(command, AliasDefinition))
@@ -797,11 +909,24 @@ public static partial class PsIndirection
 
         // A function or filter keyword whose name the guard does not read.
         var defined = new HashSet<int>();
+        // A function whose body passes on nothing it was given ($args, $input, the bound parameters, a
+        // splat, the invocation) is judged in its body, where its parameters are variables the guard
+        // cannot read: its calls are no call of a redefined name (gate of 2026-12-18).
+        IReadOnlySet<string>? forwarding = null;
+        var invocation = command.Contains("MyInvocation", StringComparison.OrdinalIgnoreCase);
         foreach (Match m in Ps.RxMatches(command, FunctionDefinition))
         {
             if (!quoted[m.Index])
             {
-                named.Add(m.Groups["name"].Value);
+                if (invocation || (forwarding ??= ArgsFunctions(command)).Contains(m.Groups["name"].Value))
+                {
+                    named.Add(m.Groups["name"].Value);
+                }
+                else
+                {
+                    plain.Add(m.Groups["name"].Value);
+                }
+
                 defined.Add(m.Index);
             }
         }
@@ -837,9 +962,11 @@ public static partial class PsIndirection
             }
         }
 
+        // A member named by a quoted literal that is no script API member ($w.fields.'System.State', a
+        // JSON read) names a property: no signal (gate of 2026-12-18).
         foreach (Match m in Ps.RxMatches(command, DynamicMember))
         {
-            if (!quoted[m.Index])
+            if (!quoted[m.Index] && !LiteralMember(command, m) && !ComputedRead(command, m))
             {
                 At(m.Index);
                 break;
@@ -848,7 +975,10 @@ public static partial class PsIndirection
 
         foreach (Match m in Ps.RxMatches(command, DriveCmdlet))
         {
-            At(m.Index);
+            if (!InQuotedText(command, quoted, m))
+            {
+                At(m.Index);
+            }
         }
 
         // A location moved to a path that could name the alias: or function: drive; an item cmdlet
@@ -858,17 +988,23 @@ public static partial class PsIndirection
         var facts = DefinitionFacts(command);
         foreach (Match m in Ps.RxMatches(command, LocationCmdlet))
         {
-            if (LocationTarget(command, m) is not { } target || Literal(target) is null && facts.Risky(target, m.Index))
+            if (InQuotedText(command, quoted, m))
             {
-                At(m.Index);
+                continue;
+            }
+
+            var target = LocationTarget(command, m);
+            if (target is null || Literal(target) is null && facts.Risky(target, m.Index))
+            {
+                At(m.Index, weak: target is not null && WeakPath(target));
             }
         }
 
         foreach (Match m in Ps.RxMatches(command, ItemCmdlet))
         {
-            if (ItemDefines(command, m, facts))
+            if (!InQuotedText(command, quoted, m) && ItemDefines(command, m, facts))
             {
-                At(m.Index);
+                At(m.Index, weak: WeakItem(command, m));
             }
         }
 
@@ -881,12 +1017,58 @@ public static partial class PsIndirection
             searchEnd = Math.Min(searchEnd, spans[^1].End);
         }
 
-        return new SignalFacts(firstEnd, searchEnd, spans, named);
+        plain.ExceptWith(named);
+        return new SignalFacts(firstEnd, searchEnd, spans, named, plain, strongEnd);
+    }
+
+    // A weak signal (gate of 2026-12-18): an item cmdlet or a location move whose only unread paths
+    // are variables or double-quoted strings of variables (`Copy-Item $src $d`, `Set-Content $f $t`,
+    // `Set-Location $S`), the file work agents do every day. It could name the alias: or function: drive
+    // only through a variable set elsewhere; a value it writes is read (UnreadBody). After one, calls are
+    // judged for their literal words. A computed path, a script block or splat, the pipeline feeding it,
+    // or the drives named in any spelling make a strong one.
+    private static bool WeakItem(string command, Match call)
+    {
+        if (CallRest(command, call.Index + call.Length) is not { } rest || PipedInto(command, call.Index))
+        {
+            return false;
+        }
+
+        // Nested path cmdlets (Join-Path $a (Split-Path $b -Leaf)) are replaced from the inside out.
+        var text = rest;
+        for (var k = 0; k < 4; k++)
+        {
+            var next = Ps.Rx(PathSubexpression, false).Replace(text, "$p");
+            if (next == text)
+            {
+                break;
+            }
+
+            text = next;
+        }
+        return text.IndexOfAny(['(', '+', '`', '@', '{']) < 0 && !Ps.Match(text, DriveText) && !Ps.Match(text, @"(?i)(?<![\w$])(?:env|Environment):");
+    }
+
+    private static bool WeakPath(string word) =>
+        word.IndexOfAny(['(', '+', '`', '@', '{']) < 0 && !Ps.Match(word, DriveText) && (word.StartsWith('$') || word.StartsWith('"'));
+
+    // A Join-Path or Split-Path of plain words, as an item path.
+    private const string PathSubexpression = @"(?i)\(\s*(?:Join-Path|Split-Path)\s+[^()+`@{}]*\)";
+
+    // A cmdlet name inside quoted text that is not the quoted program word itself (`"x | AC {6}"`, a
+    // format string): no call (gate of 2026-12-18). `& 'Set-Item'` starts its quoted text and stays one.
+    // A quoted program word is the whole quoted text: the quote before it opens, the match ends on the
+    // closing one (`"AC: x"` starts with a cmdlet's alias but names none).
+    private static bool InQuotedText(string command, bool[] quoted, Match m)
+    {
+        var at = m.Index;
+        var end = m.Index + m.Length - 1;
+        return quoted[at] && !(at > 0 && command[at - 1] is '\'' or '"' && !quoted[at - 1] && end > at && command[end] == command[at - 1]);
     }
 
     // What Signals finds: where the first signal statement ends, where the first write of the search
     // path ends (int.MaxValue: none), each signal statement's span, the names defined readably.
-    private sealed record SignalFacts(int FirstEnd, int SearchEnd, List<(int Start, int End)> Spans, HashSet<string> Named);
+    private sealed record SignalFacts(int FirstEnd, int SearchEnd, List<(int Start, int End)> Spans, HashSet<string> Named, HashSet<string> Plain, int StrongEnd);
 
     // Add-Type with -AssemblyName and bare assembly names only: no command comes from an assembly load.
     private static bool ImportByName(string command, Match import)
@@ -897,11 +1079,76 @@ public static partial class PsIndirection
         }
 
         var words = Words(rest);
-        return words.Count >= 2 && words[0].Equals("-AssemblyName", StringComparison.OrdinalIgnoreCase) &&
-            Ps.CMatch(string.Join(' ', words.Skip(1)), AssemblyNames);
+        if (words.Count >= 2 && Ps.Match(words[0], AssemblyNameOption))
+        {
+            return Ps.CMatch(string.Join(' ', words.Skip(1)), AssemblyNames);
+        }
+
+        // C# source given as text (-TypeDefinition, -MemberDefinition, or the source itself, a quoted
+        // string or a here-string, gate of 2026-12-18): it compiles types, and a type is no command until
+        // a module import, itself a signal. A file (-Path, -LiteralPath, a bare positional word), an
+        // assembly option elsewhere, a splat or the pipeline stay signals.
+        return words.Count >= 1 && !PipedInto(command, import.Index) && words.All(w => !IsSplat(w) && !Ps.Match(w, AssemblyNameOption) &&
+            !Ps.Match(w, @"(?i)^-(?:pa(?:th?)?|li(?:t(?:e(?:r(?:a(?:l(?:p(?:a(?:th?)?)?)?)?)?)?)?)?)(?::|$)")) &&
+            (Ps.Match(words[0], @"(?i)^-(?:t|ty|typ|type|typed\w*|m|me|mem\w*)(?::|$)") || words[0][0] is '\'' or '"' or '@');
     }
 
+    private const string AssemblyNameOption = @"(?i)^-(?:as(?:s(?:e(?:m(?:b(?:l(?:y(?:n(?:a(?:me?)?)?)?)?)?)?)?)?)?|a)$";
+
     private const string AssemblyNames = @"^[A-Za-z_][\w.]*(?:\s*,\s*[A-Za-z_][\w.]*)*$";
+
+    // A dynamic member access whose name is a quoted literal (no variable, no backtick) other than a
+    // script API member, with no call on it.
+    private static bool LiteralMember(string command, Match m)
+    {
+        var open = m.Groups["open"].Index;
+        if (command[open] == '(')
+        {
+            return false;
+        }
+
+        var close = QuoteEnd(command, open);
+        if (close < 0)
+        {
+            return false;
+        }
+
+        var name = command[(open + 1)..close];
+        if (name.IndexOfAny(['$', '`']) >= 0 || Ps.Match(name.Trim(), ApiMember))
+        {
+            return false;
+        }
+
+        var after = SpacesAfter(command, close + 1);
+        return after >= command.Length || command[after] != '(';
+    }
+
+    // The first position at or after `at` that is no space or tab (a line break ends the statement).
+    private static int SpacesAfter(string command, int at)
+    {
+        while (at < command.Length && command[at] is ' ' or '\t')
+        {
+            at++;
+        }
+
+        return at;
+    }
+
+    // A member named by an expression and only read (`$row.($cols[1])`): nothing is called or assigned
+    // through it, so it defines no command; one followed by a member access, a call, an index or an
+    // assignment stays a signal, and DynamicApiMember still refuses the script API reached that way.
+    private static bool ComputedRead(string command, Match m)
+    {
+        var open = m.Groups["open"].Index;
+        var close = command[open] == '(' ? Closing(command, open) : command[open] == '"' ? QuoteEnd(command, open) : -1;
+        if (close < 0)
+        {
+            return false;
+        }
+
+        var after = SpacesAfter(command, close + 1);
+        return !(after < command.Length && (command[after] is '.' or '(' or '[' || command[after] == '=' && (after + 1 >= command.Length || command[after + 1] != '=')));
+    }
 
     // The script API reached through a dynamic member name: one that reads as an API member, or one
     // the guard cannot read with more member access or a call after it (I-5).
@@ -976,9 +1223,15 @@ public static partial class PsIndirection
         }
 
         var facts = DefinitionFacts(command);
+        bool[]? quoted = null;
         foreach (Match m in Ps.RxMatches(command, ItemCmdlet))
         {
             var cmd = m.Groups["cmd"].Value.ToLowerInvariant();
+            if (InQuotedText(command, quoted ??= QuotedMask(command), m))
+            {
+                continue;
+            }
+
             if (cmd is not ("set-item" or "si" or "new-item" or "ni" or "set-content" or "sc" or "add-content" or "ac") ||
                 !ItemDefines(command, m, facts))
             {
@@ -1102,8 +1355,11 @@ public static partial class PsIndirection
     private const string EnvironmentKey =
         @"(?i)(?<!\w)(?:HKCU|HKEY_CURRENT_USER)(?::|\\|/)+Environment\b|" +
         @"(?<!\w)(?:HKLM|HKEY_LOCAL_MACHINE)(?::|\\|/)+SYSTEM[\\/]+(?:CurrentControlSet|ControlSet\d+)[\\/]+Control[\\/]+Session Manager[\\/]+Environment\b";
+    // A short alias only where a call starts and not as a key being assigned: `$x.Sp = 1`, `@{SP = 1}`
+    // and `Measure-Object Sp -Sum` name a property (gate of 2026-12-18).
     private const string PropertyCmdlet =
-        @"(?i)(?<![\w$-])(?:Set-ItemProperty|New-ItemProperty|Rename-ItemProperty|Copy-ItemProperty|Move-ItemProperty|sp|rnp|cpp|mp)(?![\w-])";
+        @"(?i)(?<![\w$-])(?:Set-ItemProperty|New-ItemProperty|Rename-ItemProperty|Copy-ItemProperty|Move-ItemProperty|" +
+        @"(?:sp|rnp|cpp|mp)(?<=(?:^|[;|\r\n{(=]|&&)\s*(?:&\s*|\.\s+)?['""]?(?:sp|rnp|cpp|mp))(?!\s*=(?!=)))(?![\w-])";
     private const string SetxCall = @"(?i)(?<![\w$.-])setx(?:\.exe)?(?![\w-])";
     private const string RegCall = @"(?i)(?<![\w$.-])reg(?:\.exe)?\s+(?<verb>add|delete|copy|import|restore|load)\b(?<rest>[^;|\r\n]*)";
     private const string RegistryApi = @"(?i)Microsoft\.Win32\.Registry|\bRegistryKey\b|\b(?:Open|Create)SubKey\b|\bWin32_Environment\b";
@@ -1224,8 +1480,11 @@ public static partial class PsIndirection
 
         foreach (Match m in Ps.RxMatches(command, ItemCmdlet))
         {
+            // A path the guard cannot place only through variables (a weak item write, `Copy-Item $src $d`)
+            // is no search-path write: one written out, or set in the command to a value it reads, still
+            // is (ItemSearchWrite gives 1), and one computed in the command is no weak write (gate of 2026-12-18).
             if (!quoted[m.Index] && m.Groups["cmd"].Value.ToLowerInvariant() is not ("set-variable" or "sv" or "new-variable" or "nv") &&
-                ItemSearchWrite(command, m, facts) > 0)
+                ItemSearchWrite(command, m, facts) is var kind && kind > 0 && !(kind == 2 && WeakItem(command, m)))
             {
                 yield return m.Index;
             }
@@ -1552,6 +1811,15 @@ public static partial class PsIndirection
             return 2;
         }
 
+        // New-Item with no value given (no -Value or -Target, nothing piped in): on the environment
+        // drive it sets an empty value, which names no folder (`New-Item -ItemType Directory (Split-Path
+        // $p)`, gate of 2026-12-18).
+        if (call.Groups["cmd"].Value.ToLowerInvariant() is "new-item" or "ni" && !words.Any(w => Ps.Match(w, NewItemValueOption)) &&
+            !PipedInto(command, call.Index))
+        {
+            return 0;
+        }
+
         var (paths, candidates, certain) = ItemPaths(words, TakesTwo(call));
         if (paths.Count == 0 && (!certain || PipedInto(command, call.Index)))
         {
@@ -1594,6 +1862,8 @@ public static partial class PsIndirection
 
         return kind;
     }
+
+    private const string NewItemValueOption = @"(?i)^-(?:va(?:l(?:ue?)?)?|ta(?:r(?:g(?:et?)?)?)?)(?::|$)";
 
     // The last name of an item path, past its drive and folders.
     private static string ItemName(string path)

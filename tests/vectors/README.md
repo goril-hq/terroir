@@ -1034,3 +1034,45 @@ allow or ask fails at `9dda662`):
 
 Left as they are, with the reason: `trap "rm -f $tmp" EXIT` (ip-167 pins the refusal: the text is
 re-read when the trap fires) and a PowerShell `PATH` prepend before a bare program (ip-397 pins it).
+
+**The v0.3.1 release gate (`core/gate-false-blocks.json`, gf-001 to gf-033, gd-001 to gd-016,
+2026-12-18).** The replay of 81,804 real calls of the first Project refused 2,133 that v0.3.0 let
+through, every one a false block; the gf vectors are generic rewrites of their shapes (each refused
+or asked at `e225359`), the gd vectors the refusals next to them that hold. The file runs with
+self-protection, remote-writes and autonomy, and every vector also through every service rule.
+
+- D-a narrowed: a program the command does not define, with no signal before it, is read for its
+  literal words. A value it cannot read (a variable, a double-quoted string holding one, an
+  expression, a script block) is an argument, written `'value'` in the reading, so `mytool $x`
+  passes (ip-323 flipped) and `g push origin HEAD` is still refused (gd-003). It is judged as each
+  guarded native program, not as each guarded cmdlet: a helper's own named parameters (`-Name`,
+  `-Out`, `-Type`) are not read as Set-Content's or Start-Process's (gf-033).
+- A guarded program given an expression is judged as itself (`Invoke-RestMethod -Body (...)`,
+  gf-019), not as git; `git @a` stays judged (ip-336).
+- A function or a script block the command writes is judged in its body when it passes on nothing it
+  is given; its calls are then read like a known program's (gf-008, gf-018). One that forwards
+  (`$args`, `@args`, `$input`, a splat, `$MyInvocation`) stays judged at its calls (gd-005, gd-007).
+- Weak and strong signals: a file cmdlet or a location move whose unread paths are only variables
+  (`Copy-Item $src $d`, `Set-Content $f $t`) is a weak signal; after it, calls are read for their
+  literal words and it is no search-path write (gf-010, gf-024, gf-030). Computed paths, script
+  blocks, splats, the pipeline feeding the cmdlet, the drives or `env:` named in any spelling stay
+  strong (gd-008).
+- No signal: a quoted literal member (`$w.fields.'System.State'`, a JSON read, gf-004, gf-026), a
+  member named by an expression and only read (gf-028; called, it stays refused, gd-016), Add-Type of
+  C# source (gf-011, gf-012; from a file it stays a signal, gd-011), New-Item with no value, a
+  cmdlet alias inside quoted text (`"x | AC {6}"`, gf-007) or used as a hashtable key (gf-005,
+  gf-006); `sp` is Set-ItemProperty only where a call starts (gd-009).
+- A program named in a path from a folder known only when it runs is read by its name: the locator's
+  `-find` pattern (gf-014, gf-015, h-028 flipped, D1 narrowed), a double-quoted path whose last part
+  is literal (gf-016, gf-029), `Join-Path` of a literal name (gf-025), the first existing of several
+  such paths (gf-017), Start-Process of one (gf-031). git located that way is git (gd-001, gd-002,
+  gd-012, gd-013).
+- A binary a command runs or copies (a NUL byte in its first 8 KB, no UTF-16 or UTF-32 byte order
+  mark) is no script (gf-020, gf-021); a file with a script extension is read whatever it holds
+  (gd-006).
+- Bash: an arithmetic expansion is read as the no-op `$(: ...)`, its command substitutions still read
+  (gf-022, gd-010). PowerShell: quotes inside a subexpression of a double-quoted string are masked
+  (gf-027); az ends its command path at the first option after a group and a command (gf-032, gd-015).
+- The spellings this lets through are in `docs/known-gaps.md` (a program defined outside the command
+  given its verb in a value; a weak write then such a call; a script with no extension holding a NUL
+  byte).

@@ -41,8 +41,13 @@ public sealed class WildcardTests
     [InlineData("File", false)]
     [InlineData("f", false)]
     [InlineData("Container", false)]
-    [InlineData("Unknown", true)]
-    [InlineData("D(", true)]
+    // A literal word naming no item type is refused by the file system, so no link (gate of 2026-12-18);
+    // a wildcard that names none of the plain types stays one (fail closed).
+    [InlineData("Unknown", false)]
+    [InlineData("Text", false)]
+    [InlineData("D(", false)]
+    [InlineData("x*", true)]
+    [InlineData("[xy]", true)]
     [InlineData(".*", true)]
     public void An_item_type_is_a_link_unless_it_names_a_plain_type_only(string type, bool expected) =>
         Assert.Equal(expected, GuardShellTargets.IsLinkType(type));

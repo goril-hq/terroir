@@ -836,7 +836,10 @@ public static class ShellWrites
             var path = Regex.Match(m.Groups[2].Value, @"(?i)^(?:\s+-(?:Path|FilePath|LiteralPath))?\s+(" + word + ")");
             if (path.Success && (!overwritesOnly || !append))
             {
-                Add(path.Groups[1].Value);
+                // A parameter with its value attached (-Path:x, or -Out:'C:\x' from the call-site
+                // reading): the value is the path (gate of 2026-12-18).
+                var target = path.Groups[1].Value;
+                Add(Regex.Match(target, @"^-[A-Za-z][\w-]*:(.+)$") is { Success: true } attached ? attached.Groups[1].Value : target);
             }
         }
 

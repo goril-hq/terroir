@@ -62,11 +62,13 @@ public static partial class PsIndirection
     private const string DriveNames = "New-PSDrive|ndr|mount";
     private const string LocationNames = "Set-Location|Push-Location|sl|cd|chdir|pushd";
     private const string ItemCmdlet =
-        @"(?i)(?<![\w$-])(?<cmd>" + ItemNames + @")['""]?(?![\w-])" + CallPrefixBehind + "(?:" + ItemNames + @")['""]?)";
+        @"(?i)(?<![\w$-])(?<cmd>" + ItemNames + @")['""]?(?![\w-])" + CallPrefixBehind + "(?:" + ItemNames + @")['""]?)" + NotAKey;
     private const string DriveCmdlet =
-        @"(?i)(?<![\w$-])(?:" + DriveNames + @")['""]?(?![\w-])" + CallPrefixBehind + "(?:" + DriveNames + @")['""]?)";
+        @"(?i)(?<![\w$-])(?:" + DriveNames + @")['""]?(?![\w-])" + CallPrefixBehind + "(?:" + DriveNames + @")['""]?)" + NotAKey;
     private const string LocationCmdlet =
-        @"(?i)(?<![\w$-])(?:" + LocationNames + @")['""]?(?![\w-])" + CallPrefixBehind + "(?:" + LocationNames + @")['""]?)";
+        @"(?i)(?<![\w$-])(?:" + LocationNames + @")['""]?(?![\w-])" + CallPrefixBehind + "(?:" + LocationNames + @")['""]?)" + NotAKey;
+    // A hashtable key or an assignment (`@{ ac = 1 }`, `$o.cd = 2`) is no call (gate of 2026-12-18).
+    private const string NotAKey = @"(?!\s*=(?!=))";
     private const string ListingCmdlet = @"(?i)(?<![\w$-])(?:Get-ChildItem|gci|ls|dir)(?![\w-])";
     // A double-quoted string with no subexpression or backtick, as a variable's source: judged as a path itself.
     private const string PlainString = @"^""[^""$`(]*(?:\$\{?\w+(?::\w+)?\}?[^""$`(]*)*""$";
@@ -595,6 +597,14 @@ public static partial class PsIndirection
             return true;
         }
 
+        // New-Item given no value (no -Value or -Target, nothing piped in): at most an empty item, which
+        // runs nothing (gate of 2026-12-18; New-Item -ItemType Directory -Force (Split-Path $d)).
+        if (call.Groups["cmd"].Value.ToLowerInvariant() is "new-item" or "ni" && !PipedInto(command, call.Index) &&
+            !words.Any(w => Ps.Match(w, @"(?i)^-(?:va(?:l(?:ue?)?)?|ta(?:r(?:g(?:et?)?)?)?)(?::|$)")))
+        {
+            return false;
+        }
+
         var (paths, candidates, certain) = ItemPaths(words, TakesTwo(call));
 
         // Fed by the pipeline with no path written (I-2): the path comes from the pipeline.
@@ -757,6 +767,21 @@ public static partial class PsIndirection
                 return true;
             }
 
+            // A list of plain literals (a foreach source, 4940,4943 or 'a','b'): a drive name in any item.
+            if (body.Contains(',') && body.Split(',').All(item => Ps.RxMatch(item.Trim(), @"^(?:'[^'$]*'|""[^""$`]*""|\d+)$").Success))
+            {
+                return body.Split(',').Any(item => Ps.Match(item.Trim().Trim('\'', '"'), DriveName));
+            }
+
+            // Rooted on a drive letter once the literal values are put in place ("$s\inbox\$n.ps1" after
+            // $s = 'C:\x'): a file-system path whatever follows (gate of 2026-12-18).
+            var known = Ps.Rx(PathVariable, false).Replace(body, v =>
+                _values.TryGetValue(v.Groups["name"].Value, out var literal) && literal is not null ? literal : v.Value);
+            if (Ps.Match(known, @"^[A-Za-z]:[\\/]"))
+            {
+                return false;
+            }
+
             var vars = Ps.RxMatches(body, PathVariable);
             if (vars.Count == 0)
             {
@@ -837,6 +862,14 @@ public static partial class PsIndirection
 
             var body = word.Length >= 2 && word[0] == '"' && word[^1] == '"' ? word[1..^1] : word;
             if (Ps.Matches(body, OtherDrive) is { Success: true } other && !Ps.Match(other.Value, EnvironmentDrive))
+            {
+                return 0;
+            }
+
+            // Rooted on a drive letter once the literal values are put in place: no environment item.
+            var rooted = Ps.Rx(PathVariable, false).Replace(body, v =>
+                _values.TryGetValue(v.Groups["name"].Value, out var literal) && literal is not null ? literal : v.Value);
+            if (Ps.Match(rooted, @"^[A-Za-z]:[\\/]"))
             {
                 return 0;
             }
@@ -969,6 +1002,27 @@ public static partial class PsIndirection
             }
         }
 
+        // A foreach variable over a variable the command never sets (its items come from outside the
+        // command, the class of docs/known-gaps.md section 3) or over a list of plain strings: that
+        // list is its source (gate of 2026-12-18). A name set any other way stays unread.
+        foreach (Match m in Ps.RxMatches(command, ForeachVariable))
+        {
+            var name = m.Groups["name"].Value;
+            var collection = StatementRest(command, m.Index + m.Length, MaxCallText)?.Trim();
+            if (sources.ContainsKey(name) || collection is null)
+            {
+                continue;
+            }
+
+            var outside = Ps.RxMatch(collection, @"^\$(?<v>\w+)$") is { Success: true } v && !sources.ContainsKey(v.Groups["v"].Value) &&
+                !touched.Contains(v.Groups["v"].Value) && !Ps.In(v.Groups["v"].Value, OutsideVariables);
+            var plain = collection.Length > 0 && collection.Split(',').All(item => Ps.CMatch(item.Trim(), PlainString) || Ps.RxMatch(item.Trim(), @"^(?:'[^']*'|\d+)$").Success);
+            if (outside || plain)
+            {
+                sources[name] = outside ? "\"\"" : collection;
+            }
+        }
+
         return sources;
     }
 
@@ -1022,6 +1076,7 @@ public static partial class PsIndirection
 
         var edits = new List<(int At, int Length, string With)>();
         string? why = null;
+        Dictionary<string, string?>? joinValues = null;
 
         // The program a name runs: through the aliases (a chain followed), then a function that passes
         // its arguments on is unreadable.
@@ -1087,7 +1142,12 @@ public static partial class PsIndirection
                     edits.Add((m.Index, end - m.Index, Spelled(program)));
                 }
             }
-            else if (!ReadsGit(command, end) && !Ps.CMatch(command[open..end], SplicedLiteral))
+            else if (JoinPathLiteral(command[open..end], joinValues ??= VariableValues(command)) is { } joined)
+            {
+                // & (Join-Path $dir 'build.ps1'), its folder a literal: that path (gate of 2026-12-18).
+                edits.Add((m.Index, end - m.Index, Spelled(joined)));
+            }
+            else if (!ReadsGit(command, end) && !Ps.CMatch(command[open..end], SplicedLiteral) && JoinPathLeaf(command[open..end]) is null)
             {
                 why ??= "a call operator on an expression the guard cannot read (a computed value, a command's output): it cannot be read before it runs. Write the program out in full.";
             }
@@ -1249,7 +1309,7 @@ public static partial class PsIndirection
                 end += member.Length;
             }
 
-            if (StaticString(command[open..end]) is null && !Ps.CMatch(command[open..end], SplicedLiteral))
+            if (StaticString(command[open..end]) is null && !Ps.CMatch(command[open..end], SplicedLiteral) && JoinPathLeaf(command[open..end]) is null)
             {
                 return "a call operator on an expression the guard cannot read (a computed value, a command's output): it cannot be read before it runs, whatever its arguments. Write the program out in full.";
             }
@@ -1266,6 +1326,8 @@ public static partial class PsIndirection
             return null;
         }
 
+        Dictionary<string, string>? leaves = null;
+        HashSet<string>? blocks = null;
         foreach (Match m in Ps.RxMatches(command, VariableCall))
         {
             var name = m.Groups["name"].Value;
@@ -1274,7 +1336,11 @@ public static partial class PsIndirection
                 continue;
             }
 
-            var resolved = value is not null && (m.Groups["tail"].Value == "" || Ps.Match(m.Groups["tail"].Value, NameProperty));
+            // A program whose name is written out, from a folder known only when the command runs
+            // (PsProgramLeaves, gate of 2026-12-18), is read by that name at the call site.
+            var resolved = value is not null && (m.Groups["tail"].Value == "" || Ps.Match(m.Groups["tail"].Value, NameProperty)) ||
+                value is null && m.Groups["tail"].Value == "" && ((leaves ??= ProgramLeaves(command)).ContainsKey(name) ||
+                    (blocks ??= PlainBlockVariables(command)).Contains(name));
             if (!resolved && !(exemptReads && ReadsGit(command, m.Index + m.Length)))
             {
                 return Unresolved(name);
@@ -1348,7 +1414,12 @@ public static partial class PsIndirection
         foreach (Match m in Ps.RxMatches(command, Assignment))
         {
             var name = m.Groups["name"].Value;
-            var value = m.Groups["op"].Value == "=" && StatementRest(command, m.Index + m.Length, MaxCallText) is { } rest ? StaticString(rest) : null;
+            // A double-quoted string of variables set to literals earlier ($f = "$S\x.ps1") is that
+            // literal (gate of 2026-12-18).
+            var value = m.Groups["op"].Value == "=" && StatementRest(command, m.Index + m.Length, MaxCallText) is { } rest
+                ? StaticString(rest) ?? (rest.Trim() is ['"', .., '"'] text && text.IndexOf('`') < 0 && !text.Contains("$(", StringComparison.Ordinal)
+                    ? ResolvedWord(text, values) : null)
+                : null;
             values[name] = !values.TryGetValue(name, out var was) ? value
                 : was is null || value is null || !string.Equals(was, value, StringComparison.Ordinal) ? null : was;
         }
@@ -1416,6 +1487,22 @@ public static partial class PsIndirection
             .Select(m => (m.Index, m.Index + m.Length)).OrderBy(s => s.Item1).ToList();
 
     // For each character, whether it lies inside a quoted string (single or double).
+    // The quoted text inside a subexpression of a double-quoted string ("$($t -match 'a|b')"): its
+    // own strings are quoted too, so a | or ; in them starts no statement (gate of 2026-12-18).
+    private static void MaskInner(string s, bool[] mask, int from, int to)
+    {
+        if (to <= from)
+        {
+            return;
+        }
+
+        var inner = QuotedMask(s[from..to]);
+        for (var k = 0; k < to - from; k++)
+        {
+            mask[from + k] = inner[k];
+        }
+    }
+
     private static bool[] QuotedMask(string s)
     {
         var mask = new bool[s.Length + 1];
@@ -1435,6 +1522,7 @@ public static partial class PsIndirection
                 {
                     if (s[i + 1] == '"' && s[j] == '$' && j + 1 < closer && s[j + 1] == '(' && Closing(s, j + 1) is var close && close > j && close < closer)
                     {
+                        MaskInner(s, mask, j + 2, close);
                         j = close;
                         continue;
                     }
@@ -1453,6 +1541,7 @@ public static partial class PsIndirection
                     // A subexpression inside double quotes runs: it is not quoted text.
                     if (s[i] == '"' && s[j] == '$' && j + 1 < end && s[j + 1] == '(' && Closing(s, j + 1) is var close && close > j && close < end)
                     {
+                        MaskInner(s, mask, j + 2, close);
                         j = close;
                         continue;
                     }

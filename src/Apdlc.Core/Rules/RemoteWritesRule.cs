@@ -541,7 +541,7 @@ public sealed class RemoteWritesRule(RemoteWritePolicy policy, Func<string, stri
             string body;
             try
             {
-                body = local is null ? "" : File.ReadAllText(local);
+                body = local is null ? "" : ScriptText(local);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -629,7 +629,7 @@ public sealed class RemoteWritesRule(RemoteWritePolicy policy, Func<string, stri
             string body;
             try
             {
-                body = local is null ? "" : File.ReadAllText(local);
+                body = local is null ? "" : ScriptText(local);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -710,7 +710,7 @@ public sealed class RemoteWritesRule(RemoteWritePolicy policy, Func<string, stri
             string? body;
             try
             {
-                body = local is null ? null : File.ReadAllText(local);
+                body = local is null ? null : ScriptText(local);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -745,6 +745,31 @@ public sealed class RemoteWritesRule(RemoteWritePolicy policy, Func<string, stri
 
         return null;
     }
+
+    // The text of a script the command runs, or "" for a file that is no text (a program, an
+    // assembly, a document it opens: a NUL byte in its first 8 KB and no UTF-16 or UTF-32 byte order
+    // mark, the test git uses): those are judged as programs, not read as scripts (gate of 2026-12-18).
+    // A script by its extension stays read, so one written with NUL bytes is judged on its text.
+    internal static string ScriptText(string path)
+    {
+        var head = new byte[8192];
+        int read;
+        using (var file = File.OpenRead(path))
+        {
+            read = file.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
+        }
+
+        var unicode = read >= 2 && (head[0] == 0xFF && head[1] == 0xFE || head[0] == 0xFE && head[1] == 0xFF) ||
+            read >= 4 && head[0] == 0 && head[1] == 0 && head[2] == 0xFE && head[3] == 0xFF;
+        if (!unicode && Array.IndexOf(head, (byte)0, 0, read) >= 0 && !Ps.Match(path, ScriptExtension))
+        {
+            return "";
+        }
+
+        return File.ReadAllText(path);
+    }
+
+    private const string ScriptExtension = @"(?i)\.(?:ps1|psm1|psd1|sh|bash|zsh|ksh|cmd|bat)$";
 
     // A script nested past the parser's bound is refused, as a command is (audit CTRL-02): no reader
     // follows it, so it cannot be read before it runs.

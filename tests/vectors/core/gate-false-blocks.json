@@ -1,0 +1,654 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "remote-writes, self-protection, autonomy",
+  "layer": "core",
+  "source": "written 2026-12-18 from the v0.3.1 release gate (81,804 real calls of the first Project replayed through v0.3.0 and master): generic rewrites of the false blocks the call-site reading and the binary script read added (gf-*), and the refusals next to them that must hold (gd-*). Each gf case is refused or asked on master e225359; each gd case is refused on master and on the fix. Names are synthetic.",
+  "fixtures": [
+    {
+      "path": "ui.ps1",
+      "content": "function Get-MainWindow { 1 }\nfunction Select-Page { param($Main, $PageName) $PageName }\nfunction Find-Element { param($Root, $Type) @() }\nfunction Save-Shot { param($Path, $Element) }\n"
+    },
+    {
+      "path": "tool.ps1",
+      "content": "param($Action, $Out)\nWrite-Output $Action\n"
+    },
+    {
+      "path": "bin/MSBuild.exe",
+      "content": "MZ\u0000\u0000{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{\u0000"
+    },
+    {
+      "path": "deck.pptx",
+      "content": "PK\u0003\u0004\u0000(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((("
+    },
+    {
+      "path": "push.ps1",
+      "content": "git push origin main\n\u0000\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "gd-001",
+      "name": "git located in a folder known only when it runs is still git",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$g = \"$env:X\\git.exe\"\n& $g push origin main"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "gd-002",
+      "name": "git found by the locator is still git",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$m = & vswhere -latest -find 'x\\**\\git.exe' | Select-Object -First 1\n& $m push origin main"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "gd-003",
+      "name": "D-a kept: an unknown program with a literal push",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "g push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "gd-004",
+      "name": "a function passing nothing on: its body is judged (git with a verb in a variable)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "function g($v) { git $v origin HEAD }\ng push"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "gd-005",
+      "name": "a forwarding function stays judged at its call",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "function g { git @args }\ng push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "gd-006",
+      "name": "a script by its extension is read even with a NUL byte",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "& '{fixture-root}\\push.ps1'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "gd-007",
+      "name": "a script block that passes its arguments on stays judged at its call",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$b = { git @args }\n& $b push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "gd-008",
+      "name": "a strong signal keeps the strict reading (ip-358 shape)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Item ('ali'+'as:Write-Host') git; Write-Host $v origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "gd-009",
+      "name": "sp at a call position is still Set-ItemProperty",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$x = 1; sp HKCU:\\Environment -Name Path -Value 'C:\\x'; dotnet build"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "gd-010",
+      "name": "a substitution inside an arithmetic expansion is still read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo $(($(git push origin main)+1))"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "gd-011",
+      "name": "Add-Type from a file stays a signal",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Add-Type -Path x.dll; Write-Host $q origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "gd-012",
+      "name": "a literal path to git in a variable is git",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$p = 'C:\\x\\git.exe'\n& $p push origin main"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "gd-013",
+      "name": "git reached through Join-Path is still git",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "& (Join-Path $d 'git.exe') push origin main"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "gd-014",
+      "name": "a quoted Start member called stays a process start the guard cannot read",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$p = New-Object Diagnostics.Process\n$p.'Start'()"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "gd-015",
+      "name": "az: a word the guard cannot read in the command path stays refused",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az $verb create --name x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "gd-016",
+      "name": "a member named by an expression and called stays refused",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$t.($m)('git', 'push origin main')\ngit status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "gf-001",
+      "name": "a helper script dot-sourced, then its functions called with variables and named options",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$sp = '{fixture-root}'\n. \"$sp\\ui.ps1\"\n$main = Get-MainWindow\nforeach ($p in @('Recipe','Users')) {\n  Select-Page -Main $main -PageName $p | Out-Null\n  $t = @(Find-Element -Root $main -Type 'Text')\n  Save-Shot -Path \"$sp\\shot-$p.png\" -Element $main\n}"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-002",
+      "name": "a program defined outside the command, its named options given double-quoted variables",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Save-Shot -Path \"$dir\\a.png\" -Element $main -Scale 0.5"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-003",
+      "name": "a program defined outside the command given variables: values, not a verb (ip-323 flipped)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Format-Report $data $out"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-004",
+      "name": "a member named by a quoted literal (a JSON read) is no definition signal",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$w = Invoke-RestMethod -Uri 'https://example.com/api/items/1' -Headers $h\n$f = $w.fields\n\"state=$($f.'System.State') title=$($f.'System.Title')\"\nGet-ChildItem . -Filter '*.md' | Select-Object -First 3"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-005",
+      "name": "sp as a hashtable key and a property name is no Set-ItemProperty",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$k = Get-Content x.json -Raw | ConvertFrom-Json\n$k.items | ForEach-Object { [pscustomobject]@{ Id = $_.id; SP = $_.storyPoints } } | Measure-Object SP -Sum"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-006",
+      "name": "ac as a hashtable key is no Add-Content",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$rows = $items | ForEach-Object { @{ id = $_.id; ac = $_.fields.'Acceptance' } }\n$rows | Format-Table"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-007",
+      "name": "a cmdlet alias inside a quoted format string is no call",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$items | ForEach-Object { \"{0} | AC {1}x/{2}o\" -f $_.id, $_.a, $_.b }\nGet-Date"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-008",
+      "name": "a function the command defines that passes nothing on, called with variables",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "function Strip($s) { ($s -replace '<[^>]+>','').Trim() }\nStrip $f.Description\nStrip $f.Criteria"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-009",
+      "name": "a file written under a variable set to a rooted literal folder cannot be the function drive",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$s = '{fixture-root}'\nfunction Invoke-Step($name, $code) { Set-Content \"$s\\inbox\\$name.step.ps1\" $code }\nInvoke-Step '04-tools' 'Get-Date'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-010",
+      "name": "New-Item given no value, and a copy between variables, then ordinary calls",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$out = '{fixture-root}\\unzipped'\nforeach ($e in $entries) { $d = Join-Path $out $e.FullName; New-Item -ItemType Directory -Force (Split-Path $d) | Out-Null; Copy-Item $e.Source $d }\nGet-ChildItem $out | Format-Table Name, Length"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-011",
+      "name": "Add-Type of C# source text defines types, no command",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Add-Type @'\nusing System;\npublic static class W { public static int F() { return 1; } }\n'@\n[W]::F()\nGet-Process -Name example -ErrorAction SilentlyContinue | Select-Object Id"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-012",
+      "name": "Add-Type -MemberDefinition, then the type's method",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Add-Type -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(IntPtr h);' -Name W -Namespace U\n$p = Get-Process -Name example\n[U.W]::SetForegroundWindow($p.MainWindowHandle) | Out-Null"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-013",
+      "name": "a script held in a variable set to its literal path, given variables",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$h = '{fixture-root}\\tool.ps1'\n$d = '{fixture-root}'\n& $h -Action shot -Out \"$d\\a.png\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-014",
+      "name": "the MSBuild locator idiom: the program is the -find pattern's literal name",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$msbuild = & \"${env:ProgramFiles(x86)}\\Microsoft Visual Studio\\Installer\\vswhere.exe\" -latest -requires Microsoft.Component.MSBuild -find 'MSBuild\\**\\Bin\\MSBuild.exe' | Select-Object -First 1\n& $msbuild example.sln /p:Configuration=Debug /m /v:minimal"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-015",
+      "name": "the test platform located the same way",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$vstest = & \"${env:ProgramFiles(x86)}\\Microsoft Visual Studio\\Installer\\vswhere.exe\" -latest -find 'Common7\\IDE\\Extensions\\TestPlatform\\vstest.console.exe' | Select-Object -First 1\n& $vstest bin\\Debug\\Example.Tests.dll"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-016",
+      "name": "a program in a double-quoted path from the environment, its name written out",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$ps5 = \"$env:windir\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\"\n& $ps5 -NoProfile -Command 'Get-Date'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-017",
+      "name": "the first existing of several paths with one program name",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$edge = @(\"${env:ProgramFiles(x86)}\\Microsoft\\Edge\\Application\\msedge.exe\", \"$env:ProgramFiles\\Microsoft\\Edge\\Application\\msedge.exe\") | ? { Test-Path $_ } | Select-Object -First 1\n& $edge --headless --screenshot=a.png report.html"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-018",
+      "name": "a script block the command writes, passing nothing on, called through its variable",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$clean = { param($s) ($s -replace '<[^>]+>','').Trim() }\n$d = & $clean $f.Description\n$d"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-019",
+      "name": "a guarded program given an expression is judged as itself, not as git",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Invoke-RestMethod -Uri 'https://example.com/api/items' -Headers $h -Body ($q | ConvertTo-Json) -ContentType 'application/json'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-020",
+      "name": "a program the command runs that is a binary is not read as a script",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "MSB=\"{fixture-root}/bin/MSBuild.exe\" && \"$MSB\" example.sln -m -v:m"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-021",
+      "name": "a document the command copies is not read as a script",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$s = '{fixture-root}'\nCopy-Item '{fixture-root}\\deck.pptx' \"$s\\copy.pptx\" -Force"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-022",
+      "name": "an arithmetic expansion with a substitution inside is no program built at run time",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo \"rows: $(($(wc -l < a.csv)-1))\"; x=$(($(wc -l < a.csv)-1)); echo $x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-024",
+      "name": "a weak signal (a write to a variable path) leaves later reads passing",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$s = '{fixture-root}'\nforeach ($f in $files) { $t = Get-Content $f -Raw; Set-Content $f $t -NoNewline }\nSelect-String -Path $files -Pattern 'x' | ForEach-Object { $_.Line }"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-025",
+      "name": "a script called through Join-Path of a folder and its literal name",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$sp = '{fixture-root}'\n& (Join-Path $sp 'tool.ps1') -Action shot -Out (Join-Path $sp 'a.png')"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-026",
+      "name": "a quoted member at a line end, a parenthesis on the next line: no call through it",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$w = Invoke-RestMethod -Uri 'https://example.com/api/items/1' -Headers $h\n\"TAGS: \" + $w.fields.'System.Tags'\n($w.fields.'System.Description').Length"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-027",
+      "name": "a | inside a string inside a subexpression of a double-quoted string starts no statement",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$r.value | ForEach-Object { \"$($_.id): $($_.text -match 'x| g push origin HEAD') done\" }\nGet-Date"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-028",
+      "name": "a member named by an expression and only read is no definition signal",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$cols = 'Name','Length'\n$row.($cols[1])\nGet-ChildItem . | Select-Object Name"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-029",
+      "name": "a program called by a double-quoted path from the environment, its name written out",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "& \"$env:WINDIR\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe\" /nologo /target:exe /out:\"$h\\Tool.exe\" \"$h\\Tool.cs\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-030",
+      "name": "after a copy between variables (a weak signal), script blocks given to ordinary cmdlets pass",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Copy-Item $src $dst -Force\nGet-ChildItem $dst | Where-Object { $_.Length -gt 0 } | ForEach-Object { $_.Name }"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-031",
+      "name": "Start-Process of a located program is read by its name",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$msb = & \"${env:ProgramFiles(x86)}\\Microsoft Visual Studio\\Installer\\vswhere.exe\" -latest -find 'MSBuild\\**\\Bin\\MSBuild.exe' | Select-Object -First 1\nStart-Process -FilePath $msb -ArgumentList 'example.sln','/m' -Wait -NoNewWindow"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-032",
+      "name": "az: a value after an option that follows the command path is no verb",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az boards query --wiql $w --org https://dev.azure.com/someone --project example -o json"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-033",
+      "name": "a helper defined outside the command with a wildcard name is not read as a copy into the folder",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Find-Element -Root $main -Name '*Start Process*' -Type 'MenuItem'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    }
+  ]
+}
