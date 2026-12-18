@@ -11,6 +11,9 @@
 #      - Otherwise: a one-off container (development form), over the Project roots holding
 #        .agentic/project.json under the projects mount; an image older than --files-from scans
 #        the whole tree instead.
+# Both run in every tree the commit may run in: the call's working directory, and each worktree of
+# the same repository the command moves to first (`cd`, `git -C`; see below), so a commit in a
+# linked worktree checks that worktree. A container run there reads the main clone's .env.
 # Any other command passes untouched. The payload is read with grep (no jq on the host) and the
 # trigger is plain text matching, not the product's git reader (the hook must work with an older
 # installed binary and with no service): the tool is Bash or PowerShell, and the command holds a
@@ -26,7 +29,9 @@
 #   APDLC_PRECOMMIT_DRY_RUN=1            print `check` or `pass` after the trigger test, exit 0;
 #                                        never set it outside tests: it skips the checks;
 #   APDLC_PRECOMMIT_SERVICE_JSON=<file>  read the Projects from this service.json, native branch
-#                                        (no installed binary and no Docker needed to reach it).
+#                                        (no installed binary and no Docker needed to reach it);
+#   APDLC_PRECOMMIT_PRINT_TREES=1        print the trees the checks would run in, one per line,
+#                                        and exit 0 without checking.
 set -u
 payload=$(cat)
 
@@ -47,20 +52,80 @@ if [ -n "${APDLC_PRECOMMIT_DRY_RUN:-}" ]; then
 fi
 [ "$trigger" = 1 ] || exit 0
 
-# The tree the commit runs in: the call's working directory (a worktree has its own), else the
-# project directory. The JSON string's escaped backslashes are undone first.
-cwd=$(printf '%s' "$payload" | grep -o '"cwd" *: *"[^"]*"' | head -n 1 | sed -e 's/^"cwd" *: *"//' -e 's/"$//' -e 's/\\\\/\\/g')
-repo=$( { [ -n "$cwd" ] && git -C "$cwd" rev-parse --show-toplevel 2>/dev/null; } || printf '%s' "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}")
-cd "$repo" || { echo "pre-commit check: cannot enter the repository" >&2; exit 2; }
+to_unix() {
+  if command -v cygpath >/dev/null 2>&1; then
+    case "$1" in [A-Za-z]:*) cygpath -u "$1"; return ;; esac
+  fi
+  printf '%s' "$1"
+}
 
-if ! out=$(bash .github/scripts/hygiene.sh 2>&1); then
-  printf 'pre-commit check refused the commit: hygiene failed.\n%s\n' "$out" >&2
-  exit 2
-fi
+# A JSON string's value from the payload, escapes undone (\\ last, through a placeholder), the
+# \u escapes of the shell's punctuation included (a serializer may escape & < > ' " + `).
+json_value() {
+  printf '%s' "$payload" | grep -oE "\"$1\" *: *\"(\\\\.|[^\"\\\\])*\"" | head -n 1 \
+    | sed -E -e "s/^\"$1\" *: *\"//" -e 's/"$//' -e 's/\\\\/\x01/g' -e 's/\\"/"/g' -e 's/\\u0022/"/g' \
+      -e "s/\\\\u0027/'/g" -e 's/\\u0026/\&/g' -e 's/\\u003[cC]/</g' -e 's/\\u003[eE]/>/g' \
+      -e 's/\\u002[bB]/+/g' -e 's/\\u0060/`/g' -e 's/\\u0024/$/g' \
+      -e 's/\\n/\n/g' -e 's/\\t/\t/g' -e 's/\\r//g' -e 's/\x01/\\/g'
+}
 
-if ! files=$(git ls-files -co --exclude-standard); then
-  echo "pre-commit check refused the commit: git ls-files failed" >&2
-  exit 2
+# The directory a `cd` or `-C` argument names, relative to $1, or nothing when it does not exist
+# (the cd then fails and the commit runs where the shell already was, which is checked anyway).
+resolve() {
+  local base=$1 arg=$2
+  case "$arg" in \"*\") arg=${arg:1:${#arg}-2} ;; \'*\') arg=${arg:1:${#arg}-2} ;; esac
+  case "$arg" in "~" | "~/"*) arg="$HOME${arg:1}" ;; esac
+  arg=$(to_unix "$arg")
+  case "$arg" in /*) ;; *) arg="$base/$arg" ;; esac
+  (cd "$arg" 2>/dev/null && pwd)
+}
+
+# The trees the commit may run in. The call's working directory first (a worktree has its own),
+# else the project directory. Then every directory the command moves to before committing: `cd`,
+# `pushd`, `Set-Location`, `Push-Location` (`sl`, `chdir`), and `git -C`, so that
+# `cd <worktree> && git commit` from a session opened in the main clone checks the worktree. A
+# tree of another repository is left to that repository. An argument the shell expands (`$`, a
+# backquote) cannot be read before it runs: the commit is refused (fail closed).
+cwd=$(json_value cwd | head -n 1)
+base=""
+[ -n "$cwd" ] && base=$(resolve / "$cwd")
+first=$( { [ -n "$base" ] && git -C "$base" rev-parse --show-toplevel 2>/dev/null; } || printf '%s' "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}")
+first=$(resolve / "$first")
+[ -n "$first" ] || { echo "pre-commit check refused the commit: cannot find the repository" >&2; exit 2; }
+[ -n "$base" ] || base=$first
+common=$(git -C "$first" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+trees=$(git -C "$first" rev-parse --show-toplevel 2>/dev/null || printf '%s' "$first")
+
+command=$(json_value command)
+arg='("[^"]*"|'"'"'[^'"'"']*'"'"'|[^[:space:];&|()]+)'
+nav="(^|[;&|({])[[:space:]]*(cd|chdir|pushd|sl|Set-Location|Push-Location)[[:space:]]+(-(Literal)?Path[[:space:]]+)?${arg}"
+targets=$( {
+  printf '%s\n' "$command" | grep -oiE "$nav" \
+    | sed -E 's/^[;&|({]?[[:space:]]*[A-Za-z-]+[[:space:]]+(-[A-Za-z]+[[:space:]]+)?/cd\t/'
+  printf '%s\n' "$command" | grep -oE "(^|[[:space:]])-C[[:space:]]+${arg}" \
+    | sed -E 's/^[[:space:]]*-C[[:space:]]+/C\t/'
+} )
+here=$base
+while IFS=$'\t' read -r kind target; do
+  [ -n "$target" ] || continue
+  case "$target" in
+    \'*) ;;
+    *[\$\`]*)
+      printf 'pre-commit check refused the commit: cannot tell which tree it runs in, %s is expanded by the shell. Use a literal path, or run the commit from the tree.\n' "$target" >&2
+      exit 2
+      ;;
+  esac
+  dir=$(resolve "$here" "$target")
+  [ -n "$dir" ] || continue
+  [ "$kind" = cd ] && here=$dir
+  tree=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || continue
+  [ "$(git -C "$tree" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" = "$common" ] || continue
+  trees=$(printf '%s\n%s' "$trees" "$tree" | awk '!seen[$0]++')
+done <<<"$targets"
+
+if [ -n "${APDLC_PRECOMMIT_PRINT_TREES:-}" ]; then
+  printf '%s\n' "$trees"
+  exit 0
 fi
 
 # A native service install: its binary and its configuration, per OS (ADR 0012). Git Bash may
@@ -93,34 +158,61 @@ no_project() {
 }
 
 [ -n "${APDLC_PRECOMMIT_SERVICE_JSON:-}" ] && config="$APDLC_PRECOMMIT_SERVICE_JSON"
-if [ -f "$config" ] && { [ -x "$native" ] || [ -n "${APDLC_PRECOMMIT_SERVICE_JSON:-}" ]; }; then
-  # The registered Projects: the strings of the "projects" array, JSON escapes undone.
-  set --
-  while IFS= read -r project; do
-    [ -n "$project" ] && set -- "$@" --project "$project"
-  done < <(tr -d '\r\n' < "$config" | grep -o '"projects" *: *\[[^]]*\]' | grep -o '"[^"]*"' | sed -n '2,$p' | sed -e 's/^"//' -e 's/"$//' -e 's/\\\\/\\/g')
-  if [ $# -eq 0 ]; then
-    no_project
-    exit 0
-  fi
-  repo_arg="$repo"
-  command -v cygpath >/dev/null 2>&1 && repo_arg=$(cygpath -w "$repo")
-  if ! out=$(printf '%s\n' "$files" | "$native" check-names --repo "$repo_arg" "$@" --files-from - 2>&1); then
-    printf 'pre-commit check refused the commit: the private-name check failed or could not run.\n%s\n' "$out" >&2
+
+# Hygiene and the private-name check over one tree (the current directory).
+check_tree() {
+  local out files
+  if ! out=$(bash .github/scripts/hygiene.sh 2>&1); then
+    printf 'pre-commit check refused the commit: hygiene failed in %s.\n%s\n' "$PWD" "$out" >&2
     exit 2
   fi
-  exit 0
-fi
 
-# shellcheck disable=SC2016 # expanded by the container's shell
-names='set --; for d in /work/projects/*/; do [ -f "$d.agentic/project.json" ] && set -- "$@" --project "$d"; done
+  if ! files=$(git ls-files -co --exclude-standard); then
+    echo "pre-commit check refused the commit: git ls-files failed" >&2
+    exit 2
+  fi
+
+  if [ -f "$config" ] && { [ -x "$native" ] || [ -n "${APDLC_PRECOMMIT_SERVICE_JSON:-}" ]; }; then
+    # The registered Projects: the strings of the "projects" array, JSON escapes undone.
+    set --
+    while IFS= read -r project; do
+      [ -n "$project" ] && set -- "$@" --project "$project"
+    done < <(tr -d '\r\n' < "$config" | grep -o '"projects" *: *\[[^]]*\]' | grep -o '"[^"]*"' | sed -n '2,$p' | sed -e 's/^"//' -e 's/"$//' -e 's/\\\\/\\/g')
+    if [ $# -eq 0 ]; then
+      no_project
+      return 0
+    fi
+    local repo_arg="$PWD"
+    command -v cygpath >/dev/null 2>&1 && repo_arg=$(cygpath -w "$PWD")
+    if ! out=$(printf '%s\n' "$files" | "$native" check-names --repo "$repo_arg" "$@" --files-from - 2>&1); then
+      printf 'pre-commit check refused the commit: the private-name check failed or could not run in %s.\n%s\n' "$PWD" "$out" >&2
+      exit 2
+    fi
+    return 0
+  fi
+
+  # The container mounts the tree compose runs in (compose.yaml, `source: .`) at /apdlc-repo. A
+  # linked worktree has no .env (git-ignored): it reads the main clone's.
+  local env_file=() main
+  if [ ! -f .env ]; then
+    main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+    [ -n "$main" ] && [ -f "$main/.env" ] && env_file=(--env-file "$main/.env")
+  fi
+  # shellcheck disable=SC2016 # expanded by the container's shell
+  local names='set --; for d in /work/projects/*/; do [ -f "$d.agentic/project.json" ] && set -- "$@" --project "$d"; done
 if [ $# -eq 0 ]; then echo "no registered Project"; exit 0; fi
 if apdlc help | grep -q -- --files-from; then set -- "$@" --files-from -; fi
 exec apdlc check-names --repo /apdlc-repo "$@"'
-if ! out=$(printf '%s\n' "$files" | MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -T --entrypoint sh apdlc -c "$names" 2>/dev/null); then
-  printf 'pre-commit check refused the commit: the private-name check failed or could not run (is Docker up?).\n%s\n' "$out" >&2
-  exit 2
-fi
-case "$out" in *"no registered Project"*) no_project ;; esac
+  if ! out=$(printf '%s\n' "$files" | MSYS_NO_PATHCONV=1 docker compose ${env_file[@]+"${env_file[@]}"} run --rm --no-deps -T --entrypoint sh apdlc -c "$names" 2>/dev/null); then
+    printf 'pre-commit check refused the commit: the private-name check failed or could not run in %s (is Docker up?).\n%s\n' "$PWD" "$out" >&2
+    exit 2
+  fi
+  case "$out" in *"no registered Project"*) no_project ;; esac
+}
+
+while IFS= read -r tree; do
+  cd "$tree" || { echo "pre-commit check refused the commit: cannot enter $tree" >&2; exit 2; }
+  check_tree
+done <<<"$trees"
 
 exit 0
