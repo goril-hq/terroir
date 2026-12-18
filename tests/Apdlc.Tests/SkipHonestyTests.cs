@@ -61,4 +61,25 @@ public sealed class SkipHonestyTests
 
         Assert.True(found.Count == 0, "timing asserts outside the non-parallel collection: " + string.Join(", ", found));
     }
+
+    [Fact]
+    public void Every_timing_assert_is_tagged_as_timing()
+    {
+        var found = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(TestsFolder(), "*.cs", SearchOption.AllDirectories))
+        {
+            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") || Path.GetFileName(file) is "Timing.cs" or "SkipHonestyTests.cs")
+            {
+                continue;
+            }
+
+            var text = File.ReadAllText(file);
+            if ((text.Contains("Stopwatch", StringComparison.Ordinal) || text.Contains("Timing.Median", StringComparison.Ordinal)) && !text.Contains("[Trait(\"Category\", \"Timing\")]", StringComparison.Ordinal))
+            {
+                found.Add(Path.GetFileName(file));
+            }
+        }
+
+        Assert.True(found.Count == 0, "timing asserts not tagged Category=Timing (ci runs them alone, in job timing): " + string.Join(", ", found));
+    }
 }

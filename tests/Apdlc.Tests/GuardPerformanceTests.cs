@@ -12,6 +12,7 @@ namespace Apdlc.Tests;
 /// runner's few cores, the other test classes running beside it took most of the CPU it measured.
 /// </summary>
 [Collection(nameof(GuardPerformanceTests))]
+[Trait("Category", "Timing")]
 public class GuardPerformanceTests
 {
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(2);

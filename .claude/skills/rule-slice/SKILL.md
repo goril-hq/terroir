@@ -34,12 +34,21 @@ inside a quoted argument, PowerShell and Bash forms. Use only generic names (own
 
 ## 4. Prove it
 
-1. **Affected tests while you work.** Run only the tests that cover what you changed:
-   `dotnet test --configuration Release --filter "FullyQualifiedName~GuardVectorTests|FullyQualifiedName~VectorFileTests|FullyQualifiedName~<TestClass>"`,
-   with one `FullyQualifiedName~` term per test class of a file you changed (`RemoteWritesRule`
-   for `RemoteWritesRule.cs`, `Ps` for `Shell/Ps*.cs`). The vectors always run: they are the
-   rules' proof. A change to the dispatcher, `ServiceRules`, the service or the Project layer has
-   no narrow set: run the full suite.
+1. **Affected tests while you work.** Ask the script which tests cover what you changed, then run
+   them:
+   ```
+   filter=$(bash .github/scripts/affected-tests.sh origin/master 2>/dev/null)
+   if [ "$filter" = full ]; then dotnet test --configuration Release; else dotnet test --configuration Release --filter "$filter"; fi
+   ```
+   `.github/scripts/affected-tests.sh <base>` reads the files changed since `<base>` (the branch's
+   commits, the uncommitted changes and the new files) and prints one line: a `--filter`
+   expression, or `full`. The vectors always run (`GuardVectorTests`, `VectorFileTests`): they are
+   the rules' proof. A source file adds the test classes the script's map gives it (its `cover`
+   function: add a line there when you add a source file or a test class). A change to the
+   dispatcher, `ServiceRules`, the service, the Project layer, a build file, or a source file the map
+   does not know prints `full`: run the whole suite. A change made only of documents prints the doc
+   tests job's filter. Tests tagged `Category=Timing` never run here (CI runs them alone, job
+   `timing`); the expression excludes them. Do not hand-pick classes.
 2. **The full suite once** when the slice is done, before its review:
    `dotnet test --configuration Release` (then `dotnet build-server shutdown`). Every test and
    vector passes, and the counts went up. CI runs it again on the pull request.

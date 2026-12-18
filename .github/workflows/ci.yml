@@ -3,7 +3,8 @@
 # change made only of documents or GitHub settings runs the jobs but skips their steps (job changes,
 # .github/scripts/code-changed.sh), so each job still reports its check: a required check skipped by
 # a path filter never reports and blocks the merge (decision log, 2026-12-18). hygiene.yml checks
-# documents and runs the tests that read them (job doc tests). The arm64
+# documents and runs the tests that read them (job doc tests). Tests that assert elapsed time
+# (Category=Timing) run alone in job timing. The arm64
 # image (built under emulation, slow) runs on demand only.
 # Actions are pinned by commit SHA; Dependabot updates the SHA and its version comment.
 name: ci
@@ -80,7 +81,8 @@ jobs:
       - name: Tests
         if: env.CODE == 'true'
         id: tests
-        run: dotnet test --configuration Release --logger "trx;LogFileName=results.trx"
+        # Tests tagged Category=Timing assert elapsed time and run alone in job timing.
+        run: dotnet test --configuration Release --filter "Category!=Timing" --logger "trx;LogFileName=results.trx"
       # The skipped tests of this job are pinned (tests/expected-skips/<rid>.txt): a new skip, or a
       # listed test that runs, fails the job. The lists were confirmed by run 49875463796 (2026-12-16).
       # The three WindowsUnelevated tests skip
@@ -103,6 +105,38 @@ jobs:
           name: test-results-${{ matrix.rid }}
           path: tests/**/TestResults/*.trx
           retention-days: 7
+
+  # The tests that assert elapsed time (Category=Timing), alone: a loaded machine fails them, so the
+  # test job leaves them out, and here nothing else runs beside them (no parallel test collection,
+  # and the job has a runner of its own). Thresholds are unchanged. A run that ran none fails.
+  timing:
+    name: timing (${{ matrix.os }})
+    needs: changes
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      CODE: ${{ needs.changes.outputs.code }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Documents or settings only, nothing to time
+        if: env.CODE != 'true'
+        run: echo "ci skips its steps for this change (job changes)"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.CODE == 'true'
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: env.CODE == 'true'
+        with:
+          global-json-file: global.json
+      - name: Timing tests, one at a time
+        if: env.CODE == 'true'
+        run: |
+          dotnet test --configuration Release --filter "Category=Timing" -- xUnit.ParallelizeTestCollections=false | tee timing-tests.txt
+          grep -Eq 'Passed: +[1-9]' timing-tests.txt
 
   # The native service install (design of the native service install, sections 5 and 9): the
   # scripts `apdlc service script` prints run elevated on a fresh runner (runners are
