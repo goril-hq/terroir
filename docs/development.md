@@ -151,24 +151,33 @@ not.
 
 ## Release gate: replay of real calls
 
-Before a rule change ships, it is replayed on what a registered Project really did (`tools/replay/`,
-its README). Vectors prove the cases someone thought of; the replay proves the ones nobody did.
-Outputs hold the Project's text: they go to a scratch folder outside this repository, never into a
-commit.
+Before a release, and before a pull request that changes PowerShell or shell reading
+(`src/Apdlc.Core/Shell/`) merges, the change is replayed on what a registered Project really did
+(`tools/replay/`, its README). Vectors prove the cases someone thought of; the replay proves the
+ones nobody did. The procedure is the `/release-gate` skill (`.claude/skills/release-gate/SKILL.md`):
+when to run it, the steps, how to classify a failure. Outputs hold the Project's text: they go to
+a scratch folder outside this repository, never into a commit.
 
-1. Build the committed code and the new one into two folders outside the repository:
-   `git archive HEAD | tar -x -C <scratch>/base` then
-   `dotnet build <scratch>/base/src/Apdlc.Cli -c Release -o <scratch>/bin-base`, and the working
-   tree into `<scratch>/bin-new` the same way.
-2. Serve each natively, enforce mode, its own data root, the Project's packs, no path map:
-   `APDLC_LISTEN=http://127.0.0.1:7611 APDLC_MODE=enforce APDLC_DATA=<scratch>/data-base APDLC_PACKS=<packs> APDLC_PATH_MAP= <scratch>/bin-base/apdlc.exe serve`
-   (7612 and `data-new` for the new code). The running `apdlc` container and the installed native service are not touched.
-3. `node tools/replay/extract.mjs <scratch>/calls.jsonl <transcript folders of the Project>`, then
-   `replay.mjs` against each service and `compare.mjs <calls> <out-base> <out-new>`.
-4. The gate: every call the new code refuses and the committed code let through is classified, a
-   real catch or a false block; zero false blocks; questions to the user under about one per
-   session; p99 latency under 100 ms. A false block becomes a vector before it is fixed.
-5. Stop both services and check that nothing listens on 7611 or 7612 and no `apdlc.exe` runs.
+1. Build the new code, and the released version when no stored baseline matches, into folders
+   outside the repository: `dotnet build src/Apdlc.Cli -c Release -o <scratch>/bin-new --disable-build-servers`;
+   for the released version, `git archive <released commit> | tar -x -C <scratch>/base-src` and the
+   same build of `<scratch>/base-src/src/Apdlc.Cli` into `<scratch>/bin-base`.
+2. `node tools/replay/gate.mjs --transcripts <transcript folder of the Project> --base <scratch>/bin-base --new <scratch>/bin-new --packs <packs>`
+   extracts the calls, serves each build natively (enforce mode, its own data root, the Project's
+   packs, no path map, ports 7611 and 7612), replays the new code alone first and then the released
+   version, compares, writes the summary, stops both services and deletes their state. The running
+   `apdlc` container and the installed native service are not touched; a port already in use is
+   refused. Later in the same release cycle,
+   `node tools/replay/gate.mjs --calls latest --base-version <X.Y.Z> --new <scratch>/bin-new --packs <packs>`
+   reuses the kept extraction and the released version's stored verdicts (keyed by its version, the
+   calls, the packs and the Project configuration), and replays only the new code.
+3. The gate: zero calls the new code refuses and the released version let through; questions to
+   the user under about one per session, or no more than the released version asks; p99 latency
+   under 100 ms. Every new refusal is classified, a real catch or a false block, and a false block
+   becomes a vector before it is fixed in the intent layer. A deadline refusal the driver's retry
+   does not repeat is a standby gap (the machine slept), not a verdict.
+4. Delete the run folder once the refusals are classified, and the scratch folder
+   (`gate.mjs --forget`) after the release.
 
 ## Continuous integration
 
