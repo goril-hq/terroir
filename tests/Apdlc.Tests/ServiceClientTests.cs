@@ -418,6 +418,76 @@ public sealed class ServiceClientTests : IAsyncLifetime
         Assert.Contains("kill switch: ON for example", one.Output);
     }
 
+    private static (int Code, string Output, string Error) CliIn(IHostEnvironment host, string input, params string[] args)
+    {
+        var output = new StringWriter();
+        var error = new StringWriter();
+        DoorClient.ElevationOverride.Value ??= false;
+        ServiceTestKit.DoorAt(host);
+        var code = Program.Run(args, new StringReader(input), output, error, host);
+        return (code, output.ToString(), error.ToString());
+    }
+
+    [Fact]
+    public async Task Door_secret_set_list_remove_go_through_the_door_on_a_service_install()
+    {
+        const string fake = "fake-secret-value-0123456789";
+        var socket = SocketPath();
+        var data = Path.Combine(_dir.Path, "service-data");
+        await Start(new ServiceListen(socket, null), ServiceInstall.Service, data, Door());
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["APDLC_SOCKET"] = socket });
+        DoorClient.ElevationOverride.Value = true;
+
+        var set = CliIn(host, fake + "\r\n", "secret", "set", "FAKE_A_PAT");
+        var list = Cli(host, "secret", "list");
+        var door = Cli(host, "door", "secret.list");
+
+        Assert.True(set.Code == Program.Ok, $"exit {set.Code}: {set.Error}");
+        Assert.Equal(Program.Ok, list.Code);
+        Assert.Contains("FAKE_A_PAT", list.Output);
+        Assert.Equal(Program.Ok, door.Code);
+        Assert.Contains("FAKE_A_PAT", door.Output);
+        Assert.Equal(["FAKE_A_PAT"], new Apdlc.Core.Hooks.SecretStore(data).Find("x " + fake + " y"));
+        Assert.DoesNotContain(fake, set.Output + set.Error + list.Output + door.Output);
+        Assert.Empty(Directory.GetFiles(NonceFolder()));
+
+        var removed = Cli(host, "secret", "remove", "FAKE_A_PAT");
+        var again = Cli(host, "secret", "remove", "FAKE_A_PAT");
+
+        Assert.Equal(Program.Ok, removed.Code);
+        Assert.Equal(Program.Found, again.Code);
+        Assert.Equal(0, new Apdlc.Core.Hooks.SecretStore(data).Count);
+    }
+
+    [Fact]
+    public void Door_secret_set_unelevated_on_a_service_install_says_to_run_elevated_and_reads_nothing()
+    {
+        DoorClient.ElevationOverride.Value = false;
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile() });
+
+        var (code, output, error) = CliIn(host, "fake-secret-value-0123456789\n", "secret", "set", "FAKE_A_PAT");
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("run elevated", error);
+        Assert.DoesNotContain("fake-secret-value", output + error);
+        Assert.Empty(Directory.GetFiles(NonceFolder()));
+    }
+
+    [Fact]
+    public void Door_secret_set_takes_no_value_on_the_command_line()
+    {
+        DoorClient.ElevationOverride.Value = true;
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile() });
+
+        var door = Cli(host, "door", "secret.set", "--name", "FAKE_A_PAT");
+        var extra = Cli(host, "secret", "set", "FAKE_A_PAT", "fake-secret-value-0123456789");
+
+        Assert.Equal(Program.Usage, door.Code);
+        Assert.Contains("apdlc secret set", door.Error);
+        Assert.Equal(Program.Usage, extra.Code);
+        Assert.DoesNotContain("fake-secret-value", extra.Error);
+    }
+
     [Fact]
     public void Door_unelevated_says_to_run_elevated()
     {

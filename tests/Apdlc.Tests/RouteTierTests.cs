@@ -35,29 +35,36 @@ public sealed class RouteTierTests
             await app.StartAsync();
             var routes = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToList();
 
-            var tiers = routes.ToDictionary(
-                r => r.RoutePattern.RawText!,
-                r => r.Metadata.GetOrderedMetadata<RouteTier>().Single().Tier);
+            // Keyed by method and pattern: GET, POST and DELETE /secrets are three routes.
+            static string Key(RouteEndpoint r) =>
+                $"{string.Join(",", r.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? ["*"])} {r.RoutePattern.RawText}";
+            var tiers = routes.ToDictionary(Key, r => r.Metadata.GetOrderedMetadata<RouteTier>().Single().Tier);
             var doorOperations = routes
                 .Where(r => r.Metadata.GetOrderedMetadata<DoorOperation>().Count > 0)
-                .ToDictionary(r => r.RoutePattern.RawText!, r => r.Metadata.GetOrderedMetadata<DoorOperation>().Single().Operation);
+                .ToDictionary(Key, r => r.Metadata.GetOrderedMetadata<DoorOperation>().Single().Operation);
 
             var expected = new Dictionary<string, Tier>
             {
-                ["/health"] = Tier.Local,
-                ["/hook/{hookEvent}"] = Tier.Local,
-                ["/control"] = Tier.Local,
-                ["/control/{action}"] = Tier.Local,
-                ["/access"] = Tier.Local,
-                ["/path-map"] = Tier.Local,
+                ["GET /health"] = Tier.Local,
+                ["POST /hook/{hookEvent}"] = Tier.Local,
+                ["GET /control"] = Tier.Local,
+                ["POST /control/{action}"] = Tier.Local,
+                ["GET /access"] = Tier.Local,
+                ["GET /path-map"] = Tier.Local,
             };
             var expectedDoor = new Dictionary<string, string>();
             if (install == ServiceInstall.Service)
             {
-                expected["/audit"] = Tier.Elevated;
-                expectedDoor["/audit"] = "audit.read";
-                expectedDoor["/control"] = "control.read";
-                expectedDoor["/access"] = "access.check";
+                expected["GET /audit"] = Tier.Elevated;
+                expected["POST /secrets"] = Tier.Elevated;
+                expected["DELETE /secrets"] = Tier.Elevated;
+                expected["GET /secrets"] = Tier.Elevated;
+                expectedDoor["GET /audit"] = "audit.read";
+                expectedDoor["GET /control"] = "control.read";
+                expectedDoor["GET /access"] = "access.check";
+                expectedDoor["POST /secrets"] = "secret.set";
+                expectedDoor["DELETE /secrets"] = "secret.remove";
+                expectedDoor["GET /secrets"] = "secret.list";
             }
 
             Assert.Equal(expected.OrderBy(p => p.Key), tiers.OrderBy(p => p.Key));

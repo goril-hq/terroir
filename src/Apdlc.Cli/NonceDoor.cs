@@ -54,7 +54,7 @@ public sealed class NonceDoor(string nonceDir, INonceFileFacts facts, TimeProvid
     public const string Header = "X-Apdlc-Nonce";
 
     /// <summary>The fixed list of operations the door serves; anything else is refused unread.</summary>
-    public static readonly string[] Operations = ["audit.read", "access.check", "control.read"];
+    public static readonly string[] Operations = ["audit.read", "access.check", "control.read", "secret.set", "secret.remove", "secret.list"];
 
     /// <summary>The longest a nonce lives: an expiry further ahead is refused.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(60);

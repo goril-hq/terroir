@@ -30,12 +30,15 @@ internal static partial class DoorClient
     /// <summary>For tests: what fchown does (descriptor, uid; its result), in place of libc's. Null means libc.</summary>
     internal static readonly AsyncLocal<Func<int, uint, int>?> FchownOverride = new();
 
-    /// <summary>Where each operation lives on the service: its route.</summary>
-    private static string RouteOf(string operation) => operation switch
+    /// <summary>Where each operation lives on the service: its method and route.</summary>
+    private static (HttpMethod Method, string Route) RouteOf(string operation) => operation switch
     {
-        "audit.read" => "/audit",
-        "access.check" => "/access",
-        "control.read" => "/control",
+        "audit.read" => (HttpMethod.Get, "/audit"),
+        "access.check" => (HttpMethod.Get, "/access"),
+        "control.read" => (HttpMethod.Get, "/control"),
+        "secret.set" => (HttpMethod.Post, "/secrets"),
+        "secret.remove" => (HttpMethod.Delete, "/secrets"),
+        "secret.list" => (HttpMethod.Get, "/secrets"),
         _ => throw new ArgumentException($"unknown door operation '{operation}'", nameof(operation)),
     };
 
@@ -147,7 +150,9 @@ internal static partial class DoorClient
                 var query = args.Count == 0
                     ? ""
                     : "?" + string.Join('&', args.Select(a => $"{Uri.EscapeDataString(a.Key)}={Uri.EscapeDataString(a.Value)}"));
-                var answer = await client.SendAsync(HttpMethod.Get, RouteOf(operation) + query, nonce: nonce);
+                // The body is sent as the very bytes the nonce file hashed (a JSON body, or none).
+                var (method, route) = RouteOf(operation);
+                var answer = await client.SendAsync(method, route + query, nonce: nonce, body: body.Length == 0 ? null : body);
                 if (answer.Status is >= 200 and < 300)
                 {
                     return answer.Body;

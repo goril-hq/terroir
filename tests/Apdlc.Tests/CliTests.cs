@@ -48,6 +48,47 @@ public class CliTests
     }
 
     [Fact]
+    public void Secret_off_a_service_install_writes_the_store_in_the_data_root()
+    {
+        const string fake = "fake-secret-value-0123456789";
+        using var data = new TempDir();
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [DataRoot.OverrideVariable] = data.Path });
+        var output = new StringWriter();
+        var error = new StringWriter();
+
+        var set = Program.Run(["secret", "set", "FAKE_A_PAT"], new StringReader(fake + "\n"), output, error, host);
+        var list = Run(host, "secret", "list");
+        var shortValue = Program.Run(["secret", "set", "FAKE_B_PAT"], new StringReader("too-short\n"), new StringWriter(), error, host);
+        var twoLines = Program.Run(["secret", "set", "FAKE_B_PAT"], new StringReader(fake + "\n" + fake + "\n"), new StringWriter(), error, host);
+        var badName = Program.Run(["secret", "set", "lower_case"], new StringReader(fake), new StringWriter(), error, host);
+        var removed = Run(host, "secret", "remove", "FAKE_A_PAT");
+        var missing = Run(host, "secret", "remove", "FAKE_A_PAT");
+        var empty = Run(host, "secret", "list");
+
+        Assert.True(set == Program.Ok, error.ToString());
+        Assert.Equal(Program.Ok, list.Code);
+        Assert.Equal("FAKE_A_PAT", list.Output.Trim());
+        Assert.Equal(Program.Found, shortValue);
+        Assert.Equal(Program.Found, twoLines);
+        Assert.Equal(Program.Usage, badName);
+        Assert.Equal(Program.Ok, removed.Code);
+        Assert.Equal(Program.Found, missing.Code);
+        Assert.Contains("no secret is registered", empty.Output);
+        Assert.DoesNotContain(fake, output.ToString() + error + list.Output + removed.Output + missing.Error);
+        Assert.DoesNotContain("too-short", error.ToString());
+    }
+
+    [Theory]
+    [InlineData("secret")]
+    [InlineData("secret", "set")]
+    [InlineData("secret", "list", "extra")]
+    [InlineData("secret", "rotate", "FAKE_A_PAT")]
+    public void Secret_usage_errors(params string[] args)
+    {
+        Assert.Equal(Program.Usage, Run(args).Code);
+    }
+
+    [Fact]
     public void Unknown_command_is_a_usage_error()
     {
         var (code, _, error) = Run("deploy");

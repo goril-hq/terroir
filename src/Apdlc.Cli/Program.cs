@@ -1,5 +1,6 @@
 using Apdlc.Core;
 using Apdlc.Core.Control;
+using Apdlc.Core.Hooks;
 using Apdlc.Core.Platform;
 using Apdlc.Core.Privacy;
 using Apdlc.Core.Projects;
@@ -38,7 +39,7 @@ public static class Program
         // The kill switch and the control view on the layout's install skip it: they talk to that
         // install whatever the environment says, so a variable a session set cannot stop a kill.
         var pinned = args[0] is "kill" or "revoke" or "control" or "status" && ServiceClient.InstalledHere(host);
-        if (!pinned && args[0] is "doctor" or "health" or "backup" or "uninstall-hint" or "kill" or "resume" or "revoke" or "restore" or "control" or "status" or "compare" or "door")
+        if (!pinned && args[0] is "doctor" or "health" or "backup" or "uninstall-hint" or "kill" or "resume" or "revoke" or "restore" or "control" or "status" or "compare" or "door" or "secret")
         {
             try
             {
@@ -65,6 +66,7 @@ public static class Program
             "kill" or "resume" or "revoke" or "restore" => ControlCommand(args[0], args[1..], output, error, host),
             "control" or "status" => ControlView(args[1..], output, error, host),
             "door" => DoorCommand(args[1..], output, error, host),
+            "secret" => SecretCommand(args[1..], input, output, error, host),
             "compare" => Compare(args[1..], output, error, host),
             _ => UnknownCommand(args[0], error),
         };
@@ -410,10 +412,17 @@ public static class Program
         }
 
         var operation = args[0];
+        // The value of a secret never goes on a command line: secret.set has its own verb, which reads stdin.
+        if (operation == "secret.set")
+        {
+            return UsageError(error, "secret.set takes its value from stdin: run apdlc secret set <NAME> elevated");
+        }
+
         var allowed = operation switch
         {
             "audit.read" => "--since",
             "access.check" => "--path",
+            "secret.remove" => "--name",
             _ => null,
         };
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -430,9 +439,160 @@ public static class Program
             return UsageError(error, "audit.read needs --since <date>");
         }
 
+        if (operation == "secret.remove" && !values.ContainsKey("name"))
+        {
+            return UsageError(error, "secret.remove needs --name <NAME>");
+        }
+
         return DoorClient.Call(host, operation, values, [], error).GetAwaiter().GetResult() is { } answer
             ? WriteAnswer(output, answer)
             : Found;
+    }
+
+    // secret set <NAME> (the value from stdin) | remove <NAME> | list: the secret store the leak
+    // detector reads (CTRL-01, D4). On a service install through the nonce door, run elevated;
+    // elsewhere on the store in the data root. The value is never on the command line, never printed.
+    private static int SecretCommand(string[] args, TextReader input, TextWriter output, TextWriter error, IHostEnvironment host)
+    {
+        var action = args.Length > 0 ? args[0] : null;
+        var expected = action is "set" or "remove" ? 2 : action == "list" ? 1 : -1;
+        if (expected < 0 || args.Length != expected)
+        {
+            // Never echo the arguments: a value typed on the command line by mistake stays out of the output.
+            return UsageError(error, "secret takes: set <NAME> (the value on stdin), remove <NAME>, or list");
+        }
+
+        var name = expected == 2 ? args[1] : null;
+        if (name is not null && SecretStore.NameProblem(name) is { } nameProblem)
+        {
+            return UsageError(error, $"secret {action}: {nameProblem}");
+        }
+
+        var service = ServiceClient.InstalledHere(host) || ServiceClient.IsServiceInstall(host);
+        if (service && !DoorClient.IsElevated())
+        {
+            // Before stdin is read: an unelevated call never takes the value at all.
+            error.WriteLine($"{ProductInfo.Name}: secret {action}: run elevated (an administrator terminal, or sudo): the secret store is the service's, changed and read only through its nonce door");
+            return Found;
+        }
+
+        string? value = null;
+        if (action == "set")
+        {
+            value = SecretStore.Clean(input.ReadToEnd());
+            if (SecretStore.ValueProblem(value) is { } valueProblem)
+            {
+                error.WriteLine($"{ProductInfo.Name}: secret set {name}: {valueProblem}; pipe it on stdin (for example from your password manager), never as an argument");
+                return Found;
+            }
+        }
+
+        return service ? SecretThroughDoor(action!, name, value, output, error, host) : SecretHere(action!, name, value, output, error, host);
+    }
+
+    private static int SecretThroughDoor(string action, string? name, string? value, TextWriter output, TextWriter error, IHostEnvironment host)
+    {
+        var args = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (name is not null)
+        {
+            args["name"] = name;
+        }
+
+        byte[] body = [];
+        if (value is not null)
+        {
+            using var stream = new MemoryStream();
+            using (var w = new System.Text.Json.Utf8JsonWriter(stream))
+            {
+                w.WriteStartObject();
+                w.WriteString("value", value);
+                w.WriteEndObject();
+            }
+
+            body = stream.ToArray();
+        }
+
+        try
+        {
+            if (DoorClient.Call(host, "secret." + action, args, body, error).GetAwaiter().GetResult() is not { } answer)
+            {
+                return Found;
+            }
+
+            return WriteSecretDone(output, action, name, ParseNames(answer));
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            error.WriteLine($"{ProductInfo.Name}: secret {action}: the service answered with something that is not a list of names");
+            return Found;
+        }
+        finally
+        {
+            Array.Clear(body);
+        }
+    }
+
+    private static int SecretHere(string action, string? name, string? value, TextWriter output, TextWriter error, IHostEnvironment host)
+    {
+        try
+        {
+            var store = new SecretStore(DataRoot.Resolve(host));
+            switch (action)
+            {
+                case "set":
+                    store.Set(name!, value!);
+                    break;
+                case "remove" when !store.Remove(name!):
+                    error.WriteLine($"{ProductInfo.Name}: secret {name} is not registered (apdlc secret list names those that are)");
+                    return Found;
+            }
+
+            return WriteSecretDone(output, action, name, store.Names());
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException or TimeoutException or InvalidOperationException)
+        {
+            error.WriteLine($"{ProductInfo.Name}: secret {action}: {e.Message}");
+            return Found;
+        }
+    }
+
+    private static int WriteSecretDone(TextWriter output, string action, string? name, IReadOnlyList<string> names)
+    {
+        switch (action)
+        {
+            case "set":
+                output.WriteLine($"secret {name}: set ({names.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} watched)");
+                break;
+            case "remove":
+                output.WriteLine($"secret {name}: removed ({names.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} watched)");
+                break;
+            default:
+                if (names.Count == 0)
+                {
+                    output.WriteLine("no secret is registered: the leak detector watches nothing (apdlc secret set <NAME>, the value on stdin)");
+                }
+
+                foreach (var n in names)
+                {
+                    output.WriteLine(n);
+                }
+
+                break;
+        }
+
+        return Ok;
+    }
+
+    // {"names":[...]}, what the secret routes answer.
+    private static List<string> ParseNames(string json)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        if (!doc.RootElement.TryGetProperty("names", out var names) || names.ValueKind != System.Text.Json.JsonValueKind.Array)
+        {
+            throw new System.Text.Json.JsonException("no names");
+        }
+
+        return [.. names.EnumerateArray().Select(n => n.GetString() ?? "")];
     }
 
     private static int WriteAnswer(TextWriter output, string answer)
@@ -1104,7 +1264,9 @@ public static class Program
         output.WriteLine("  apdlc resume [--project <id>]                  lift it (the user's act; elevated on a service install)");
         output.WriteLine("  apdlc revoke|restore <integration> --project <id>   a pack or mcp:<server>");
         output.WriteLine("  apdlc control|status [--project <id>]   show the kill switch and revoked integrations (elevated on a service install for the full view)");
-        output.WriteLine("  apdlc door <audit.read|access.check|control.read> [--since <date>] [--path <path>]");
+        output.WriteLine("  apdlc secret set <NAME> | remove <NAME> | list   the secrets the leak detector watches; set reads the value");
+        output.WriteLine("                               from stdin, keeps only hashes (elevated on a service install)");
+        output.WriteLine("  apdlc door <audit.read|access.check|control.read|secret.list|secret.remove> [--since <date>] [--path <path>] [--name <NAME>]");
         output.WriteLine("                               one call through the service's nonce door (run elevated)");
     }
 

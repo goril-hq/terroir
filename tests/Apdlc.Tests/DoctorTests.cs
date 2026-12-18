@@ -403,6 +403,31 @@ public sealed class DoctorTests : IAsyncLifetime
     }
 
     [Fact]
+    public void Secret_lines()
+    {
+        var none = Apdlc.Cli.Doctor.SecretFindings(0);
+        var unreadable = Apdlc.Cli.Doctor.SecretFindings(-1);
+
+        Assert.StartsWith("WARN the leak detector watches nothing", Assert.Single(none));
+        Assert.Contains("apdlc secret set", none[0]);
+        Assert.StartsWith("ERROR ", Assert.Single(unreadable));
+        Assert.Empty(Apdlc.Cli.Doctor.SecretFindings(1));
+        Assert.Empty(Apdlc.Cli.Doctor.SecretFindings(12));
+    }
+
+    [Fact]
+    public async Task Doctor_reports_the_secret_count_the_service_holds()
+    {
+        var socket = SocketPath();
+        await Start(new ServiceListen(socket, null), ServiceInstall.Service);
+
+        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true));
+
+        Assert.True(code == Program.Ok, output);
+        Assert.Contains("WARN the leak detector watches nothing", output);
+    }
+
+    [Fact]
     public void Uninstall_hint_names_the_service_steps_on_a_service_install()
     {
         var output = new StringWriter();

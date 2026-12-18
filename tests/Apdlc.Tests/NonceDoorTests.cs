@@ -226,7 +226,7 @@ public sealed class NonceDoorTests : IDisposable
         Assert.Equal(NonceResult.WrongOperation, _door.Open(name, "control.write", NoArgs, []));
         Assert.True(File.Exists(path));
         Assert.Empty(_facts.Asked);
-        Assert.Equal(["audit.read", "access.check", "control.read"], NonceDoor.Operations);
+        Assert.Equal(["audit.read", "access.check", "control.read", "secret.set", "secret.remove", "secret.list"], NonceDoor.Operations);
     }
 
     [Theory]
@@ -896,6 +896,86 @@ public sealed class NonceRouteTests : IAsyncLifetime
         var (status, _) = await Get("/control", Nonce("control.read"));
 
         Assert.Equal(HttpStatusCode.Forbidden, status);
+    }
+
+    private const string FakeSecret = "fake-secret-value-0123456789";
+
+    private static byte[] ValueBody(string value) => Encoding.UTF8.GetBytes($$"""{"value":"{{value}}"}""");
+
+    private async Task<(HttpStatusCode Status, string Body)> Send(HttpMethod method, string uri, string? nonce, byte[]? body = null)
+    {
+        using var request = new HttpRequestMessage(method, uri);
+        if (nonce is not null)
+        {
+            request.Headers.Add(NonceDoor.Header, nonce);
+        }
+
+        if (body is not null)
+        {
+            request.Content = new ByteArrayContent(body);
+            request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+        }
+
+        using var response = await _client!.SendAsync(request);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync());
+    }
+
+    private string BodyNonce(string operation, Dictionary<string, string> args, byte[] body)
+    {
+        var name = NonceDoorTests.NewName();
+        NonceDoorTests.WriteNonce(_nonceDir, name, operation, args, _clock.GetUtcNow().AddSeconds(30), body);
+        return name;
+    }
+
+    [Fact]
+    public async Task Door_secret_set_list_and_remove_need_their_nonce_and_never_answer_the_value()
+    {
+        var body = ValueBody(FakeSecret);
+        var name = new Dictionary<string, string> { ["name"] = "FAKE_A_PAT" };
+
+        var (refused, _) = await Send(HttpMethod.Post, "/secrets?name=FAKE_A_PAT", null, body);
+        var (otherName, _) = await Send(HttpMethod.Post, "/secrets?name=FAKE_A_PAT", BodyNonce("secret.set", new() { ["name"] = "FAKE_B_PAT" }, body), body);
+        var (otherBody, _) = await Send(HttpMethod.Post, "/secrets?name=FAKE_A_PAT", BodyNonce("secret.set", name, ValueBody("another-fake-value-000")), body);
+        var (set, setBody) = await Send(HttpMethod.Post, "/secrets?name=FAKE_A_PAT", BodyNonce("secret.set", name, body), body);
+        var (listRefused, _) = await Send(HttpMethod.Get, "/secrets", null);
+        var (list, listBody) = await Send(HttpMethod.Get, "/secrets", Nonce("secret.list"));
+        var (health, healthBody) = await Get("/health");
+
+        Assert.Equal(HttpStatusCode.Forbidden, refused);
+        Assert.Equal(HttpStatusCode.Forbidden, otherName);
+        Assert.Equal(HttpStatusCode.Forbidden, otherBody);
+        Assert.Equal(HttpStatusCode.OK, set);
+        Assert.Equal(HttpStatusCode.Forbidden, listRefused);
+        Assert.Equal(HttpStatusCode.OK, list);
+        Assert.Contains("FAKE_A_PAT", listBody);
+        Assert.Equal(HttpStatusCode.OK, health);
+        Assert.Contains("\"secrets\":1", healthBody);
+        Assert.DoesNotContain("FAKE_A_PAT", healthBody);
+        Assert.DoesNotContain(FakeSecret, setBody + listBody + healthBody);
+
+        var (removed, _) = await Send(HttpMethod.Delete, "/secrets?name=FAKE_A_PAT", Nonce("secret.remove", name));
+        var (again, againBody) = await Send(HttpMethod.Delete, "/secrets?name=FAKE_A_PAT", Nonce("secret.remove", name));
+
+        Assert.Equal(HttpStatusCode.OK, removed);
+        Assert.Equal(HttpStatusCode.NotFound, again);
+        Assert.Contains("FAKE_A_PAT", againBody);
+        Assert.Contains("\"secrets\":0", (await Get("/health")).Body);
+    }
+
+    [Theory]
+    [InlineData("lower_case", """{"value":"fake-secret-value-0123456789"}""")]
+    [InlineData("FAKE_A_PAT", """{"value":"too-short"}""")]
+    [InlineData("FAKE_A_PAT", """{"value":"fake-secret-value-0123456789","extra":"x"}""")]
+    [InlineData("FAKE_A_PAT", """["fake-secret-value-0123456789"]""")]
+    public async Task Door_secret_set_refuses_a_bad_name_or_body_without_echoing_the_value(string secretName, string json)
+    {
+        var body = Encoding.UTF8.GetBytes(json);
+
+        var (status, answer) = await Send(HttpMethod.Post, "/secrets?name=" + secretName, BodyNonce("secret.set", new() { ["name"] = secretName }, body), body);
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.DoesNotContain("fake-secret-value", answer);
+        Assert.DoesNotContain("too-short", answer);
     }
 }
 

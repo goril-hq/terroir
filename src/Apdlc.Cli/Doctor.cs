@@ -159,6 +159,29 @@ internal static class Doctor
             {
                 case Answer.Apdlc a:
                     Line("service", $"apdlc {a.Version} answers (install {a.Install}, transport {a.Transport}, mode {a.Mode})");
+                    if (a.Secrets is not { } secretCount)
+                    {
+                        Line("secrets", "not reported: the service is older than this client");
+                    }
+                    else if (SecretFindings(secretCount) is { Count: > 0 } secretFindings)
+                    {
+                        foreach (var finding in secretFindings)
+                        {
+                            if (finding.StartsWith("ERROR ", StringComparison.Ordinal))
+                            {
+                                Error("secrets", finding["ERROR ".Length..]);
+                            }
+                            else
+                            {
+                                Line("secrets", finding);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        Line("secrets", $"ok: the secret store holds {Port(secretCount)}");
+                    }
+
                     break;
                 case Answer.Other o:
                     Error("service", $"not apdlc: {o.What} answers on {client.Where}; the hooks would send it every call");
@@ -377,6 +400,18 @@ internal static class Doctor
                 : "a registered Project has no project.id: kill and revoke cannot name it")
             .ToList();
 
+    /// <summary>
+    /// What doctor says of the secret store's count, as /health reports it (D4: one machine-wide
+    /// store, no per-Project names): a WARN when it is empty, an ERROR when the service cannot read
+    /// it (-1), nothing otherwise. Each line starts with its level.
+    /// </summary>
+    internal static IReadOnlyList<string> SecretFindings(int count) => count switch
+    {
+        0 => ["WARN the leak detector watches nothing: register each secret with apdlc secret set <NAME>, the value on stdin (elevated on a service install)"],
+        < 0 => ["ERROR the service cannot read its secret store (secrets.json in its data root): register the secrets again with apdlc secret set, elevated"],
+        _ => [],
+    };
+
     /// <summary>The excluded range of netsh's text that holds <paramref name="port"/>, or null.</summary>
     internal static (int Start, int End)? ExcludedRange(string netsh, int port)
     {
@@ -447,7 +482,8 @@ internal static class Doctor
 
     private abstract record Answer
     {
-        public sealed record Apdlc(string Version, string Install, string Transport, string Mode) : Answer;
+        /// <summary>An apdlc service; <c>Secrets</c> is null when it does not report the count (an older version).</summary>
+        public sealed record Apdlc(string Version, string Install, string Transport, string Mode, int? Secrets) : Answer;
 
         public sealed record Other(string What) : Answer;
 
@@ -474,7 +510,8 @@ internal static class Doctor
             string S(string name) => r.ValueKind == JsonValueKind.Object && r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
             if (answer.Status == 200 && S("product") == ProductInfo.Name)
             {
-                return new Answer.Apdlc(S("version"), S("install"), S("transport"), S("mode"));
+                int? secrets = r.TryGetProperty("secrets", out var s) && s.ValueKind == JsonValueKind.Number && s.TryGetInt32(out var count) ? count : null;
+                return new Answer.Apdlc(S("version"), S("install"), S("transport"), S("mode"), secrets);
             }
 
             if (S("product") is { Length: > 0 } product)

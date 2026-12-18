@@ -215,6 +215,8 @@ public static class Service
         var secrets = new EnvironmentSecretSource();
         var policy = RemoteWritePolicy.FromList(host.GetVariable(PacksVariable));
         var dataRoot = DataRoot.Resolve(host);
+        // The machine-wide secret store (CTRL-01): managed through the door below; /health gives its count.
+        var secretStore = new SecretStore(dataRoot);
         var locator = new ProjectLocator(paths);
         var stores = new ConcurrentDictionary<string, IClaimStore>(StringComparer.OrdinalIgnoreCase);
         IClaimStore StoreFor(ProjectContext p) =>
@@ -232,7 +234,7 @@ public static class Service
             // Tier 1 says that something is killed or revoked, never which Project (wall design, section 1).
             var kill = state.KillAll is not null ? "all" : state.KillProjects.Count > 0 ? "some" : "off";
             return new HealthResponse("ok", ProductInfo.Name, ProductInfo.Version, installName, transport, pathMap.Count, mode.ToString().ToLowerInvariant(), packs, kill,
-                state.Revoked.Sum(p => p.Value.Count));
+                state.Revoked.Sum(p => p.Value.Count), SecretCount(secretStore));
         }).WithMetadata(new RouteTier(Tier.Local));
 
         // The policy enforcement point (ADR 0005). A payload it cannot read is an HTTP error, so the
@@ -318,6 +320,7 @@ public static class Service
         if (door is not null)
         {
             MapAudit(app, door, dataRoot, doorLog);
+            MapSecrets(app, door, secretStore, doorLog);
         }
 
         app.MapPost("/control/{action}", async (string action, HttpRequest request) =>
@@ -471,6 +474,136 @@ public static class Service
             return Results.Text(lines.ToString(), "application/x-ndjson");
         }).WithMetadata(new RouteTier(Tier.Elevated), new DoorOperation("audit.read"));
 
+    /// <summary>The count /health reports: the store's, or -1 when its file cannot be read (doctor says so).</summary>
+    private static int SecretCount(SecretStore store)
+    {
+        try
+        {
+            return store.Count;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return -1;
+        }
+    }
+
+    // The secret store (CTRL-01, D4), tier 3: the name is a query argument, so the nonce binds it;
+    // the value travels only in the body ({"value":"..."}), whose hash the nonce binds too. No answer,
+    // log line or error message holds a value. secret.list answers names only.
+    private static void MapSecrets(WebApplication app, NonceDoor door, SecretStore store, ILogger doorLog)
+    {
+        app.MapPost("/secrets", async (HttpRequest request) =>
+        {
+            var (opened, body) = await OpenDoorWithBody(door, request, "secret.set", doorLog);
+            try
+            {
+                if (opened != NonceResult.Ok)
+                {
+                    return Refused(opened, "a secret is registered elevated: run apdlc secret set <NAME> elevated, the value on stdin");
+                }
+
+                var name = request.Query["name"].ToString();
+                if (SecretStore.NameProblem(name) is { } nameProblem)
+                {
+                    return Results.Text(nameProblem, "text/plain", statusCode: 400);
+                }
+
+                if (SecretValue(body) is not { } value)
+                {
+                    return Results.Text("the body must be a JSON object with one string field, value", "text/plain", statusCode: 400);
+                }
+
+                return SecretWrite(() =>
+                {
+                    store.Set(name, value);
+                    return Results.Json(new SecretNames(store.Names().ToArray()), ServiceJson.Default.SecretNames);
+                });
+            }
+            finally
+            {
+                Array.Clear(body);
+            }
+        }).WithMetadata(new RouteTier(Tier.Elevated), new DoorOperation("secret.set"));
+
+        app.MapDelete("/secrets", async (HttpRequest request) =>
+        {
+            var opened = await OpenDoor(door, request, "secret.remove", doorLog);
+            if (opened != NonceResult.Ok)
+            {
+                return Refused(opened, "a secret is removed elevated: run apdlc secret remove <NAME> elevated");
+            }
+
+            var name = request.Query["name"].ToString();
+            if (SecretStore.NameProblem(name) is { } nameProblem)
+            {
+                return Results.Text(nameProblem, "text/plain", statusCode: 400);
+            }
+
+            return SecretWrite(() => store.Remove(name)
+                ? Results.Json(new SecretNames(store.Names().ToArray()), ServiceJson.Default.SecretNames)
+                : Results.Text($"secret {name} is not registered (apdlc secret list names those that are)", "text/plain", statusCode: 404));
+        }).WithMetadata(new RouteTier(Tier.Elevated), new DoorOperation("secret.remove"));
+
+        app.MapGet("/secrets", async (HttpRequest request) =>
+        {
+            var opened = await OpenDoor(door, request, "secret.list", doorLog);
+            if (opened != NonceResult.Ok)
+            {
+                return Refused(opened, "the secret names are read elevated: run apdlc secret list elevated");
+            }
+
+            return SecretWrite(() => Results.Json(new SecretNames(store.Names().ToArray()), ServiceJson.Default.SecretNames));
+        }).WithMetadata(new RouteTier(Tier.Elevated), new DoorOperation("secret.list"));
+    }
+
+    // A refusal of the store's own (a bad value, a locked or unreadable file), its message whole: none holds a value.
+    private static IResult SecretWrite(Func<IResult> act)
+    {
+        try
+        {
+            return act();
+        }
+        catch (ArgumentException e)
+        {
+            return Results.Text(e.Message, "text/plain", statusCode: 400);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or TimeoutException)
+        {
+            return Results.Text($"the secret store cannot be written or read: {e.Message}", "text/plain", statusCode: 503);
+        }
+    }
+
+    // {"value":"..."} and nothing else; null otherwise. The value is never quoted back.
+    private static string? SecretValue(byte[] body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
+
+            string? value = null;
+            foreach (var p in root.EnumerateObject())
+            {
+                if (p.Name != "value" || value is not null || p.Value.ValueKind != JsonValueKind.String)
+                {
+                    return null;
+                }
+
+                value = p.Value.GetString();
+            }
+
+            return value;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     private const int MaxDoorBody = 64 * 1024;
 
     /// <summary>
@@ -481,10 +614,18 @@ public static class Service
     /// </summary>
     private static async Task<NonceResult> OpenDoor(NonceDoor door, HttpRequest request, string operation, ILogger log)
     {
+        var (result, body) = await OpenDoorWithBody(door, request, operation, log);
+        Array.Clear(body);
+        return result;
+    }
+
+    /// <summary>The same, with the body the door hashed (empty when it was not read whole): a route that reads its body takes it from here.</summary>
+    private static async Task<(NonceResult Result, byte[] Body)> OpenDoorWithBody(NonceDoor door, HttpRequest request, string operation, ILogger log)
+    {
         var header = request.Headers[NonceDoor.Header];
         if (header.Count > 1)
         {
-            return Logged(NonceResult.Untrusted, TwoHeaders);
+            return (Logged(NonceResult.Untrusted, TwoHeaders), []);
         }
 
         var args = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -492,7 +633,7 @@ public static class Service
         {
             if (values.Count != 1 || values[0] is not { } value)
             {
-                return Logged(NonceResult.WrongArguments, ArgsTwice);
+                return (Logged(NonceResult.WrongArguments, ArgsTwice), []);
             }
 
             args[key] = value;
@@ -505,14 +646,17 @@ public static class Service
         {
             if (body.Length + read > MaxDoorBody)
             {
-                return Logged(NonceResult.WrongBody, BodyTooLarge);
+                Array.Clear(buffer);
+                return (Logged(NonceResult.WrongBody, BodyTooLarge), []);
             }
 
             body.Write(buffer, 0, read);
         }
 
-        var result = door.Open(header.Count == 1 ? header[0] : null, operation, args, body.ToArray(), out var check);
-        return Logged(result, check);
+        Array.Clear(buffer);
+        var bytes = body.ToArray();
+        var result = door.Open(header.Count == 1 ? header[0] : null, operation, args, bytes, out var check);
+        return (Logged(result, check), bytes);
 
         NonceResult Logged(NonceResult outcome, string? why)
         {
@@ -937,7 +1081,11 @@ public enum ServiceInstall
     Service,
 }
 
-public sealed record HealthResponse(string Status, string Product, string Version, string Install, string Transport, int PathMapRules, string Mode, string[] Packs, string Kill, int Revoked);
+/// <summary>Tier 1: what any local caller may know. <c>Secrets</c> is the secret store's count only (-1: its file cannot be read), never a name.</summary>
+public sealed record HealthResponse(string Status, string Product, string Version, string Install, string Transport, int PathMapRules, string Mode, string[] Packs, string Kill, int Revoked, int Secrets);
+
+/// <summary>What the secret routes answer: the registered names, never a value.</summary>
+public sealed record SecretNames(string[] Names);
 
 public sealed record PathMapResponse(string Host, string? Container, string Kind);
 
@@ -1042,6 +1190,7 @@ internal sealed record ControlRequest(string? Project, string? Integration, stri
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(HealthResponse))]
 [JsonSerializable(typeof(PathMapResponse))]
+[JsonSerializable(typeof(SecretNames))]
 [JsonSerializable(typeof(AccessEntry[]))]
 [JsonSerializable(typeof(LocalAccessEntry[]))]
 internal sealed partial class ServiceJson : JsonSerializerContext;
