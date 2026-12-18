@@ -19,7 +19,7 @@ public sealed class HookScriptTests : IAsyncLifetime
 {
     private const string Payload = """{"session_id":"t","hook_event_name":"PreToolUse","tool_name":"Read","cwd":"/home/someone","tool_input":{}}""";
     private readonly TempDir _data = new();
-    private readonly string _socketDir = Path.Combine(ProjectObj(), "sock", Guid.NewGuid().ToString("N")[..8]);
+    private readonly string _socketDir = ServiceTestKit.NewSocketDir();
     private readonly List<WebApplication> _apps = [];
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -40,21 +40,6 @@ public sealed class HookScriptTests : IAsyncLifetime
         catch (DirectoryNotFoundException)
         {
         }
-    }
-
-    // Not under %TEMP%: a socket there binds but cannot be connected to on some Windows machines
-    // (spike, 2026-11-29).
-    private static string ProjectObj()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir.Parent is not null; dir = dir.Parent)
-        {
-            if (dir.Name == "bin")
-            {
-                return Path.Combine(dir.Parent.FullName, "obj");
-            }
-        }
-
-        return AppContext.BaseDirectory;
     }
 
     private static string RepoRoot()
@@ -257,7 +242,7 @@ public sealed class HookScriptTests : IAsyncLifetime
     public async Task Posts_over_the_default_socket_on_a_service_install()
     {
         // The layout adds apdlc\run\apdlc.sock; a short folder keeps the whole within the cap.
-        var programData = Path.Combine(ProjectObj(), "p" + Guid.NewGuid().ToString("N")[..4]);
+        var programData = Path.Combine(ServiceTestKit.SocketRoot(), "p" + Guid.NewGuid().ToString("N")[..4]);
         var path = Path.Combine(programData, "apdlc", "run", "apdlc.sock");
         Assert.True(Service.SocketPathFits(path, Service.SocketPathLimit), $"test socket path is {path.Length} characters");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

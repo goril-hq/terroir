@@ -28,7 +28,7 @@ public sealed class DoctorTests : IAsyncLifetime
         """;
 
     private readonly TempDir _dir = new();
-    private readonly string _socketDir = Path.Combine(ServiceTestKit.ProjectObj(), "sock", Guid.NewGuid().ToString("N")[..8]);
+    private readonly string _socketDir = ServiceTestKit.NewSocketDir();
     private readonly List<WebApplication> _apps = [];
 
     public Task InitializeAsync() => Task.CompletedTask;

@@ -18,23 +18,8 @@ public sealed class ServiceTransportTests : IAsyncLifetime
 
     public ServiceTransportTests()
     {
-        // Not under %TEMP%: a socket there binds but cannot be connected to on some Windows
-        // machines (spike, 2026-11-29). The project's obj folder (beside bin, git-ignored) is shorter
-        // than the test output folder, which keeps the path within the cap.
-        _socketDir = Path.Combine(ProjectObj(), "sock", Guid.NewGuid().ToString("N")[..8]);
-    }
-
-    private static string ProjectObj()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir.Parent is not null; dir = dir.Parent)
-        {
-            if (dir.Name == "bin")
-            {
-                return Path.Combine(dir.Parent.FullName, "obj");
-            }
-        }
-
-        return AppContext.BaseDirectory;
+        // A short folder outside the user profile's AppData: ServiceTestKit.SocketRoot says why.
+        _socketDir = ServiceTestKit.NewSocketDir();
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
