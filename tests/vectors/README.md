@@ -1078,8 +1078,8 @@ self-protection, remote-writes and autonomy, and every vector also through every
   byte).
 
 **The v0.3.1 release gate, round 2 (same file, gf-034 to gf-069, gd-017 to gd-039, 2026-12-18).**
-The replay after `cfc7190` still refused 103 calls v0.3.0 let through, all false blocks; 34 of the
-36 new gf vectors are refused or asked at `883ef9f` (gf-048 and gf-053 do not reproduce there and
+The replay after `961bc8a` still refused 103 calls v0.3.0 let through, all false blocks; 34 of the
+36 new gf vectors are refused or asked at `961bc8a` (gf-048 and gf-053 do not reproduce there and
 stay as guards; gf-068 was added for a mutation, gf-069 for the last case).
 
 - Reader bugs: a comment (`#` at a token start, `<# #>`) is masked like quoted text (gf-034,
