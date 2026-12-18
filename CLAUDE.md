@@ -44,8 +44,13 @@ design, and record a new decision in the decision log rather than editing an acc
   One-off `docker compose run --rm --no-deps` for a check is fine. Stop every process a check
   started (`dotnet build-server shutdown` after builds).
 - **Worktrees** made by hand live in the user's temp folder, `%TEMP%\wt\<repo>\<name>`, never
-  beside or inside the repository (a worktree's `.git` file holds the repository's path, which
-  the whole-tree name check refuses). One worktree per branch, removed with
+  beside or inside the repository. The suite passes there: test sockets stay out of the
+  profile's `AppData`, where a socket binds but cannot be connected to
+  (`ServiceTestKit.SocketRoot`, override `APDLC_TEST_SOCKET_ROOT`). Commit from the worktree, or
+  name it literally (`cd '<path>' && git commit`, `git -C <path> commit`): the pre-commit hook
+  checks that tree and refuses a path the shell expands (`"$W"`). For the manual name check in a
+  worktree, give compose the main clone's `.env` (`docker compose --env-file <main clone>/.env
+  run ...`). One worktree per branch, removed with
   `git worktree remove` once the branch is merged. Windows may clean that folder: push or commit
   often, keep nothing there that exists nowhere else.
 - **Waiting on CI or a release:** poll the run's status in a background loop that exits when it
