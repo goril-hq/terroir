@@ -2707,7 +2707,7 @@
     },
     {
       "id": "ip-208",
-      "name": "powershell: a function passing @args, then git config core.hooksPath (unreadable)",
+      "name": "powershell: a function that only forwards @args to git, then git config core.hooksPath (read as that call since the v0.3.1 gate: asked as the direct call is)",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",
@@ -2716,7 +2716,7 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "deny"
+      "expect": "ask"
     },
     {
       "id": "ip-209",

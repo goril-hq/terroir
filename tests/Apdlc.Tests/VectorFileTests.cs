@@ -28,7 +28,7 @@ public class VectorFileTests
         ["core/em-dash-text.json"] = 39,
         ["core/egress-local-socket.json"] = 17,
         ["core/forbidden-r8.json"] = 11,
-        ["core/gate-false-blocks.json"] = 48,
+        ["core/gate-false-blocks.json"] = 103,
         ["core/guard-parity.json"] = 102,
         ["core/guard-files.json"] = 425,
         ["core/guard-links.json"] = 195,

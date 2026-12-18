@@ -69,12 +69,12 @@ public static partial class PsIndirection
         "Export-Csv", "Export-ModuleMember", "ForEach-Object", "Format-Custom", "Format-Hex", "Format-List", "Format-Table",
         "Format-Wide", "Get-Acl", "Get-Alias", "Get-ChildItem", "Get-CimInstance", "Get-Clipboard", "Get-Command", "Get-ComputerInfo",
         "Get-Content", "Get-Credential", "Get-Culture", "Get-Date", "Get-Error", "Get-EventLog", "Get-ExecutionPolicy", "Get-FileHash",
-        "Get-FormatData", "Get-Help", "Get-History", "Get-Host", "Get-InstalledModule", "Get-Item", "Get-ItemProperty",
+        "Get-Counter", "Get-FormatData", "Get-Help", "Get-History", "Get-Host", "Get-InstalledModule", "Get-Item", "Get-ItemProperty",
         "Get-ItemPropertyValue", "Get-Job", "Get-Location", "Get-Member", "Get-Module", "Get-NetIPAddress", "Get-NetTCPConnection",
         "Get-Package", "Get-Process", "Get-PSCallStack", "Get-PSDrive", "Get-PSProvider", "Get-Random", "Get-Service", "Get-TimeZone",
         "Get-TypeData", "Get-Unique", "Get-Uptime", "Get-Variable", "Get-Verb", "Get-WinEvent", "Get-WmiObject", "Group-Object",
         "Import-Clixml", "Import-Csv", "Import-Module", "Invoke-Command", "Invoke-Expression", "Invoke-Item", "Invoke-Pester",
-        "Invoke-RestMethod", "Invoke-WebRequest", "Join-Path", "Measure-Command", "Measure-Object", "Move-Item", "New-Alias",
+        "Invoke-RestMethod", "Invoke-WebRequest", "Join-Path", "Join-String", "Measure-Command", "Measure-Object", "Move-Item", "New-Alias",
         "New-Guid", "New-Item", "New-ItemProperty", "New-Object", "New-PSDrive", "New-TemporaryFile", "New-TimeSpan", "New-Variable",
         "Out-Default", "Out-File", "Out-GridView", "Out-Host", "Out-Null", "Out-String", "Pop-Location", "Push-Location", "Read-Host",
         "Receive-Job", "Remove-Item", "Remove-ItemProperty", "Remove-Job", "Remove-Module", "Remove-PSDrive", "Remove-Variable",
@@ -252,7 +252,9 @@ public static partial class PsIndirection
         string? shadowed = null;
         var size = 0;
         var rowSize = 0;
-        foreach (var text in rewritten is null || rewritten == command ? [command] : new[] { command, rewritten })
+        // Code taken from script files is read as those files (PsFileCode): the command as read.
+        var read = FileCode(command);
+        foreach (var text in rewritten is null || rewritten == read ? [read] : new[] { read, rewritten })
         {
             if (!CallSiteLines(text, seen, lines, ref shadowed, ref size, ref rowSize))
             {
@@ -307,6 +309,7 @@ public static partial class PsIndirection
         var values = VariableValues(command);
         Dictionary<string, string>? leaves = null;
         HashSet<string>? blocks = null;
+        Dictionary<string, List<List<string>>>? splats = null;
         foreach (var (at, written, wasDynamic, argsAt) in Calls(command, quoted))
         {
             // A program in a variable the command sets to a literal (`$h = 'tool.ps1'; & $h -Action a`)
@@ -314,18 +317,26 @@ public static partial class PsIndirection
             var program = written;
             var dynamic = wasDynamic;
             var located = false;
-            if (dynamic && ResolvedWord(written, values) is { Length: > 0 } resolved && resolved.IndexOf('$') < 0)
+            // A path with a blank in it is held whole by its variable ($tf = 'C:\Program Files\...\TF.exe').
+            if (dynamic && (ResolvedWord(written, values) ?? (Ps.RxMatch(written, @"^\$(?<name>\w+)$") is { Success: true } plain &&
+                    values.TryGetValue(plain.Groups["name"].Value, out var whole) ? whole : null)) is { Length: > 0 } resolved && resolved.IndexOf('$') < 0)
             {
                 program = resolved;
                 dynamic = false;
             }
-            else if (dynamic && Ps.RxMatch(written, @"^\$(?<name>\w+)$") is { Success: true } variable &&
+            else if (dynamic && Ps.RxMatch(written, PathMember) is { Success: true } variable &&
                      (leaves ??= ProgramLeaves(command)).TryGetValue(variable.Groups["name"].Value, out var leaf))
             {
                 // A program named in a path from a folder known only when it runs: read by its name.
                 program = leaf;
                 dynamic = false;
                 located = true;
+            }
+            else if (dynamic && ReplacedLiteral(written, values) is { } replaced)
+            {
+                // ($s -replace 'old', 'new'), $s a literal: the path it makes, a program written out.
+                program = replaced;
+                dynamic = false;
             }
             else if (dynamic && (JoinPathLeaf(written) ?? PathLeaf(written)) is { } joined)
             {
@@ -403,12 +414,38 @@ public static partial class PsIndirection
             // program held in a value, and every call after a signal keep the strict reading.
             // After a weak signal only, every call but a guarded program and a name the command defines
             // is read the same way.
-            var args = CallSiteArguments(rest, values, data, opaque: !dynamic && !signals.Named.Contains(program) && !afterStrong &&
-                (bareOnly ? !harmless : !Guarded(program)));
-            if (seen.TryGetValue(args, out var line))
+            var opaque = !dynamic && !signals.Named.Contains(program) && !afterStrong && (bareOnly ? !harmless : !Guarded(program));
+
+            // After a weak signal only, a guarded program written out (`& $tf vc undo $f`, $tf a literal
+            // path) is judged as itself on its own words, and as every program on words it cannot read
+            // read as values: a file a weak write may put in its place runs what it holds, whatever
+            // words it is given (gate of 2026-12-18).
+            var split = afterSignal && !afterStrong && !dynamic && !located && !signals.Named.Contains(program) && Guarded(program);
+            (bool Opaque, bool SelfOnly)[] ways = split ? [(false, true), (true, false)] : [(opaque, false)];
+
+            // A splat of an array of words the guard reads (git @g log), each array a loop takes
+            // (foreach ($a in @(@('-C', $r, 'status'), ...)) { git @a }): judged as those words.
+            foreach (var one in SplatExpansions(rest, splats ??= SplatAlternatives(command, values)))
+            foreach (var (opaqueWords, selfOnly) in ways)
             {
-                // Charged to the other rules' budget the first time they judge it.
-                if (legacy && !line.Legacy)
+                var args = CallSiteArguments(one, values, data, opaqueWords);
+                if (seen.TryGetValue(args, out var line))
+                {
+                    // Charged to the other rules' budget the first time they judge it.
+                    if (legacy && !line.Legacy)
+                    {
+                        size += args.Length + 2;
+                        if (size > MaxCallSiteText)
+                        {
+                            return false;
+                        }
+                    }
+
+                    Mark(line, selfOnly);
+                    continue;
+                }
+
+                if (legacy)
                 {
                     size += args.Length + 2;
                     if (size > MaxCallSiteText)
@@ -416,37 +453,25 @@ public static partial class PsIndirection
                         return false;
                     }
                 }
-
-                Mark(line);
-                continue;
-            }
-
-            if (legacy)
-            {
-                size += args.Length + 2;
-                if (size > MaxCallSiteText)
+                else
                 {
-                    return false;
+                    rowSize += args.Length + 2;
+                    if (rowSize > MaxCallSiteText)
+                    {
+                        continue;
+                    }
                 }
-            }
-            else
-            {
-                rowSize += args.Length + 2;
-                if (rowSize > MaxCallSiteText)
-                {
-                    continue;
-                }
+
+                line = new CallLine(args);
+                Mark(line, selfOnly);
+                seen.Add(args, line);
+                lines.Add(line);
             }
 
-            line = new CallLine(args);
-            Mark(line);
-            seen.Add(args, line);
-            lines.Add(line);
-
-            void Mark(CallLine l)
+            void Mark(CallLine l, bool selfOnly)
             {
                 l.Legacy |= legacy;
-                if (bareOnly)
+                if (bareOnly || selfOnly)
                 {
                     l.Own.Add(LeafName(program));
 
@@ -470,6 +495,134 @@ public static partial class PsIndirection
         }
 
         return true;
+    }
+
+    // At most this many readings of one call through the arrays its splats may stand for.
+    private const int MaxSplatReadings = 16;
+
+    // A call's argument text with each splat of an array the guard reads put in place, once per array
+    // it may stand for; the text itself when it splats none (a splat it cannot read stays, and is
+    // judged as a word it cannot read).
+    private static List<string> SplatExpansions(string rest, Dictionary<string, List<List<string>>> splats)
+    {
+        List<string> readings = [rest];
+        if (splats.Count == 0 || rest.IndexOf('@') < 0)
+        {
+            return readings;
+        }
+
+        foreach (Match m in Ps.RxMatches(rest, @"(?<![^\s])@(?<name>\w+)(?=\s|$)").Reverse())
+        {
+            if (!splats.TryGetValue(m.Groups["name"].Value, out var alternatives) || alternatives.Count * readings.Count > MaxSplatReadings)
+            {
+                continue;
+            }
+
+            readings = [.. readings.SelectMany(r => alternatives.Select(words =>
+                r[..m.Index] + string.Join(' ', words.Select(Quoted)) + r[(m.Index + m.Length)..]))];
+        }
+
+        return readings;
+    }
+
+    // The arrays of words a splat stands for (gate of 2026-12-18): a variable the command assigns
+    // once with =, and sets no other way, to a list of words it reads (`$g = @('-C', "$root\docs")`),
+    // or a foreach variable, set no other way, over a list of such lists (each one a reading).
+    private static Dictionary<string, List<List<string>>> SplatAlternatives(string command, Dictionary<string, string?> values)
+    {
+        var splats = new Dictionary<string, List<List<string>>>(StringComparer.OrdinalIgnoreCase);
+        if (command.IndexOf('@') < 0)
+        {
+            return splats;
+        }
+
+        var touched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        VariableValues(command, touched);
+        var assigned = Assignments(command).GroupBy(m => m.Groups["name"].Value, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+        var loops = Ps.RxMatches(command, ForeachVariable).GroupBy(m => m.Groups["name"].Value, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, sets) in assigned)
+        {
+            if (sets.Count == 1 && sets[0].Groups["op"].Value == "=" && !touched.Contains(name) && !loops.ContainsKey(name) && !Changed(command, name) &&
+                StatementRest(command, sets[0].Index + sets[0].Length, MaxCallText) is { } rhs && ArrayWords(rhs, values) is { } words)
+            {
+                splats[name] = [words];
+            }
+        }
+
+        foreach (var (name, each) in loops)
+        {
+            if (each.Count != 1 || assigned.ContainsKey(name) || Changed(command, name) || ForeachList(command, each[0]) is not { } list)
+            {
+                continue;
+            }
+
+            var items = SplitTopLevel(Ps.RxMatch(list, @"^@\((?<inner>[\s\S]*)\)$") is { Success: true } a ? a.Groups["inner"].Value : list);
+            var alternatives = new List<List<string>>();
+            foreach (var item in items.Select(i => i.Trim()).Where(i => i.Length > 0))
+            {
+                if ((item.StartsWith("@(", StringComparison.Ordinal) ? ArrayWords(item, values) : ArrayWords("@(" + item + ")", values)) is not { } words)
+                {
+                    alternatives = null;
+                    break;
+                }
+
+                alternatives.Add(words);
+            }
+
+            if (alternatives is { Count: > 0 })
+            {
+                splats[name] = alternatives;
+            }
+        }
+
+        return splats;
+    }
+
+    // Whether the command may change an array in place: an item assigned (`$g[1] = 'push'`), a method
+    // called on it, the array given to a static method ([array]::Reverse($g)).
+    private static bool Changed(string command, string name) =>
+        Ps.RxMatches(command, ChangedArray).Any(m => m.Groups["name"].Value.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    private const string ChangedArray =
+        @"(?i)\$(?:\w+:)?(?<name>\w+)\s*(?:\[[^\]]*\]\s*[+*/%-]?=(?!=)|\.\s*\w+\s*\()|::\s*\w+\s*\([^)]*\$(?:\w+:)?(?<name>\w+)\b";
+
+    // The collection a foreach loop walks, as written between in and its closing parenthesis.
+    private static string? ForeachList(string command, Match loop)
+    {
+        var open = command.LastIndexOf('(', loop.Index + loop.Length - 1);
+        var close = open < 0 ? -1 : Closing(command, open);
+        return close < 0 ? null : command[(loop.Index + loop.Length)..close].Trim();
+    }
+
+    // The words of a literal array (@('a', "$r\x", 'b') or 'a', 'b'), each one the guard reads; null
+    // otherwise.
+    private static List<string>? ArrayWords(string value, Dictionary<string, string?> values)
+    {
+        var text = value.Trim();
+        if (text.StartsWith("@(", StringComparison.Ordinal))
+        {
+            if (Closing(text, 1) != text.Length - 1)
+            {
+                return null;
+            }
+
+            text = text[2..^1];
+        }
+
+        var words = new List<string>();
+        foreach (var item in SplitTopLevel(text.Replace('\n', ',').Replace('\r', ',')).Select(i => i.Trim()).Where(i => i.Length > 0))
+        {
+            if (ResolvedWord(item, values) is not { } word || word.IndexOf('$') >= 0)
+            {
+                return null;
+            }
+
+            words.Add(word);
+        }
+
+        return words.Count > 0 ? words : null;
     }
 
     // Whether a program in a variable or an expression resolves to a literal path with a folder (the
@@ -609,6 +762,18 @@ public static partial class PsIndirection
 
             // What a function passes on is judged where the function is called.
             if (Ps.Match(w, ForwardedArguments))
+            {
+                continue;
+            }
+
+            // A redirection is no argument (2>$null, *>&1, > out.txt): the program never gets it.
+            if (Ps.CMatch(w, @"^[1-6*]?>>?(?:&[1-6])?$"))
+            {
+                i += w.Contains('&', StringComparison.Ordinal) ? 0 : 1;
+                continue;
+            }
+
+            if (Ps.CMatch(w, @"^[1-6*]?>>?\S+$"))
             {
                 continue;
             }
@@ -943,12 +1108,18 @@ public static partial class PsIndirection
         // imports and Invoke-Expression, dynamic member access, a mapped drive. The program search path
         // (I4) counts below, through SearchPathWrites, which leaves the machine reload out (task 4c,
         // round 1: the reload defines no command, and npm install after it is no helm install).
-        foreach (var pattern in new[] { DriveText, ApiSignal, InvokeSignal, ScriptApi })
+        foreach (var pattern in new[] { DriveText, ApiSignal, InvokeSignal })
         {
             if (Ps.Matches(command, pattern) is { Success: true } m)
             {
                 At(m.Index);
             }
+        }
+
+        // The script API, but for the uses that run nothing the guard cannot read (PsScriptApi).
+        if (ScriptApiAt(command, quoted) is var api && api >= 0)
+        {
+            At(api);
         }
 
         // An import (fix round 1, C4 ruling): a signal, but for an assembly loaded by name
@@ -1362,7 +1533,8 @@ public static partial class PsIndirection
         @"(?:sp|rnp|cpp|mp)(?<=(?:^|[;|\r\n{(=]|&&)\s*(?:&\s*|\.\s+)?['""]?(?:sp|rnp|cpp|mp))(?!\s*=(?!=)))(?![\w-])";
     private const string SetxCall = @"(?i)(?<![\w$.-])setx(?:\.exe)?(?![\w-])";
     private const string RegCall = @"(?i)(?<![\w$.-])reg(?:\.exe)?\s+(?<verb>add|delete|copy|import|restore|load)\b(?<rest>[^;|\r\n]*)";
-    private const string RegistryApi = @"(?i)Microsoft\.Win32\.Registry|\bRegistryKey\b|\b(?:Open|Create)SubKey\b|\bWin32_Environment\b";
+    // A parameter named -RegistryKey is no registry API (gate of 2026-12-18).
+    private const string RegistryApi = @"(?i)Microsoft\.Win32\.Registry|(?<![-\w])RegistryKey\b|\b(?:Open|Create)SubKey\b|\bWin32_Environment\b";
     private const string RootedPath = @"(?i)^(?:(?:Microsoft\.PowerShell\.Core\\)?Registry::|[A-Za-z]\w*:)";
 
     // The first argument of the call whose parenthesis opens at `open`: its literal value, or else the
@@ -1826,6 +1998,14 @@ public static partial class PsIndirection
             return 2;
         }
 
+        // A copy or a move to a file-system path (a drive letter or a known folder, through the
+        // command's variables) writes no environment item, whatever its source: across providers
+        // it fails (gate of 2026-12-18).
+        if (TakesTwo(call) && Destination(words) is { } destination && facts.IsFileSystemPath(destination))
+        {
+            return 0;
+        }
+
         var kind = 0;
         var judged = certain ? paths : candidates;
 
@@ -1861,6 +2041,47 @@ public static partial class PsIndirection
         }
 
         return kind;
+    }
+
+    // The destination of a copy, a move or a rename: -Destination (or -NewName), else the second
+    // positional word; null when an option the guard does not know leaves it uncertain.
+    private static string? Destination(List<string> words)
+    {
+        string? destination = null;
+        var positional = 0;
+        for (var i = 0; i < words.Count; i++)
+        {
+            var w = words[i];
+            if (w.Length > 1 && w[0] == '-' && char.IsLetter(w[1]))
+            {
+                var colon = w.IndexOf(':');
+                var option = (colon < 0 ? w[1..] : w[1..colon]).ToLowerInvariant();
+                if (ItemSwitches.Contains(option))
+                {
+                    continue;
+                }
+
+                if (!PathOptions.Contains(option) && !ValueOptions.Contains(option))
+                {
+                    return null;
+                }
+
+                var value = colon >= 0 ? w[(colon + 1)..] : i + 1 < words.Count ? words[++i] : null;
+                if (option is "destination" or "newname")
+                {
+                    destination = value;
+                }
+
+                continue;
+            }
+
+            if (positional++ == 1)
+            {
+                destination ??= w;
+            }
+        }
+
+        return destination;
     }
 
     private const string NewItemValueOption = @"(?i)^-(?:va(?:l(?:ue?)?)?|ta(?:r(?:g(?:et?)?)?)?)(?::|$)";

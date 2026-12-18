@@ -25,7 +25,7 @@ public static partial class PsIndirection
             return leaves;
         }
 
-        foreach (Match m in Ps.RxMatches(command, Assignment))
+        foreach (Match m in Assignments(command))
         {
             var name = m.Groups["name"].Value;
             var leaf = m.Groups["op"].Value == "=" && StatementRest(command, m.Index + m.Length, MaxCallText) is { } rest ? ProgramLeaf(rest.Trim(), leaves) : null;
@@ -57,7 +57,7 @@ public static partial class PsIndirection
     {
         var plain = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var other = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (Match m in Ps.RxMatches(command, Assignment))
+        foreach (Match m in Assignments(command))
         {
             var name = m.Groups["name"].Value;
             var open = SkipBlanks(command, m.Index + m.Length);
@@ -69,13 +69,30 @@ public static partial class PsIndirection
             }
 
             if (close < 0 || after < command.Length && command[after] is not (';' or '\r' or '\n' or '}' or ')') ||
-                Ps.Match(command[open..close], PassesArguments) || command[open..close].Contains("MyInvocation", StringComparison.OrdinalIgnoreCase))
+                PassesOn(command[open..close]) || command[open..close].Contains("MyInvocation", StringComparison.OrdinalIgnoreCase))
             {
                 other.Add(name);
                 continue;
             }
 
             plain.Add(name);
+        }
+
+        // A [scriptblock] parameter of a function the command defines: what its calls pass is a block
+        // written in the command (a string does not convert to one), judged where it is written, when
+        // no block passes on what it is given and no block reaches the command from elsewhere (gate
+        // of 2026-12-18).
+        if (command.Contains("[scriptblock]", StringComparison.OrdinalIgnoreCase) && !PassesOn(command) &&
+            !Ps.Match(command, @"(?i)\.ScriptBlock\b|GetNewClosure|function:|\[scriptblock\]\s*::|\$ExecutionContext"))
+        {
+            foreach (Match m in Ps.RxMatches(command, @"(?i)\[scriptblock\]\s*\$(?<name>\w+)"))
+            {
+                var name = m.Groups["name"].Value;
+                if (!Assignments(command).Any(a => a.Groups["name"].Value.Equals(name, StringComparison.OrdinalIgnoreCase)) && !SetOtherwise(command, name))
+                {
+                    plain.Add(name);
+                }
+            }
         }
 
         plain.ExceptWith(other);
@@ -132,8 +149,23 @@ public static partial class PsIndirection
             return common;
         }
 
+        // A listing of one path whose last part is literal, its first item kept (Get-ChildItem
+        // "$vs\...\tf.exe" -ErrorAction SilentlyContinue | Select-Object -First 1): that program.
+        if (Ps.RxMatch(value, ListedProgram) is { Success: true } listed)
+        {
+            return PathLeaf(listed.Groups["path"].Value);
+        }
+
         return PathLeaf(value);
     }
+
+    // Get-ChildItem of one quoted path, with only options that keep its items to that name.
+    private const string ListedProgram =
+        @"(?i)^\s*(?:Get-ChildItem|gci|ls|dir)\s+(?:-(?:Path|LiteralPath)\s+)?(?<path>""[^""$`(]*(?:\$\{?\w+(?::\w+)?\}?[^""$`(]*)*""|'[^']*')" +
+        @"(?:\s+-(?:ErrorAction|ea)\s+\w+|\s+-(?:File|Force)\b)*\s*\|\s*(?:Select-Object|select)\s+-(?:First|f)\s+1\s*$";
+
+    // The members of a listed or located item that hold its path.
+    private const string PathMember = @"(?i)^\$(?<name>\w+)(?:\.(?:FullName|Path|Source))?$";
 
     // A quoted path (literal, or double-quoted with variables but no subexpression or backtick) whose
     // last part is literal: that part.
