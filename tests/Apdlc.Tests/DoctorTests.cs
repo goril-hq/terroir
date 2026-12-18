@@ -1,0 +1,463 @@
+using Apdlc.Cli;
+using Apdlc.Core.Platform;
+using Microsoft.AspNetCore.Builder;
+
+namespace Apdlc.Tests;
+
+/// <summary>
+/// <c>apdlc doctor</c> checks the install (design 6 and 2a): which install answers and over what,
+/// that it really is apdlc, one install only, browser requests refused on TCP, the port outside
+/// Windows' excluded ranges, the socket's permissions, the service's read access, the install's
+/// folders out of the user's reach, and UAC or sudo settings that make elevation no gesture. What
+/// needs real OS state comes through <see cref="IDoctorProbes"/>, faked here with sample text.
+/// </summary>
+public sealed class DoctorTests : IAsyncLifetime
+{
+    private const string NetshSample = """
+
+        Protocol tcp Port Exclusion Ranges
+
+        Start Port    End Port
+        ----------    --------
+              5357        5357
+             27600       27700
+             50000       50059     *
+
+        * - Administered port exclusions.
+
+        """;
+
+    private readonly TempDir _dir = new();
+    private readonly string _socketDir = Path.Combine(ServiceTestKit.ProjectObj(), "sock", Guid.NewGuid().ToString("N")[..8]);
+    private readonly List<WebApplication> _apps = [];
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        foreach (var app in _apps)
+        {
+            await app.StopAsync();
+            await app.DisposeAsync();
+        }
+
+        _dir.Dispose();
+        try
+        {
+            Directory.Delete(_socketDir, recursive: true);
+        }
+        catch (DirectoryNotFoundException)
+        {
+        }
+    }
+
+    private string SocketPath()
+    {
+        Directory.CreateDirectory(_socketDir);
+        var path = Path.Combine(_socketDir, "apdlc.sock");
+        Assert.True(Service.SocketPathFits(path, Service.SocketPathLimit), $"test socket path is {path.Length} characters");
+        return path;
+    }
+
+    private async Task Start(ServiceListen listen, ServiceInstall install, IReadOnlyList<string>? projects = null, string? transcripts = null, NonceDoor? door = null)
+    {
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [DataRoot.OverrideVariable] = Path.Combine(_dir.Path, "data-" + install) });
+        var app = Service.Build(host, listen, install, projects, transcripts, door);
+        _apps.Add(app);
+        await app.StartAsync();
+    }
+
+    // The install's nonce folder is beside service.json (Host() puts it in <temp>/config).
+    private NonceDoor Door() => new(Directory.CreateDirectory(Path.Combine(_dir.Path, "config", "nonce")).FullName, new FakeNonceFacts(), TimeProvider.System);
+
+    private static string Port(int port) => port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private FakeHost Host(HostOs os = HostOs.Linux, Dictionary<string, string>? extra = null, bool serviceInstall = false)
+    {
+        var vars = new Dictionary<string, string>
+        {
+            [DataRoot.OverrideVariable] = Path.Combine(_dir.Path, "user-data"),
+            ["APDLC_PORT"] = Port(ServiceTestKit.FreePort()),
+        };
+        if (serviceInstall)
+        {
+            vars[Program.ServiceConfigVariable] = _dir.Write("config/service.json", "{}");
+        }
+
+        foreach (var (k, v) in extra ?? [])
+        {
+            vars[k] = v;
+        }
+
+        return new FakeHost(os, os == HostOs.Windows ? @"C:\Users\someone" : "/home/someone", vars);
+    }
+
+    private static (int Code, string Output) Doctor(IHostEnvironment host, FakeDoctorProbes? probes = null)
+    {
+        ServiceTestKit.DoorAt(host);
+        var output = new StringWriter();
+        var code = Apdlc.Cli.Doctor.Run(output, host, probes ?? new FakeDoctorProbes());
+        return (code, output.ToString());
+    }
+
+    [Fact]
+    public async Task Doctor_reports_the_install_and_transport_of_the_service()
+    {
+        var socket = SocketPath();
+        await Start(new ServiceListen(socket, null), ServiceInstall.Service);
+
+        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true));
+
+        Assert.True(code == Program.Ok, output);
+        Assert.Contains($"hooks      socket {socket}", output);
+        Assert.Contains($"apdlc {Apdlc.Core.ProductInfo.Version} answers (install service, transport socket", output);
+    }
+
+    [Fact]
+    public void Doctor_names_a_program_that_is_not_apdlc()
+    {
+        using var other = new FakeHttpService("hello");
+
+        var (code, output) = Doctor(Host(extra: new() { ["APDLC_PORT"] = Port(other.Port) }));
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("not apdlc", output);
+        Assert.Contains("hello", output);
+    }
+
+    [Fact]
+    public void Doctor_names_a_program_that_does_not_speak_http()
+    {
+        using var other = new FakeHttpService("SSH-2.0-something\r\n", raw: true);
+
+        var (code, output) = Doctor(Host(extra: new() { ["APDLC_PORT"] = Port(other.Port) }));
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("not apdlc", output);
+    }
+
+    [Fact]
+    public async Task Doctor_refuses_two_installs()
+    {
+        var socket = SocketPath();
+        var port = ServiceTestKit.FreePort();
+        await Start(new ServiceListen(socket, null), ServiceInstall.Service);
+        await Start(new ServiceListen(null, $"http://127.0.0.1:{Port(port)}"), ServiceInstall.Container);
+
+        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket, ["APDLC_PORT"] = Port(port) }, serviceInstall: true));
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("two installs answer", output);
+    }
+
+    [Fact]
+    public void Doctor_parses_excluded_port_ranges()
+    {
+        Assert.Equal((27600, 27700), Apdlc.Cli.Doctor.ExcludedRange(NetshSample, 27613));
+        Assert.Equal((50000, 50059), Apdlc.Cli.Doctor.ExcludedRange(NetshSample, 50059));
+        Assert.Null(Apdlc.Cli.Doctor.ExcludedRange(NetshSample, 27701));
+        Assert.Null(Apdlc.Cli.Doctor.ExcludedRange("", 27613));
+    }
+
+    [Fact]
+    public async Task Doctor_flags_a_tcp_port_inside_an_excluded_range_on_windows()
+    {
+        var port = ServiceTestKit.FreePort();
+        await Start(new ServiceListen(null, $"http://127.0.0.1:{Port(port)}"), ServiceInstall.Container);
+        var netsh = $"Start Port    End Port\n----------    --------\n     {port - 1}       {port + 1}\n";
+
+        var (code, output) = Doctor(Host(HostOs.Windows, new() { ["APDLC_PORT"] = Port(port), ["ProgramData"] = _dir.Path, ["ProgramFiles"] = _dir.Path }), new FakeDoctorProbes { Netsh = netsh });
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains($"inside Windows' excluded range {port - 1}-{port + 1}", output);
+    }
+
+    [Fact]
+    public async Task Doctor_checks_that_tcp_refuses_a_browser_request()
+    {
+        var port = ServiceTestKit.FreePort();
+        await Start(new ServiceListen(null, $"http://127.0.0.1:{Port(port)}"), ServiceInstall.Container);
+
+        var (code, output) = Doctor(Host(extra: new() { ["APDLC_PORT"] = Port(port) }));
+
+        Assert.True(code == Program.Ok, output);
+        Assert.Contains("origin     ok", output);
+    }
+
+    [Fact]
+    public void Doctor_flags_a_tcp_endpoint_that_answers_a_browser()
+    {
+        // An apdlc-like answer to every request, Origin header or not.
+        using var open = new FakeHttpService("""{"status":"ok","product":"apdlc","version":"0.0.9","install":"container","transport":"tcp"}""");
+
+        var (code, output) = Doctor(Host(extra: new() { ["APDLC_PORT"] = Port(open.Port) }));
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("answers a request with an Origin header", output);
+    }
+
+    [Fact]
+    public void Doctor_with_nothing_answering_says_the_hooks_will_fail_closed()
+    {
+        var (code, output) = Doctor(Host());
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("no answer", output);
+    }
+
+    [Fact]
+    public void Doctor_flags_a_socket_open_to_everyone()
+    {
+        Assert.Contains("every account", Apdlc.Cli.Doctor.SocketProblem(new SocketAccess((UnixFileMode)0b110_110_110, [])));
+        Assert.Null(Apdlc.Cli.Doctor.SocketProblem(new SocketAccess((UnixFileMode)0b110_110_000, [])));
+        Assert.Contains("Everyone", Apdlc.Cli.Doctor.SocketProblem(new SocketAccess(null, ["Everyone"])));
+        Assert.Null(Apdlc.Cli.Doctor.SocketProblem(new SocketAccess(null, [])));
+    }
+
+    [Fact]
+    public async Task Doctor_reports_socket_permissions_on_a_service_install()
+    {
+        var socket = SocketPath();
+        await Start(new ServiceListen(socket, null), ServiceInstall.Service);
+
+        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true),
+            new FakeDoctorProbes { Socket = new SocketAccess(null, ["BUILTIN\\Users"]) });
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("BUILTIN\\Users", output);
+    }
+
+    [Fact]
+    public async Task Doctor_names_a_project_the_service_cannot_read()
+    {
+        var socket = SocketPath();
+        var missing = Path.Combine(_dir.Path, "no-such-project");
+        var readable = Directory.CreateDirectory(Path.Combine(_dir.Path, "example")).FullName;
+        File.WriteAllText(Path.Combine(readable, "README"), "x");
+        await Start(new ServiceListen(socket, null), ServiceInstall.Service, [missing, readable], transcripts: readable, door: Door());
+
+        // Elevated: the paths come through the door (access.check).
+        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true), new FakeDoctorProbes { Elevated = true });
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains($"save the script printed by apdlc service script grant \"{missing}\" and run it elevated", output);
+        Assert.Contains($"access     ok project {readable}", output);
+        Assert.Contains($"access     ok transcripts {readable}", output);
+    }
+
+    [Fact]
+    public void On_macos_an_unreadable_project_under_documents_needs_full_disk_access()
+    {
+        var findings = Apdlc.Cli.Doctor.AccessFindings(HostOs.MacOS, "/Users/someone", "/usr/local/libexec/apdlc/apdlc",
+            [new AccessEntry("project", "/Users/someone/Documents/example", false), new AccessEntry("project", "/Users/someone/src/example", false)]);
+
+        Assert.Contains(findings, f => f.Contains("Full Disk Access", StringComparison.Ordinal) && f.Contains("Documents/example", StringComparison.Ordinal));
+        Assert.Contains(findings, f => f.Contains("grant \"/Users/someone/src/example\"", StringComparison.Ordinal) && !f.Contains("Full Disk Access", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Unelevated_doctor_does_not_fail_on_what_only_the_door_can_tell()
+    {
+        var socket = SocketPath();
+        var missing = Path.Combine(_dir.Path, "no-such-project");
+        await Start(new ServiceListen(socket, null), ServiceInstall.Service, [missing], door: Door());
+
+        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true), new FakeDoctorProbes { Elevated = false });
+
+        Assert.True(code == Program.Ok, output);
+        Assert.Contains("access     not checked (run elevated)", output);
+        Assert.DoesNotContain(missing, output);
+        Assert.Empty(Directory.GetFiles(Path.Combine(_dir.Path, "config", "nonce")));
+    }
+
+    [Fact]
+    public async Task Elevated_doctor_says_when_the_door_does_not_open()
+    {
+        // No nonce folder (the install did not create it): an error naming the upgrade script, not silence.
+        var socket = SocketPath();
+        await Start(new ServiceListen(socket, null), ServiceInstall.Service);
+
+        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true), new FakeDoctorProbes { Elevated = true });
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("access     ERROR", output);
+        Assert.Contains("upgrade", output);
+    }
+
+    [Fact]
+    public async Task Elevated_doctor_checks_the_nonce_folder_and_names_the_upgrade_script()
+    {
+        var socket = SocketPath();
+        await Start(new ServiceListen(socket, null), ServiceInstall.Service, door: Door());
+        var asked = new List<string>();
+
+        var (okCode, ok) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true),
+            new FakeDoctorProbes { Elevated = true, NonceProblem = (folder, account) => { asked.Add(folder + "|" + account); return null; } });
+        var (badCode, bad) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true),
+            new FakeDoctorProbes { Elevated = true, NonceProblem = (_, _) => "a user can list it" });
+        Assert.EndsWith("nonce|apdlc", Assert.Single(asked.Distinct()));
+        Assert.Contains("nonce      ok", ok);
+        Assert.Equal(Program.Found, badCode);
+        Assert.Contains("nonce      ERROR", bad);
+        Assert.Contains("a user can list it", bad);
+        Assert.Contains("upgrade", bad[bad.IndexOf("nonce      ERROR", StringComparison.Ordinal)..]);
+        Assert.True(okCode == Program.Ok, ok);
+    }
+
+    [Fact]
+    public async Task Unelevated_doctor_does_not_check_the_nonce_folder()
+    {
+        var socket = SocketPath();
+        await Start(new ServiceListen(socket, null), ServiceInstall.Service);
+
+        var (_, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true),
+            new FakeDoctorProbes { Elevated = false, NonceProblem = (_, _) => throw new InvalidOperationException("must not be asked") });
+
+        Assert.Contains("nonce      not checked (run elevated)", output);
+    }
+
+    [Fact]
+    public async Task Doctor_flags_install_folders_the_user_can_write()
+    {
+        var socket = SocketPath();
+        await Start(new ServiceListen(socket, null), ServiceInstall.Service);
+        var probes = new FakeDoctorProbes { CanWrite = folder => folder == "/etc/apdlc" };
+
+        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true), probes);
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("your account can write /etc/apdlc", output);
+    }
+
+    [Fact]
+    public async Task An_elevated_doctor_leaves_the_rights_check_to_an_unelevated_run()
+    {
+        // A hosted runner, or an administrator's full token, can write every install folder.
+        var socket = SocketPath();
+        await Start(new ServiceListen(socket, null), ServiceInstall.Service, door: Door());
+        var probes = new FakeDoctorProbes { CanWrite = _ => true, Elevated = true };
+
+        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true), probes);
+
+        Assert.True(code == Program.Ok, output);
+        Assert.Contains("run it unelevated", output);
+        Assert.DoesNotContain("your account can write", output);
+    }
+
+    [Fact]
+    public void Doctor_stops_on_a_mistyped_service_config_variable()
+    {
+        var error = new StringWriter();
+
+        var code = Program.Run(["doctor"], new StringWriter(), error, Host(extra: new() { [Program.ServiceConfigVariable] = Path.Combine(_dir.Path, "typo.json") }));
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains($"{Program.ServiceConfigVariable} names", error.ToString());
+    }
+
+    [Fact]
+    public void Doctor_warns_when_uac_never_notifies()
+    {
+        var (_, output) = Doctor(Host(HostOs.Windows, new() { ["ProgramData"] = _dir.Path, ["ProgramFiles"] = _dir.Path }),
+            new FakeDoctorProbes { Uac = new UacSetting(1, 0) });
+
+        Assert.Contains("WARN UAC never notifies", output);
+    }
+
+    [Fact]
+    public void Doctor_warns_on_a_nopasswd_sudo_rule()
+    {
+        const string sudo = "User someone may run the following commands on example:\n    (ALL) NOPASSWD: ALL\n";
+
+        var (_, output) = Doctor(Host(), new FakeDoctorProbes { Sudo = sudo });
+
+        Assert.Contains("WARN a NOPASSWD sudo rule", output);
+    }
+
+    [Fact]
+    public void Doctor_says_macos_is_untested()
+    {
+        var (_, output) = Doctor(Host(HostOs.MacOS));
+
+        Assert.Contains("macOS is untested", output);
+    }
+
+    [Fact]
+    public void Uninstall_hint_names_the_service_steps_on_a_service_install()
+    {
+        var output = new StringWriter();
+
+        Program.Run(["uninstall-hint"], output, new StringWriter(), Host(serviceInstall: true));
+
+        Assert.Contains("apdlc service script uninstall", output.ToString());
+        Assert.DoesNotContain("docker compose down", output.ToString());
+    }
+
+    [Fact]
+    public void Uninstall_hint_names_the_container_steps_otherwise()
+    {
+        var output = new StringWriter();
+
+        Program.Run(["uninstall-hint"], output, new StringWriter(), Host());
+
+        Assert.Contains("docker compose down", output.ToString());
+    }
+
+    // The hint names the marketplace the repository really declares, or its removal step fails.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Uninstall_hint_removes_the_marketplace_by_its_declared_name(bool serviceInstall)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Apdlc.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        using var marketplace = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(dir.FullName, ".claude-plugin", "marketplace.json")));
+        var name = marketplace.RootElement.GetProperty("name").GetString();
+        var output = new StringWriter();
+
+        Program.Run(["uninstall-hint"], output, new StringWriter(), Host(serviceInstall: serviceInstall));
+
+        var removal = System.Text.RegularExpressions.Regex.Match(output.ToString(), @"claude plugin marketplace remove (\S+)");
+        Assert.True(removal.Success, "the hint names no marketplace removal");
+        Assert.Equal(name, removal.Groups[1].Value);
+    }
+}
+
+/// <summary>Sample OS state for <c>doctor</c>; by default, nothing to report.</summary>
+internal sealed class FakeDoctorProbes : IDoctorProbes
+{
+    public string? Netsh { get; init; }
+
+    public UacSetting? Uac { get; init; }
+
+    public string? Sudo { get; init; }
+
+    public SocketAccess? Socket { get; init; }
+
+    public Func<string, bool?> CanWrite { get; init; } = _ => null;
+
+    public bool Elevated { get; init; }
+
+    public Func<string, string, string?> NonceProblem { get; init; } = (_, _) => null;
+
+    public bool IsElevated() => Elevated;
+
+    public TimeSpan PatternTimeLimit() => RegexTimeout.Value;
+
+    public string? ExcludedPortRanges() => Netsh;
+
+    public UacSetting? UacSettings() => Uac;
+
+    public string? SudoRules() => Sudo;
+
+    public SocketAccess? SocketAccess(string path) => Socket;
+
+    public bool? UserCanWrite(string folder) => CanWrite(folder);
+
+    public string? NonceFolderProblem(string folder, string account) => NonceProblem(folder, account);
+}

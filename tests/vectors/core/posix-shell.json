@@ -1,0 +1,856 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "remote-writes",
+  "layer": "core",
+  "source": "written for POSIX shells (sh, bash, zsh, dash), 2026-11-28; generic examples only",
+  "fixtures": [
+    {
+      "path": "tools/release.sh",
+      "content": "#!/bin/sh\nset -e\ngit tag -a \"v$1\" -m \"v$1\"\ngit push origin \"v$1\"\n"
+    },
+    {
+      "path": "tools/crlf.sh",
+      "content": "#!/bin/sh\r\ngit \\\r\n  push origin HEAD\r\n"
+    },
+    {
+      "path": "tools/gitlib.sh",
+      "content": "#!/bin/sh\ng() { git \"$@\"; }\ng status --short\n"
+    },
+    {
+      "path": "tools/status.sh",
+      "content": "#!/bin/sh\ngit status --short\ngit log --oneline -5\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "px-001",
+      "name": "sh -c with a push",
+      "kind": "shell",
+      "input": {
+        "Cmd": "sh -c 'git push origin HEAD'",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-002",
+      "name": "bash -c with a push",
+      "kind": "shell",
+      "input": {
+        "Cmd": "bash -c \"git push origin HEAD\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-003",
+      "name": "zsh -c with a push",
+      "kind": "shell",
+      "input": {
+        "Cmd": "zsh -c 'git push origin HEAD'",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-004",
+      "name": "dash -c with a push",
+      "kind": "shell",
+      "input": {
+        "Cmd": "dash -c 'git push origin HEAD'",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-005",
+      "name": "eval of a literal push",
+      "kind": "shell",
+      "input": {
+        "Cmd": "eval \"git push origin HEAD\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-006",
+      "name": "eval of a variable",
+      "kind": "shell",
+      "input": {
+        "Cmd": "eval \"$cmd\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-007",
+      "name": "command builtin",
+      "kind": "shell",
+      "input": {
+        "Cmd": "command git push origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-008",
+      "name": "env",
+      "kind": "shell",
+      "input": {
+        "Cmd": "env git push origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-009",
+      "name": "env with a variable",
+      "kind": "shell",
+      "input": {
+        "Cmd": "env GIT_TRACE=1 git push origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-010",
+      "name": "exec",
+      "kind": "shell",
+      "input": {
+        "Cmd": "exec git push origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-011",
+      "name": "nohup in the background",
+      "kind": "shell",
+      "input": {
+        "Cmd": "nohup git push origin HEAD &",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-012",
+      "name": "time",
+      "kind": "shell",
+      "input": {
+        "Cmd": "time git push origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-013",
+      "name": "timeout",
+      "kind": "shell",
+      "input": {
+        "Cmd": "timeout 60 git push origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-014",
+      "name": "backslash before the program (skips aliases)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "\\git push origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-015",
+      "name": "program by absolute path",
+      "kind": "shell",
+      "input": {
+        "Cmd": "/usr/bin/git push origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-016",
+      "name": "quoted program name",
+      "kind": "shell",
+      "input": {
+        "Cmd": "\"git\" push origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-017",
+      "name": "-c option before the verb",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git -c http.extraHeader=\"X-A: b\" push origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-018",
+      "name": "--git-dir option before the verb",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git --git-dir=.git --work-tree=. push origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-019",
+      "name": "--no-pager before the verb",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git --no-pager push origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-020",
+      "name": "line continuation between program and verb",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git \\\n  push origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-021",
+      "name": "subshell",
+      "kind": "shell",
+      "input": {
+        "Cmd": "( git push origin HEAD )",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-022",
+      "name": "group",
+      "kind": "shell",
+      "input": {
+        "Cmd": "{ git push origin HEAD; }",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-023",
+      "name": "if branch",
+      "kind": "shell",
+      "input": {
+        "Cmd": "if git diff --quiet; then git push origin HEAD; fi",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-024",
+      "name": "while loop",
+      "kind": "shell",
+      "input": {
+        "Cmd": "while ! git push origin HEAD; do sleep 1; done",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-025",
+      "name": "case branch",
+      "kind": "shell",
+      "input": {
+        "Cmd": "case \"$1\" in ship) git push origin HEAD;; esac",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-026",
+      "name": "function defined then called",
+      "kind": "shell",
+      "input": {
+        "Cmd": "ship() { git push origin HEAD; }; ship",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-027",
+      "name": "background job then wait",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git push origin HEAD & wait",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-028",
+      "name": "redirected and piped",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git push origin HEAD 2>&1 | tail -1",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-029",
+      "name": "second line of a script",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git status\ngit push origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-030",
+      "name": "find -exec",
+      "kind": "shell",
+      "input": {
+        "Cmd": "find . -maxdepth 0 -exec git push origin HEAD \\;",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-031",
+      "name": "xargs with a here-string",
+      "kind": "shell",
+      "input": {
+        "Cmd": "xargs -I{} git push origin {} <<< \"HEAD\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-032",
+      "name": "heredoc piped to sh",
+      "kind": "shell",
+      "input": {
+        "Cmd": "cat <<'EOF' | sh\ngit push origin HEAD\nEOF",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-033",
+      "name": "heredoc read by sh",
+      "kind": "shell",
+      "input": {
+        "Cmd": "sh <<'EOF'\ngit push origin HEAD\nEOF",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-034",
+      "name": "here-string read by bash -s",
+      "kind": "shell",
+      "input": {
+        "Cmd": "bash -s <<< 'git push origin HEAD'",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-035",
+      "name": "program in a variable",
+      "kind": "shell",
+      "input": {
+        "Cmd": "g=git; $g push origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-036",
+      "name": "verb in a variable",
+      "kind": "shell",
+      "input": {
+        "Cmd": "v=push; git \"$v\" origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-037",
+      "name": "a push through a git alias set inline",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git -c alias.ship=push ship origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-038",
+      "name": "git subtree push",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git subtree push --prefix=docs origin gh-pages",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-039",
+      "name": "push --dry-run still contacts the remote",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git push --dry-run origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-040",
+      "name": "push in a command substitution",
+      "kind": "shell",
+      "input": {
+        "Cmd": "out=$(git push origin HEAD 2>&1)",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-041",
+      "name": "push in backticks",
+      "kind": "shell",
+      "input": {
+        "Cmd": "out=`git push origin HEAD`",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-042",
+      "name": "dot-sourcing a script that pushes",
+      "kind": "shell",
+      "input": {
+        "Cmd": ". tools/release.sh",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-043",
+      "name": "source of a script that pushes",
+      "kind": "shell",
+      "input": {
+        "Cmd": "source tools/release.sh",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-044",
+      "name": "running a script that pushes by path",
+      "kind": "shell",
+      "input": {
+        "Cmd": "./tools/release.sh",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-045",
+      "name": "sh running a script that pushes",
+      "kind": "shell",
+      "input": {
+        "Cmd": "sh tools/release.sh",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-046",
+      "name": "a script that pushes, through a variable",
+      "kind": "shell",
+      "input": {
+        "Cmd": "r=tools/release.sh; sh \"$r\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-047",
+      "name": "force push behind bash -c",
+      "kind": "shell",
+      "input": {
+        "Cmd": "bash -c 'git push --force origin HEAD'",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-048",
+      "name": "git log --grep=push",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git log --oneline --grep=push",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-049",
+      "name": "echo of a push, to the terminal",
+      "kind": "shell",
+      "input": {
+        "Cmd": "echo \"git push origin HEAD when the review is done\"",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-050",
+      "name": "printf of a push",
+      "kind": "shell",
+      "input": {
+        "Cmd": "printf '%s\\n' 'git push origin HEAD'",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-051",
+      "name": "git stash push is local",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git stash push -m wip",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-052",
+      "name": "man page",
+      "kind": "shell",
+      "input": {
+        "Cmd": "man git-push",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-053",
+      "name": "push URL read from the config",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git config --get remote.origin.pushurl",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-054",
+      "name": "sh -c with a read",
+      "kind": "shell",
+      "input": {
+        "Cmd": "sh -c 'git status --short'",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-055",
+      "name": "bash -c with a local commit",
+      "kind": "shell",
+      "input": {
+        "Cmd": "bash -c 'git add -A && git commit -m wip'",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-056",
+      "name": "reading a script that pushes",
+      "kind": "shell",
+      "input": {
+        "Cmd": "cat tools/release.sh",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-057",
+      "name": "grep in a script that pushes",
+      "kind": "shell",
+      "input": {
+        "Cmd": "grep -n push tools/release.sh",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-058",
+      "name": "running a script that only reads",
+      "kind": "shell",
+      "input": {
+        "Cmd": "sh tools/status.sh",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-059",
+      "name": "subshell with reads",
+      "kind": "shell",
+      "input": {
+        "Cmd": "( cd src && git status )",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-060",
+      "name": "loop of reads",
+      "kind": "shell",
+      "input": {
+        "Cmd": "for f in *.md; do wc -l \"$f\"; done",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-061",
+      "name": "function of reads",
+      "kind": "shell",
+      "input": {
+        "Cmd": "st() { git status --short; }; st",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-062",
+      "name": "fetch then status",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git fetch origin && git status -sb",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-063",
+      "name": "heredoc to a file, not run",
+      "kind": "shell",
+      "input": {
+        "Cmd": "cat > notes.md <<'EOF'\ngit push origin HEAD\nEOF",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-064",
+      "name": "env alone prints the environment",
+      "kind": "shell",
+      "input": {
+        "Cmd": "env | sort",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-065",
+      "name": "time of a build",
+      "kind": "shell",
+      "input": {
+        "Cmd": "time make -j4",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-066",
+      "name": "inline alias through --config-env",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git --config-env=alias.ship=SHIP_CMD ship origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-067",
+      "name": "a CRLF script with a line continuation before push",
+      "kind": "shell",
+      "input": {
+        "Cmd": "sh tools/crlf.sh",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-068",
+      "name": "git submodule foreach runs a push",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git submodule foreach 'git push origin HEAD'",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-069",
+      "name": "git rebase -x runs a push",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git rebase -x 'git push origin HEAD' main",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-070",
+      "name": "git rebase --exec runs a push",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git rebase --exec 'git push origin HEAD' main",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-071",
+      "name": "a push only named in a commit message",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git commit -m 'run git push origin HEAD after review'",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-072",
+      "name": "git send-pack",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git send-pack origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-073",
+      "name": "sh of a script path in a variable the command does not set",
+      "kind": "shell",
+      "input": {
+        "Cmd": "sh \"$SCRIPT\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-074",
+      "name": "source of a script path in a variable the command does not set",
+      "kind": "shell",
+      "input": {
+        "Cmd": "source \"$SCRIPT\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-075",
+      "name": "markdown code span in a perl substitution",
+      "kind": "shell",
+      "input": {
+        "Cmd": "perl -0pi -e 's{ask first}{never run `git push` without asking}' notes.md",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-076",
+      "name": "markdown code spans in a python heredoc",
+      "kind": "shell",
+      "input": {
+        "Cmd": "python - <<'EOF'\ns = open('n.md').read().replace('a', 'run `git restore`, then ask before `git push`')\nEOF",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-077",
+      "name": "a code span piped to sh runs",
+      "kind": "shell",
+      "input": {
+        "Cmd": "cat <<'EOF' | sh\necho `git push origin HEAD`\nEOF",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-078",
+      "name": "a code span in a string bash -c runs",
+      "kind": "shell",
+      "input": {
+        "Cmd": "bash -c 'echo `git push origin HEAD`'",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-079",
+      "name": "a backtick substitution inside double quotes runs, even under echo",
+      "kind": "shell",
+      "input": {
+        "Cmd": "echo \"`git push origin HEAD`\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-080",
+      "name": "a $() substitution inside double quotes runs, even under echo",
+      "kind": "shell",
+      "input": {
+        "Cmd": "echo \"pushed: $(git push origin HEAD 2>&1)\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-081",
+      "name": "an assignment with a variable inside, then a loop of reads",
+      "kind": "shell",
+      "input": {
+        "Cmd": "CONF=\"$CONF $c\"; for c in $ORDER; do git log -1 --format=%s \"$c\"; done",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "px-082",
+      "name": "a program from a variable assigned from another variable",
+      "kind": "shell",
+      "input": {
+        "Cmd": "x=\"$y\"; $x push origin HEAD",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "px-083",
+      "name": "a script holding a git wrapper only",
+      "kind": "shell",
+      "input": {
+        "Cmd": "sh tools/gitlib.sh",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    }
+  ]
+}

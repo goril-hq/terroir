@@ -1,0 +1,4 @@
+# Read by MSBuild for every build under this folder (dotnet build, test, publish).
+# No worker node may outlive a build: a leftover MSBuild node locks files (the user's rule 6;
+# observed on 2026-11-28, a node left by a publish).
+-nodeReuse:false

@@ -1,0 +1,31 @@
+# Secrets (SEC-04)
+.env
+.env.*
+# The example holds placeholders only, and must be committed.
+!.env.example
+*.key
+*.pem
+secrets/
+
+# A real per-Project config must never be committed here (SPEC.md §15.2); only templates/.agentic/ is tracked
+/.agentic/
+
+# Build outputs (.NET 11 solution, ADR 0003)
+bin/
+obj/
+artifacts/
+TestResults/
+*.user
+*.suo
+
+# OS / editor
+Thumbs.db
+.DS_Store
+.vs/
+.idea/
+.vscode/
+
+# Claude Code: per-user settings and agent worktrees stay local; .claude/settings.json, hooks,
+# skills and agents are shared with every session of this repository
+.claude/settings.local.json
+.claude/worktrees/

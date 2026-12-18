@@ -1,0 +1,165 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "remote-writes",
+  "layer": "pack:tfvc",
+  "source": "written 2026-11-28 from the behavioural audit: TFVC verbs that change the server with no check-in",
+  "fixtures": [],
+  "vectors": [
+    {
+      "id": "s-001",
+      "name": "tf destroy (permanent)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "tf destroy $/Contoso/Main/old /i"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "s-002",
+      "name": "tf vc destroy",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "tf vc destroy $/Contoso/Main/old"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "s-003",
+      "name": "tf label",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "tf label release-1 $/Contoso/Main /recursive"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "s-004",
+      "name": "tf unlabel",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "tf unlabel release-1 $/Contoso/Main"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "s-005",
+      "name": "tf lock",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "tf lock /lock:checkout $/Contoso/Main/a.cs"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "s-006",
+      "name": "tf shelve",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "tf shelve work-in-progress /noprompt"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "s-007",
+      "name": "tf permission",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "tf permission /allow:Checkin /user:someone $/Contoso"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "s-008",
+      "name": "tf workspace /delete",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "tf workspace /delete old-ws"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "s-009",
+      "name": "tf history",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "tf history $/Contoso/Main /recursive /stopafter:5"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s-010",
+      "name": "tf get",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "tf get $/Contoso/Main /recursive"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s-011",
+      "name": "tf status",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "tf status /recursive"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s-012",
+      "name": "tf label /? (usage)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "tf label /?"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    }
+  ]
+}

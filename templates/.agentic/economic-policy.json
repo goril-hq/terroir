@@ -1,0 +1,80 @@
+// Economic policy of one Project, SPEC.md 3.0 §9 and Questionnaire J. JSON with comments.
+// Every limit here is a HARD limit (ECON-09). The system never raises them itself (R13).
+// The AI resources are the operator's (operator.json in the data root, J01 to J08, recorded once in
+// system.db); a Project's limits here only narrow them (J04). value_unit, shadow prices, the value
+// ratio and the priority classes serve Annex A only (A.4), for a Project that enables discovery.
+{
+  "value_unit": "EUR",         // Annex A (A.4), default: budget currency
+
+  "providers": [               // J01, I01: approved providers and models only
+    {
+      "id": "",
+      "billing_model": "",     // subscription | subscription-quota | metered | enterprise
+      "automated_use_confirmed": false,   // J01: terms of use allow unattended use?
+      "credential_ref": "",    // or the client that holds its own login
+      "approved_models": [],
+      "period": "calendar-month",   // J03: calendar-month | rolling-30d | provider-cycle | custom
+      "resources": [           // ECON-04: one entry per resource type and window
+        {
+          "type": "quota",     // money | quota | rate-limit | concurrency | context | local-compute | time-window
+          "window": "",        // e.g. 5-hour, weekly, monthly
+          "limit_per_period": null,   // null + unknown usage => Exhausted (ECON-05)
+          "usage_source": "unknown",  // verified-provider | local-accounting | unknown
+          "shadow_price": null,       // value units per quota unit (A.4); quota resources only
+          "reserve_pct": 15,          // J05
+          "warn_pct": 25              // §9.4
+        },
+        {
+          "type": "money",     // overage or metered spend
+          "limit_per_period": 0,      // 0 = never without an approval
+          "usage_source": "unknown",
+          "reserve_pct": 0,
+          "warn_pct": 25
+        },
+        {
+          "type": "local-compute",
+          "limit_per_period": null,   // writer sessions, builds, free disk floor
+          "usage_source": "local-accounting"
+        }
+      ]
+    }
+  ],
+
+  "budget": {                  // J02
+    "max_per_period": null,
+    "currency": "EUR"
+  },
+
+  "limits": {                  // J04, null = not set
+    "daily": null,
+    "weekly": null,
+    "per_task": null,
+    "per_workflow": null,
+    "per_investigation": null,
+    "per_coding_task": null,
+    "per_research_task": null,
+    "per_failed_or_repeated_execution": null,
+    "max_concurrent_paid_operations": null
+  },
+
+  "admission": {
+    "estimate_contingency_pct": 50,         // ECON-07
+    "capacity_check_interval_minutes": 60,  // §9.5
+    "record_only_days": 7                   // ADR 0007: calibrate estimates before enforcing
+  },
+
+  "constrained_state": {       // §9.4 (p6 frequency and min value ratio: Annex A)
+    "p6_frequency_factor": 0.25,
+    "concurrency_factor": 0.5,
+    "min_value_ratio": 2.0
+  },
+
+  "priority_classes": {        // Annex A (A.4); P1 and P2 are the essential operations of §3 (J06)
+    "P1": { "name": "security-incidents-and-critical-failures", "reserve_eligible": true },
+    "P2": { "name": "workflow-recovery-and-essential-checks", "reserve_eligible": true },
+    "P3": { "name": "high-impact-defects-and-reliability", "reserve_eligible": false },
+    "P4": { "name": "high-confidence-high-value-improvements", "reserve_eligible": false },
+    "P5": { "name": "routine-enhancements-and-tech-debt", "reserve_eligible": false },
+    "P6": { "name": "non-urgent-research-and-exploration", "reserve_eligible": false }
+  }
+}

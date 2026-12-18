@@ -1,0 +1,75 @@
+# Working in agentic-pdlc
+
+What the project is: `README.md`. Where it stands: `docs/implementation-roadmap.md` (Progress), the slice journal in `docs/progress-log.md`.
+How to build, test, release: `docs/development.md`. Why things are as they are: the ADRs in
+`docs/architecture-decisions/` and `docs/decision-log.md`; read the relevant ones before changing a
+design, and record a new decision in the decision log rather than editing an accepted ADR.
+
+## Rules
+
+- **Generic content only.** No client, customer, host or person name, no machine path, no
+  hardware detail. Those are parameters: `.env` (git-ignored) and each Project's `.agentic/`.
+  Examples use the synthetic user `someone`, owner `someone`, repo `example`. Before every commit,
+  run the private-name check against every registered Project (Git Bash):
+  `MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -T apdlc check-names --repo /apdlc-repo --project /work/projects/<project>`
+  It prints file and line only, never the name, and scans the whole tree, git-ignored files
+  included; the pre-commit hook scans only what Git could commit (`--files-from`). Then
+  `bash .github/scripts/hygiene.sh`.
+- **No em dash** (U+2014) in text others read: a document (`.md`, `.markdown`, `.mdx`, `.txt`,
+  `.rst`, `.adoc`, `.html`, `.htm`, or a file with no extension), a commit message, a pull request.
+  A comma, a colon, parentheses or two sentences instead. Code and data files are free.
+  `SPEC.md` is the user's normative text: edit it only on their word.
+- **English**, absolute dates (`2026-11-28`), code identifiers in English.
+- **Commits** only on the user's word, staged by named paths, Conventional Commits
+  (`type(scope): subject`, a body saying why), no Claude signature or `Co-Authored-By`.
+- **Anything that leaves the PC** (push, tag, pull request, merge, comment, a repository setting,
+  a release) only on the user's word in the same turn. Hooks may require the marker
+  `CLAUDE_REMOTE_WRITE_OK=1` on such a command: add it only after that word.
+- **Pull request flow, by convention** (the ruleset is not imported yet; on this public repository
+  it can be, see `docs/development.md`): branch
+  `type/subject`, pull request titled like a commit, squash merge once CI is green, then update
+  local `master` and delete the branch. Never push to `master` directly, never force push it.
+  The pull request and the merge go through `gh` with the marker (`gh pr create`,
+  `gh pr merge --squash`), never the GitHub connector's write tools: the `github` pack refuses
+  them. A merge is row R8, FORBIDDEN unless the Project's `.agentic/autonomy-policy.json` sets it
+  above that (APPROVAL here, since 2026-12-09); if a merge is denied, the user merges.
+  `/pr-flow` has the steps.
+- **The running service is the user's.** Do not `docker compose build`, `up`, `restart` or `down`
+  the `apdlc` service without asking: the first Project's hooks call it, and while a shadow
+  comparison runs (roadmap, I1) a rebuild would mix two versions in the measurement. The same
+  holds for the native service: do not stop, restart or replace it without asking.
+  One-off `docker compose run --rm --no-deps` for a check is fine. Stop every process a check
+  started (`dotnet build-server shutdown` after builds).
+- **Worktrees** made by hand live in the user's temp folder, `%TEMP%\wt\<repo>\<name>`, never
+  beside or inside the repository (a worktree's `.git` file holds the repository's path, which
+  the whole-tree name check refuses). One worktree per branch, removed with
+  `git worktree remove` once the branch is merged. Windows may clean that folder: push or commit
+  often, keep nothing there that exists nowhere else.
+- **Waiting on CI or a release:** poll the run's status in a background loop that exits when it
+  completes; never a fixed sleep sized on a guess.
+
+## Working on rules
+
+- A rule change comes with vectors (`tests/vectors/`, format in its README) that fail before and
+  pass after, and a few mutations to show the vectors catch a broken rule. Record the slice in
+  `docs/progress-log.md` with its counts, and update the increment's row in the roadmap's Progress.
+- `dotnet test --configuration Release` runs the unit tests and every vector; warnings are errors.
+- A command, method or tool name the rule cannot read before it runs is refused (fail closed).
+
+## Tooling in `.claude/`
+
+- **Hook** `hooks/pre-commit-check.sh` (PreToolUse on Bash): on `git commit`, runs hygiene and the
+  private-name check and refuses the commit if either fails or cannot run. Fix the finding; never
+  bypass it.
+- **Skills**: `/pr-flow` ships a change through a branch and a pull request (the user's word starts
+  it); `rule-slice` is the method for any rule or pack change.
+- **Agents**: `mutation-tester` (do the vectors catch a broken rule?) and
+  `design-conformance-reviewer` (does a change contradict an ADR or make a document stale?).
+- **MCP** (`.mcp.json`): Microsoft Learn, for .NET 11, native AOT and xunit documentation. Never
+  add a connector to a client Project from here: their AI policy forbids it without consent.
+
+## Layout
+
+`src/Apdlc.Core` (rules, dispatcher, shell parsing, Project layer), `src/Apdlc.Cli` (the `apdlc`
+program and service), `tests/` (xunit and JSON vectors), `templates/.agentic/` (per-Project
+configuration), `.github/` (CI, release, Dependabot), `docs/` (design and decisions).

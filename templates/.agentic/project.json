@@ -1,0 +1,122 @@
+// Per-Project configuration, SPEC.md 3.0 §15.2. JSON with comments (decision of 2026-11-28: no YAML,
+// no dependency, one format for the whole Project layer).
+// Copy this folder to <project-root>/.agentic/ and fill it in.
+// Never put secret values here: reference credentials by name only (SEC-04).
+{
+  "products": [                // A01; a Project may hold several products
+    { "id": "", "name": "", "board_tag": "" }   // board_tag: how the board scopes this product, if it shares a board
+  ],
+
+  "project": {
+    "id": "",
+    "name": "",
+    "root": "",                // absolute path of the Project root
+    "client": "",              // the Client this Project belongs to (§4.1); its constraints are in client.json
+    "discovery": false         // true enables Annex A (telemetry, findings, prioritisation, outcomes)
+  },
+
+  "packs": [],                 // enabled technology packs, e.g. ["azure-devops", "tfvc", "gitlab", "dotnet"] (ADR 0002)
+
+  // The client's AI policy (K01) and other Client answers live in client.json, not here (§15.2).
+
+  "mcp_servers": {},           // this Project's MCP servers, by server name. Each value is one of three forms, anything else
+                               // fails the load: a pack name, e.g. { "ado-main": "azure-devops" } (reads pass, anything else is
+                               // refused, an unknown tool or action included); "read-only" (a documentation server, every tool
+                               // passes); "app:<profile>", e.g. { "a1b2c3": "app:publish" } (a Claude app connector with an opaque
+                               // server name; profiles: ui, sessions, sessions-out, guard-loosening, terminal, browser-pane,
+                               // chrome, schedule, publish, desktop)
+
+  "app_tools": "refuse",       // the Claude app's own tools: "refuse" (default) or "by-target" (judged by what they act on)
+
+  "repositories": [            // B01, the authorized repositories (POL-05). The guard denies a push or pull request
+                               // to any other remote, or to a read-only one (R13); with no list, nothing passes at AUTONOMOUS.
+    {
+      "name": "",
+      "url": "",               // null for a local repository without a remote (back it up, I07)
+      "path": "",              // relative to the Project root
+      "trunk": "",
+      "access": "write",       // write | read-only
+      "worktrees": ""          // pattern of its worktrees, e.g. repos/<name>-<id>
+    }
+  ],
+
+  "checks": [                  // the verification gate's automated part (§7.7), per repository or product line
+    { "scope": "", "command": "" }   // run from the repository root; exit code 0 = pass
+  ],
+
+  "board": {                   // C01, C02
+    "system": "",              // e.g. azure-devops, jira, gitlab, github
+    "project_key": "",
+    "credential_ref": "",      // read access; name of the secret, not its value
+    "write_credential_ref": "",   // used only by the pack's apply step after an approval (POL-02)
+    "state_mapping": {}        // C08: internal state (§7.4) to board state
+  },
+
+  "environments": [            // B04
+    { "name": "", "deploy_level_row": "" }   // name: local | bench | dev | staging | prod; row: R9 or R10 (§6.2), or none
+  ],
+
+  "telemetry": [               // D01, D05: read-only by default (POL-06)
+    { "name": "", "type": "", "access": "read-only", "credential_ref": "" }   // type: logs | metrics | traces | ...
+  ],
+
+  "data_constraints": {        // B08, D06
+    "residency": "",
+    "retention": "",
+    "anonymization": ""
+  },
+
+  "private_names": [],         // client, customer and host names that must never reach the system repository (UR-06)
+
+  // The Project's own policy rules, enforced by the core (ADR 0002, 0005). Paths are relative to the
+  // Project root, with forward slashes; patterns are .NET regular expressions, matched ignoring case.
+  "rules": {
+    // A Write onto an existing file matching one of these is refused: such files are created new
+    // (applied sheets, creation scripts...). Regex on the root-relative path.
+    "write_once": [],
+
+    // Repositories where every commit names its card (#1234 after the colon, or a Refs: trailer).
+    // Regex on the repository's root-relative path.
+    "card_reference_repositories": [],
+
+    // Text a commit must never carry: in a repository whose root-relative path matches, a commit is
+    // refused while one of the files (relative to that repository) has a matching line.
+    "commit_forbidden": [
+      // { "repositories": "^repos/app(-[^/]+)?$", "files": ["src/Settings/MockSettings.cs"],
+      //   "pattern": "const\\s+bool\\s+(USE_MOCK\\w*)\\s*=\\s*true", "reason": "A mock must not reach a machine build." }
+    ],
+
+    // One writer per checkout (core.claims). Omit to switch the rule off.
+    "claims": {
+      // Root-relative path to resource, first match wins; "resource": null means no resource.
+      // ${name} takes a named group; "sanitize": true replaces characters other than [\w.-] by _.
+      "resources": [
+        // { "match": "^repos/(?<name>[^/]+)", "resource": "checkout-${name}", "ttl_minutes": 240 }
+      ],
+      "default_ttl_minutes": 240,
+      // A write to these resources asks the user first (shared sibling repositories, for example).
+      "ask_resources": [
+        // { "match": "^checkout-(Lib)$", "reason": "..." }
+      ],
+      // Repositories shared by every session: stage by named path only, commit with paths after --,
+      // and a resource held by another session (see resources) may not be staged or committed.
+      "shared_repositories": [],
+      // Commands this Project runs that write to a checkout. {run} stands for "where a script is
+      // run from" (start of a stage, -File, the opening quote of a command body).
+      "write_commands": [
+        // { "match": "{run}[\"']?[^\\s\"';&|]*build\\.ps1\\b", "kind": "build", "resource": "checkout-${name}", "default_resource": "checkout-main" }
+      ],
+      // Text that names the checkout when the command gives no -C or cd (first match wins).
+      "text_resources": [],
+      // A claims folder the Project's older hooks already keep (root-relative, one <resource>.json per
+      // claim), read during the migration. A release made there, by a script that deletes the file, ends
+      // the service's claim on what that folder also held; a claim it never held, or a folder that cannot
+      // be read, keeps counting. Remove the line when those hooks are retired.
+      // "legacy_claims_dir": ".claims",
+      // Starting an application: asks every time, and claims its runtime resource.
+      "launches": [
+        // { "match": "...", "runtime_resource": "app-runtime", "ttl_minutes": 60, "reason": "...", "deny_when_foreign": true }
+      ]
+    }
+  }
+}

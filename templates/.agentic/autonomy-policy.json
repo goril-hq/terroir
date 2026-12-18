@@ -1,0 +1,63 @@
+// Autonomy policy, SPEC.md §6. JSON with comments.
+// Values below are the defaults for a new Project (§6.2, §14). Change them only through approved decisions (POL-04).
+// Levels: FORBIDDEN | APPROVAL | NOTIFY | AUTONOMOUS
+// A row may be split by action, as R7 shows, when the Project's answers distinguish them.
+{
+  "matrix": {
+    "R1_read_authorized_sources": "AUTONOMOUS",   // fixed
+    "R2_create_board_tasks": "APPROVAL",          // C04
+    "R3_modify_existing_tasks": {                 // C05, can be set per field
+      "default": "APPROVAL",
+      "fields": {}                                // e.g. "labels": "NOTIFY"
+    },
+    "R4_tasks_from_intelligence": "APPROVAL",     // Annex A, F07, never more permissive than R2
+    "R5_select_work_item": "APPROVAL",            // G01, APPROVAL while the user picks cards (Annex A off, or priorities provisional)
+    "R6_implement_isolated": "APPROVAL",          // G02
+    "R7_branch_commit_pr": {                      // G03
+      "local_branch_and_commit": "AUTONOMOUS",   // APPROVAL or AUTONOMOUS
+      "push_and_open_pr": "APPROVAL"             // APPROVAL, NOTIFY or AUTONOMOUS; a plan item satisfies APPROVAL under granularity plan
+    },
+    "R8_merge": "FORBIDDEN",                      // G04: merge, pull request completion, check-in
+    "R9_deploy_non_prod": "FORBIDDEN",            // G05
+    "R10_deploy_prod": "FORBIDDEN",               // G06
+    "R11_restricted_actions": "APPROVAL",         // G07, fixed, never AUTONOMOUS
+    "R12_switch_provider_or_model": "APPROVAL",   // J07
+    "R13_forbidden": "FORBIDDEN"                  // fixed
+  },
+
+  "restricted_actions": [      // R11 defaults (§6.2). Extend via G07. Never items of a delivery plan (§6.6).
+    "destructive_data_migration",
+    "irreversible_data_deletion",
+    "security_policy_change",
+    "payment_or_pricing_rule_change",
+    "material_contractual_change",
+    "external_spending_outside_budget"
+  ],
+
+  // Approvers (H05) and the approval channel (H07) are the operator's (operator.json); a Client may
+  // add approvers (K04, client.json). A Project never adds its own (§4.1).
+
+  "escalation": {              // H08 (ADR 0006)
+    "reminder_after_hours": 24,
+    "silence_is_approval": false     // fixed (§6.5.3)
+  },
+
+  "limits": {                  // G10 / §6.7
+    "concurrent_implementations": 1,              // per session
+    "concurrent_background_implementations": 1,   // across all background runs
+    "writer_sessions_per_pc": 2,
+    "recovery_attempts": 2,
+    "max_step_minutes": 60,
+    "autonomous_board_writes_per_day": 20,
+    "autonomous_prs_per_day": 3,
+    "kill_switch_seconds": 60  // SEC-11
+  },
+
+  "autonomous_risk_ceiling": "no restricted actions, no data migrations",   // §7.5 (h)
+
+  "human_coordination": {      // C10
+    "skip_items_assigned_to_humans": true,
+    "claim_label": "",         // empty: claims are local only
+    "stop_and_escalate_on_human_change": true
+  }
+}

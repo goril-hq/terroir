@@ -1,0 +1,646 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Apdlc.Core;
+using Apdlc.Core.Platform;
+using Apdlc.Core.Rules;
+
+namespace Apdlc.Cli;
+
+/// <summary>
+/// What <c>doctor</c> reads from the machine beyond files and the service: OS settings and tools
+/// a test cannot set. Each returns null when it does not apply to this machine or cannot be read;
+/// none changes anything or needs elevation.
+/// </summary>
+internal interface IDoctorProbes
+{
+    /// <summary>The text of <c>netsh int ipv4 show excludedportrange protocol=tcp</c> (Windows).</summary>
+    string? ExcludedPortRanges();
+
+    /// <summary>UAC's EnableLUA and ConsentPromptBehaviorAdmin (Windows).</summary>
+    UacSetting? UacSettings();
+
+    /// <summary>The text of <c>sudo -n -l</c> (Linux, macOS); null when sudo wants a password even to list.</summary>
+    string? SudoRules();
+
+    /// <summary>Who may connect to the socket file: its mode (Unix) or the broad groups with write access (Windows).</summary>
+    SocketAccess? SocketAccess(string path);
+
+    /// <summary>Whether the user's account can create a file in <paramref name="folder"/>; null when the folder does not exist.</summary>
+    bool? UserCanWrite(string folder);
+
+    /// <summary>What is wrong with the nonce folder (the door's own rules, read from the OS), or null when it is right.</summary>
+    string? NonceFolderProblem(string folder, string account);
+
+    /// <summary>Whether doctor runs elevated (Windows: an administrator's full token; Unix: euid 0).</summary>
+    bool IsElevated();
+
+    /// <summary>The match timeout a new pattern gets in this process.</summary>
+    TimeSpan PatternTimeLimit();
+}
+
+internal sealed record UacSetting(int? EnableLua, int? ConsentPromptBehaviorAdmin);
+
+/// <summary>A socket file's access: a Unix mode, or on Windows the broad groups (Everyone, Users...) allowed to write it.</summary>
+internal sealed record SocketAccess(UnixFileMode? Mode, IReadOnlyList<string> OpenTo);
+
+/// <summary>
+/// <c>apdlc doctor</c> (design 6 and 2a): which install answers and over what, that it is apdlc, one
+/// install only, browser requests refused on TCP, the port outside Windows' excluded ranges, and on
+/// a service install the socket's permissions, the service's read access, the install's folders out
+/// of the user's reach. UAC "never notify" or a NOPASSWD sudo rule are warnings: elevation is then
+/// no gesture, and elevation is what guards the loosening commands. Exit 1 when an error is found.
+/// </summary>
+internal static class Doctor
+{
+    private const string BrowserOrigin = "http://example.com";
+    private static readonly Regex RangeLine = new(@"^\s*(?<start>\d{1,5})\s+(?<end>\d{1,5})(\s+\*)?\s*$", RegexOptions.CultureInvariant);
+
+    public static int Run(TextWriter output, IHostEnvironment host, IDoctorProbes probes)
+    {
+        var errors = 0;
+        void Line(string label, string text) => output.WriteLine($"{label,-10} {text}");
+        void Error(string label, string text)
+        {
+            errors++;
+            Line(label, "ERROR " + text);
+        }
+
+        void Warn(string label, string text) => Line(label, "WARN " + text);
+
+        output.WriteLine($"{ProductInfo.Name} {ProductInfo.Version}");
+        Line("os", host.Os.ToString());
+        Line("runtime", $".NET {Environment.Version}");
+        Line("container", Program.InContainerNow() ? "yes" : "no");
+
+        var limit = probes.PatternTimeLimit();
+        if (limit == RegexTimeout.Value)
+        {
+            Line("pattern", $"ok: time limit {limit.TotalMilliseconds:0} ms");
+        }
+        else
+        {
+            Error("pattern", $"time limit is {(limit == Regex.InfiniteMatchTimeout ? "none" : limit.TotalMilliseconds.ToString("0") + " ms")}, expected {RegexTimeout.Value.TotalMilliseconds:0} ms: a slow pattern would hang the service");
+        }
+
+        var serviceInstall = ServiceClient.IsServiceInstall(host);
+        var layout = ServiceClient.Layout(host);
+        Line("install", serviceInstall
+            ? $"service (config {ServiceClient.ConfigFile(host)})"
+            : "no service install (no service config): the hooks use TCP, to the container or a hand-run serve");
+
+        try
+        {
+            if (serviceInstall)
+            {
+                var (root, note) = ServiceClient.ServiceDataRoot(host);
+                Line("data root", $"{root} (the service's, read through it)");
+                if (note is not null)
+                {
+                    Line("note", note);
+                }
+            }
+            else
+            {
+                var dataRoot = DataRoot.Resolve(host);
+                Line("data root", $"{dataRoot} ({(Directory.Exists(dataRoot) ? "exists" : "not created yet")})");
+            }
+        }
+        catch (InvalidOperationException e)
+        {
+            Error("data root", e.Message);
+        }
+
+        ServiceClient client;
+        try
+        {
+            // Elevated, the answers are trusted (the door's lines follow them): the installed
+            // service's own socket, never one APDLC_SOCKET names (a session can set it).
+            string? ignored = null;
+            client = (probes.IsElevated() ? ServiceClient.ForInstalled(host, out ignored) : null) ?? ServiceClient.Connect(host);
+            if (ignored is not null)
+            {
+                Line("note", ignored);
+            }
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidDataException or ServiceUnavailableException)
+        {
+            Error("hooks", e.Message);
+            return Program.Found;
+        }
+
+        using (client)
+        {
+            Line("hooks", client.SocketPath is null ? $"tcp 127.0.0.1:{Port(client.Port)}" : $"socket {client.SocketPath}");
+            var main = Probe(client);
+            switch (main)
+            {
+                case Answer.Apdlc a:
+                    Line("service", $"apdlc {a.Version} answers (install {a.Install}, transport {a.Transport}, mode {a.Mode})");
+                    break;
+                case Answer.Other o:
+                    Error("service", $"not apdlc: {o.What} answers on {client.Where}; the hooks would send it every call");
+                    break;
+                case Answer.Nothing n:
+                    Error("service", $"no answer on {client.Where} ({n.Reason}): the hooks fail closed, every call blocked, until the service runs");
+                    break;
+            }
+
+            // The other transport: a second install answering there is refused (design 6).
+            ServiceClient? other = client.SocketPath is not null ? ServiceClient.Tcp(client.Port)
+                : InstallLayout.ServicePaths(host) is { } paths && File.Exists(paths.SocketPath) ? ServiceClient.Socket(paths.SocketPath)
+                : null;
+            Answer? second = null;
+            if (other is not null)
+            {
+                using (other)
+                {
+                    second = Probe(other);
+                    if (main is Answer.Apdlc first && second is Answer.Apdlc again)
+                    {
+                        Error("installs", $"two installs answer: {first.Install} on {client.Where} and {again.Install} on {other.Where}; stop one (docker compose down, or uninstall the service)");
+                    }
+                    else if (client.SocketPath is not null && second is Answer.Other)
+                    {
+                        Line("port", $"{Port(client.Port)} is taken by another program (not apdlc); the hooks use the socket, so only the control tower would need another APDLC_PORT");
+                    }
+                }
+            }
+
+            // Every TCP endpoint refuses a browser request (design 2a).
+            var tcpPort = client.SocketPath is null && main is Answer.Apdlc ? client.Port
+                : client.SocketPath is not null && second is Answer.Apdlc ? client.Port
+                : (int?)null;
+            if (tcpPort is { } p)
+            {
+                using var tcp = ServiceClient.Tcp(p);
+                try
+                {
+                    var answer = tcp.SendAsync(HttpMethod.Get, "/health", origin: BrowserOrigin).GetAwaiter().GetResult();
+                    if (answer.Status == 403)
+                    {
+                        Line("origin", "ok: TCP refuses a request with an Origin header (403)");
+                    }
+                    else
+                    {
+                        Error("origin", $"TCP on {Port(p)} answers a request with an Origin header (HTTP {Port(answer.Status)}): a web page could drive it");
+                    }
+                }
+                catch (ServiceUnavailableException e)
+                {
+                    Error("origin", $"cannot check the browser refusal on {Port(p)}: {e.Message}");
+                }
+            }
+
+            if (host.Os == HostOs.Windows && probes.ExcludedPortRanges() is { } netsh)
+            {
+                if (ExcludedRange(netsh, client.Port) is var (start, end))
+                {
+                    var text = $"port {Port(client.Port)} is inside Windows' excluded range {Port(start)}-{Port(end)} (reserved by Hyper-V or WSL); set APDLC_PORT to a port outside it";
+                    if (client.SocketPath is null)
+                    {
+                        Error("port", text);
+                    }
+                    else
+                    {
+                        Warn("port", text + " (only the control tower uses TCP on a service install)");
+                    }
+                }
+                else
+                {
+                    Line("port", $"ok: {Port(client.Port)} is outside Windows' excluded ranges");
+                }
+            }
+
+            if (serviceInstall && layout is not null)
+            {
+                Line("account", $"{layout.Account}, binary {layout.BinaryPath}");
+                if (client.SocketPath is { } socket && probes.SocketAccess(socket) is { } access)
+                {
+                    if (SocketProblem(access) is { } problem)
+                    {
+                        Error("socket", problem);
+                    }
+                    else
+                    {
+                        Line("socket", "ok: only the service, administrators and the clients may connect");
+                    }
+                }
+
+                // The door's folder: only an elevated process can write it, and nobody else may list or
+                // read it (a session that saw a nonce's name could use it first). Read from the OS by
+                // the door's own rules.
+                if (!probes.IsElevated())
+                {
+                    Line("nonce", "not checked (run elevated)");
+                }
+                else if (probes.NonceFolderProblem(layout.NonceDir, layout.Account) is { } nonceProblem)
+                {
+                    Error("nonce", $"{nonceProblem}: run the upgrade script (apdlc service script upgrade) elevated, which sets it right");
+                }
+                else
+                {
+                    Line("nonce", $"ok: only administrators and the service can list or write {layout.NonceDir}");
+                }
+
+                if (main is Answer.Apdlc)
+                {
+                    // The paths are the door's (access.check): unelevated, doctor says what it could not check.
+                    if (!probes.IsElevated())
+                    {
+                        Line("access", "not checked (run elevated): the service's read access to each Project and the transcripts folder is read through the nonce door");
+                    }
+                    else
+                    {
+                        var failure = new StringWriter();
+                        var answer = DoorClient.Call(host, "access.check", new Dictionary<string, string>(), [], failure, elevated: true).GetAwaiter().GetResult();
+                        if (answer is null)
+                        {
+                            Error("access", $"the door did not answer, so what the service can read is unknown: {failure.ToString().Trim()}");
+                        }
+                        else
+                        {
+                            try
+                            {
+                                var entries = ParseAccess(answer);
+                                foreach (var entry in entries.Where(e => e.Readable))
+                                {
+                                    Line("access", $"ok {entry.Kind} {entry.Path}");
+                                }
+
+                                foreach (var finding in AccessFindings(host.Os, host.HomeDirectory, layout.BinaryPath, entries))
+                                {
+                                    Error("access", finding);
+                                }
+                            }
+                            catch (Exception e) when (e is JsonException or InvalidOperationException)
+                            {
+                                Error("access", $"the service did not say what it can read: {e.Message}");
+                            }
+                        }
+                    }
+                }
+
+                string? serviceData = null;
+                try
+                {
+                    serviceData = ServiceClient.ServiceDataRoot(host).Root;
+                }
+                catch (InvalidOperationException)
+                {
+                }
+
+                // An elevated doctor (an administrator's full token, root) can write them all: that
+                // says nothing about the user's own account.
+                var folders = new[] { Parent(host.Os, layout.BinaryPath), Parent(host.Os, layout.ConfigFile), serviceData }.OfType<string>().Distinct();
+                if (probes.IsElevated())
+                {
+                    Line("rights", "not checked: doctor runs elevated; run it unelevated to check that your account cannot write the install's folders");
+                    folders = [];
+                }
+
+                foreach (var folder in folders)
+                {
+                    switch (probes.UserCanWrite(folder))
+                    {
+                        case true:
+                            Error("rights", $"your account can write {folder}: a session could change the guard; rerun the install script to set the permissions");
+                            break;
+                        case false:
+                            Line("rights", $"ok: your account cannot write {folder}");
+                            break;
+                    }
+                }
+            }
+        }
+
+        if (host.Os == HostOs.Windows && probes.UacSettings() is { } uac)
+        {
+            if (uac.EnableLua == 0)
+            {
+                Warn("uac", "UAC is off: an elevated command needs no gesture, so a session could loosen the guard (resume, restore)");
+            }
+            else if (uac.ConsentPromptBehaviorAdmin == 0)
+            {
+                Warn("uac", "UAC never notifies: an elevated command needs no gesture, so a session could loosen the guard (resume, restore)");
+            }
+            else
+            {
+                Line("uac", "ok: elevation asks first");
+            }
+        }
+
+        if (host.Os != HostOs.Windows && probes.SudoRules() is { } sudo && sudo.Contains("NOPASSWD", StringComparison.Ordinal))
+        {
+            Warn("sudo", "a NOPASSWD sudo rule: an elevated command needs no password, so a session could loosen the guard (resume, restore)");
+        }
+
+        if (host.Os == HostOs.MacOS)
+        {
+            Line("note", "macOS is untested (no Mac or runner available yet)");
+        }
+
+        return errors == 0 ? Program.Ok : Program.Found;
+    }
+
+    /// <summary>The excluded range of netsh's text that holds <paramref name="port"/>, or null.</summary>
+    internal static (int Start, int End)? ExcludedRange(string netsh, int port)
+    {
+        foreach (var line in netsh.Split('\n'))
+        {
+            var match = RangeLine.Match(line.TrimEnd('\r'));
+            if (match.Success
+                && int.TryParse(match.Groups["start"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var start)
+                && int.TryParse(match.Groups["end"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var end)
+                && port >= start && port <= end)
+            {
+                return (start, end);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>What is wrong with the socket's access, or null: others than the service and its clients may connect.</summary>
+    internal static string? SocketProblem(SocketAccess access)
+    {
+        if (access.Mode is { } mode && (mode & (UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute)) != 0)
+        {
+            return $"the socket is open to every account (mode {Convert.ToString((int)mode, 8).PadLeft(4, '0')}); expected 0660, the service and its clients group";
+        }
+
+        return access.OpenTo.Count > 0
+            ? $"the socket is open to {string.Join(", ", access.OpenTo)}; only the service, administrators and the users named at install may connect (rerun the install script)"
+            : null;
+    }
+
+    /// <summary>
+    /// The folders the service cannot read, each with its remedy. On macOS a Project under
+    /// ~/Documents, ~/Desktop or ~/Downloads needs Full Disk Access for the service's binary,
+    /// which a file permission cannot give.
+    /// </summary>
+    internal static IReadOnlyList<string> AccessFindings(HostOs os, string home, string binary, IReadOnlyList<AccessEntry> entries)
+    {
+        var findings = new List<string>();
+        foreach (var entry in entries.Where(e => !e.Readable))
+        {
+            var protectedFolder = os == HostOs.MacOS
+                && new[] { "Documents", "Desktop", "Downloads" }.Any(f => entry.Path.StartsWith($"{home.TrimEnd('/')}/{f}/", StringComparison.Ordinal) || entry.Path == $"{home.TrimEnd('/')}/{f}");
+            findings.Add(protectedFolder
+                ? $"the service cannot read {entry.Kind} {entry.Path}: macOS protects ~/Documents, ~/Desktop and ~/Downloads; give {binary} Full Disk Access (System Settings, Privacy & Security), or move the folder"
+                : entry.Kind == "project"
+                    ? $"the service cannot read project {entry.Path}: {ProjectAccessRule.GrantHint(entry.Path)}"
+                    : $"the service cannot read the {entry.Kind} in {entry.Path}: rerun the install script with --transcripts <folder>");
+        }
+
+        return findings;
+    }
+
+    private static List<AccessEntry> ParseAccess(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var entries = new List<AccessEntry>();
+        foreach (var e in doc.RootElement.EnumerateArray())
+        {
+            entries.Add(new AccessEntry(
+                e.TryGetProperty("kind", out var k) ? k.GetString() ?? "" : "",
+                e.TryGetProperty("path", out var p) ? p.GetString() ?? "" : "",
+                e.TryGetProperty("readable", out var r) && r.ValueKind == JsonValueKind.True));
+        }
+
+        return entries;
+    }
+
+    private abstract record Answer
+    {
+        public sealed record Apdlc(string Version, string Install, string Transport, string Mode) : Answer;
+
+        public sealed record Other(string What) : Answer;
+
+        public sealed record Nothing(string Reason) : Answer;
+    }
+
+    /// <summary>Asks <c>/health</c> and tells apdlc from another program from nothing at all.</summary>
+    private static Answer Probe(ServiceClient client)
+    {
+        ServiceAnswer answer;
+        try
+        {
+            answer = client.SendAsync(HttpMethod.Get, "/health").GetAwaiter().GetResult();
+        }
+        catch (ServiceUnavailableException e)
+        {
+            return e.Answered ? new Answer.Other("a program that does not speak HTTP") : new Answer.Nothing(e.Reason);
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(answer.Body);
+            var r = doc.RootElement;
+            string S(string name) => r.ValueKind == JsonValueKind.Object && r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+            if (answer.Status == 200 && S("product") == ProductInfo.Name)
+            {
+                return new Answer.Apdlc(S("version"), S("install"), S("transport"), S("mode"));
+            }
+
+            if (S("product") is { Length: > 0 } product)
+            {
+                return new Answer.Other($"{ServiceClient.Short(product)} (HTTP {Port(answer.Status)})");
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return new Answer.Other($"a program answering HTTP {Port(answer.Status)} \"{ServiceClient.Short(answer.Body)}\"");
+    }
+
+    // The parent folder in the target OS's terms, so a layout of any OS reads the same on any machine.
+    private static string Parent(HostOs os, string path)
+    {
+        var cut = path.LastIndexOf(os == HostOs.Windows ? '\\' : '/');
+        return cut > 0 ? path[..cut] : path;
+    }
+
+    private static string Port(int value) => value.ToString(CultureInfo.InvariantCulture);
+}
+
+/// <summary>The real machine's state, read only: netsh, the registry, sudo, file modes and ACLs.</summary>
+internal sealed class SystemDoctorProbes : IDoctorProbes
+{
+    public static SystemDoctorProbes Instance { get; } = new();
+
+    public string? ExcludedPortRanges() =>
+        OperatingSystem.IsWindows()
+            ? Run(Path.Combine(Environment.SystemDirectory, "netsh.exe"), ["int", "ipv4", "show", "excludedportrange", "protocol=tcp"])
+            : null;
+
+    public UacSetting? UacSettings()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System");
+            return key is null ? null : new UacSetting(key.GetValue("EnableLUA") as int?, key.GetValue("ConsentPromptBehaviorAdmin") as int?);
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    public string? SudoRules()
+    {
+        if (!OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS())
+        {
+            return null;
+        }
+
+        // -n: never prompt; when listing needs a password, sudo fails and nothing is known.
+        var sudo = new[] { "/usr/bin/sudo", "/bin/sudo" }.FirstOrDefault(File.Exists);
+        return sudo is null ? null : Run(sudo, ["-n", "-l"]);
+    }
+
+    public SocketAccess? SocketAccess(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                return new SocketAccess(File.GetUnixFileMode(path), []);
+            }
+
+            // Connecting to a Unix socket on Windows needs write access to its file.
+            string[] broad = [
+                new SecurityIdentifier(WellKnownSidType.WorldSid, null).Value,
+                new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null).Value,
+                new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null).Value,
+                new SecurityIdentifier(WellKnownSidType.InteractiveSid, null).Value,
+            ];
+            const FileSystemRights write = FileSystemRights.WriteData | FileSystemRights.AppendData | FileSystemRights.Write | FileSystemRights.Modify | FileSystemRights.FullControl;
+            var open = new List<string>();
+            foreach (FileSystemAccessRule rule in new FileInfo(path).GetAccessControl().GetAccessRules(true, true, typeof(SecurityIdentifier)))
+            {
+                if (rule.AccessControlType == AccessControlType.Allow && (rule.FileSystemRights & write) != 0
+                    && rule.IdentityReference is SecurityIdentifier sid && broad.Contains(sid.Value))
+                {
+                    open.Add(Name(sid));
+                }
+            }
+
+            return new SocketAccess(null, open.Distinct().ToArray());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Opens a uniquely named file that the OS deletes on close: if it opens, the account can write
+    /// the folder (the check's own file is gone when it returns). Nothing is created when it cannot.
+    /// </summary>
+    public bool? UserCanWrite(string folder)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var probe = new FileStream(Path.Combine(folder, $".apdlc-doctor-{Guid.NewGuid():N}"), FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+            return true;
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+        {
+            return false;
+        }
+    }
+
+    // POSIX: the folder is the service account's own, so its uid is read by name (id -u). Windows needs none.
+    public string? NonceFolderProblem(string folder, string account) =>
+        SystemNonceFileFacts.FolderProblem(folder, AccountUid(account));
+
+    /// <summary>The uid of a POSIX account by name (<c>id -u</c>); null on Windows or when it cannot be read.</summary>
+    internal static uint? AccountUid(string account) =>
+        !OperatingSystem.IsWindows() && Run("/usr/bin/id", ["-u", account]) is { } text
+            && uint.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : null;
+
+    public bool IsElevated() => Environment.IsPrivilegedProcess;
+
+    public TimeSpan PatternTimeLimit() => new Regex("a").MatchTimeout;
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static string Name(SecurityIdentifier sid)
+    {
+        try
+        {
+            return sid.Translate(typeof(NTAccount)).Value;
+        }
+        catch (IdentityNotMappedException)
+        {
+            return sid.Value;
+        }
+    }
+
+    /// <summary>A program's output when it exits 0 within 5 seconds; null otherwise (missing, failed, too slow).</summary>
+    private static string? Run(string file, string[] args)
+    {
+        if (!File.Exists(file))
+        {
+            return null;
+        }
+
+        var start = new ProcessStartInfo(file)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            RedirectStandardInput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        foreach (var arg in args)
+        {
+            start.ArgumentList.Add(arg);
+        }
+
+        try
+        {
+            using var process = Process.Start(start);
+            if (process is null)
+            {
+                return null;
+            }
+
+            process.StandardInput.Close();
+            var output = process.StandardOutput.ReadToEndAsync();
+            _ = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(TimeSpan.FromSeconds(5)))
+            {
+                process.Kill(entireProcessTree: true);
+                return null;
+            }
+
+            return process.ExitCode == 0 ? output.GetAwaiter().GetResult() : null;
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        {
+            return null;
+        }
+    }
+}

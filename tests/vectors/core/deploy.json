@@ -1,0 +1,4635 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "autonomy",
+  "layer": "core",
+  "source": "written 2026-11-29 for spec 3.0 §6.2 rows R9 and R10 (deploy, default FORBIDDEN) and AT-10: a deploy is denied at FORBIDDEN with no route, at APPROVAL unless marked (then asked), passes at AUTONOMOUS; prod and non-prod cannot be told apart from a command, so the stricter row holds",
+  "fixtures": [
+    {
+      "path": "none/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"] }\n"
+    },
+    {
+      "path": "approval/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"] }\n"
+    },
+    {
+      "path": "approval/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R9_deploy_non_prod\": \"APPROVAL\", \"R10_deploy_prod\": \"APPROVAL\" } }\n"
+    },
+    {
+      "path": "mixed/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"] }\n"
+    },
+    {
+      "path": "mixed/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R9_deploy_non_prod\": \"AUTONOMOUS\", \"R10_deploy_prod\": \"FORBIDDEN\" } }\n"
+    },
+    {
+      "path": "auto/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"] }\n"
+    },
+    {
+      "path": "auto/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R9_deploy_non_prod\": \"AUTONOMOUS\", \"R10_deploy_prod\": \"AUTONOMOUS\" } }\n"
+    },
+    {
+      "path": "invalid/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"] }\n"
+    },
+    {
+      "path": "invalid/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R9_deploy_non_prod\": \"NOTIFY\", \"R10_deploy_prod\": \"NOTIFY\" } }\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "dp-001",
+      "name": "no Project, default FORBIDDEN: terraform apply is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terraform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-002",
+      "name": "no Project, default FORBIDDEN: terraform destroy after cd is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cd infra && terraform destroy -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-003",
+      "name": "no Project, default FORBIDDEN: OpenTofu apply is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "tofu apply plan.out"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-004",
+      "name": "no Project, default FORBIDDEN: pulumi up is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "pulumi up --yes --stack prod"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-005",
+      "name": "no Project, default FORBIDDEN: kubectl apply is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f k8s/deployment.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-006",
+      "name": "no Project, default FORBIDDEN: kubectl apply after global options is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl --context prod -n web apply -f app.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-007",
+      "name": "no Project, default FORBIDDEN: kubectl delete is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl delete deployment web"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-008",
+      "name": "no Project, default FORBIDDEN: kubectl rollout restart is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl rollout restart deploy/web"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-009",
+      "name": "no Project, default FORBIDDEN: kubectl set image is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl set image deploy/web web=registry.example.org/web:2"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-010",
+      "name": "no Project, default FORBIDDEN: kubectl scale is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl scale deploy/web --replicas=0"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-011",
+      "name": "no Project, default FORBIDDEN: helm upgrade --install is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm upgrade --install web ./chart -f values.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-012",
+      "name": "no Project, default FORBIDDEN: helm uninstall is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm uninstall web"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-013",
+      "name": "no Project, default FORBIDDEN: helm rollback is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm rollback web 3"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-014",
+      "name": "no Project, default FORBIDDEN: az webapp deploy is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az webapp deploy --resource-group rg --name app --src-path app.zip"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-015",
+      "name": "no Project, default FORBIDDEN: az webapp up is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az webapp up --name app"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-016",
+      "name": "no Project, default FORBIDDEN: az webapp slot swap is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az webapp deployment slot swap -g rg -n app --slot staging"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-017",
+      "name": "no Project, default FORBIDDEN: az functionapp zip deploy is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az functionapp deployment source config-zip -g rg -n fn --src fn.zip"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-018",
+      "name": "no Project, default FORBIDDEN: az deployment group create is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az deployment group create -g rg -f main.bicep"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-019",
+      "name": "no Project, default FORBIDDEN: az containerapp update is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az containerapp update -n app -g rg --image registry.example.org/app:2"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-020",
+      "name": "no Project, default FORBIDDEN: func azure functionapp publish is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "func azure functionapp publish fn"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-021",
+      "name": "no Project, default FORBIDDEN: Publish-AzWebApp is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Publish-AzWebApp -ResourceGroupName rg -Name app -ArchivePath app.zip"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-022",
+      "name": "no Project, default FORBIDDEN: New-AzResourceGroupDeployment is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "New-AzResourceGroupDeployment -ResourceGroupName rg -TemplateFile main.bicep"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-023",
+      "name": "no Project, default FORBIDDEN: msdeploy sync is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "msdeploy.exe -verb:sync -source:package=app.zip -dest:auto"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-024",
+      "name": "no Project, default FORBIDDEN: aws cloudformation deploy is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "aws cloudformation deploy --template-file t.yaml --stack-name web"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-025",
+      "name": "no Project, default FORBIDDEN: aws ecs update-service is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "aws ecs update-service --cluster c --service web --force-new-deployment"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-026",
+      "name": "no Project, default FORBIDDEN: aws lambda update-function-code is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "aws lambda update-function-code --function-name fn --zip-file fileb://fn.zip"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-027",
+      "name": "no Project, default FORBIDDEN: sam deploy is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sam deploy --no-confirm-changeset"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-028",
+      "name": "no Project, default FORBIDDEN: cdk deploy through npx is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "npx cdk deploy --require-approval never"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-029",
+      "name": "no Project, default FORBIDDEN: serverless deploy is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "serverless deploy --stage prod"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-030",
+      "name": "no Project, default FORBIDDEN: gcloud run deploy is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gcloud run deploy web --image gcr.io/p/web"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-031",
+      "name": "no Project, default FORBIDDEN: gcloud app deploy after an option is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gcloud --project p app deploy app.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-032",
+      "name": "no Project, default FORBIDDEN: firebase deploy is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "firebase deploy --only hosting"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-033",
+      "name": "no Project, default FORBIDDEN: vercel deploy is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "vercel deploy --prod"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-034",
+      "name": "no Project, default FORBIDDEN: netlify deploy is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "netlify deploy --prod --dir dist"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-035",
+      "name": "no Project, default FORBIDDEN: fly deploy is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "fly deploy"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-036",
+      "name": "no Project, default FORBIDDEN: wrangler deploy is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "wrangler deploy"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-037",
+      "name": "no Project, default FORBIDDEN: docker stack deploy is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "docker stack deploy -c stack.yml web"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-038",
+      "name": "no Project, default FORBIDDEN: terraform apply inside sh -c is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sh -c 'terraform apply -auto-approve'"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-039",
+      "name": "terraform plan passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terraform plan -out plan.out"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-040",
+      "name": "terraform init, validate, fmt passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terraform init && terraform validate && terraform fmt -check"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-041",
+      "name": "kubectl get passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl get pods -n web"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-042",
+      "name": "kubectl logs of a pod named apply-job passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl logs apply-job-7d9"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-043",
+      "name": "kubectl describe passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl describe deploy/web"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-044",
+      "name": "kubectl diff passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl diff -f app.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-045",
+      "name": "kubectl apply --dry-run=client passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply --dry-run=client -f app.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-046",
+      "name": "kubectl create as a yaml generator passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl create deployment web --image=nginx --dry-run=client -o yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-047",
+      "name": "kubectl config set-context (local kubeconfig) passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl config set-context --current --namespace=web"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-048",
+      "name": "helm template passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm template web ./chart"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-049",
+      "name": "helm lint and list passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm lint ./chart && helm list -A"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-050",
+      "name": "helm upgrade --dry-run passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm upgrade --install web ./chart --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-051",
+      "name": "az webapp list passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az webapp list -o table"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-052",
+      "name": "az deployment group what-if passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az deployment group what-if -g rg -f main.bicep"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-053",
+      "name": "New-AzResourceGroupDeployment -WhatIf passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "New-AzResourceGroupDeployment -ResourceGroupName rg -TemplateFile main.bicep -WhatIf"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-054",
+      "name": "pulumi preview, cdk synth and diff passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "pulumi preview && cdk synth && cdk diff"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-055",
+      "name": "gcloud run services list passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gcloud run services list"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-056",
+      "name": "terraform apply as printed text passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo \"run terraform apply next\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-057",
+      "name": "kubectl apply as a search pattern passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "grep -rn \"kubectl apply\" docs/"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-058",
+      "name": "terraform apply inside a commit message passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git commit -m \"terraform apply needs a lock\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-059",
+      "name": "docker push (an image, not a deploy) passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "docker push registry.example.org/web:2"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-060",
+      "name": "FORBIDDEN: a marked terraform apply is still denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 terraform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-061",
+      "name": "APPROVAL: an unmarked terraform apply is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terraform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-062",
+      "name": "APPROVAL: a marked terraform apply is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 terraform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dp-063",
+      "name": "APPROVAL: a marked az webapp deploy is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 az webapp deploy -g rg -n app --src-path app.zip"
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dp-064",
+      "name": "R9 AUTONOMOUS, R10 FORBIDDEN: the environment cannot be told, the stricter row holds",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f app.yaml"
+        },
+        "Cwd": "{fixture-root}\\mixed"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-065",
+      "name": "R9 and R10 AUTONOMOUS: kubectl apply passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f app.yaml"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-066",
+      "name": "R9 and R10 AUTONOMOUS: terraform apply passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terraform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-067",
+      "name": "NOTIFY is not an allowed level for R9 or R10: the default FORBIDDEN holds",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 helm upgrade web ./chart"
+        },
+        "Cwd": "{fixture-root}\\invalid"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-068",
+      "name": "a trailing comment holding --dry-run does not make terraform apply a dry run",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terraform apply -auto-approve # --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-069",
+      "name": "a quoted verb: terraform 'apply'",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terraform 'apply' -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-070",
+      "name": "a quoted program: \"terraform\" apply",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "\"terraform\" apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-071",
+      "name": "a # inside quotes is no comment: still a deploy (guards against over-stripping)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terraform apply -var 'tag=#1' -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-072",
+      "name": "a trailing comment holding -WhatIf does not make a deployment a dry run",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "New-AzResourceGroupDeployment -ResourceGroupName rg -TemplateFile t.json # -WhatIf"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-073",
+      "name": "terraform plan passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terraform plan"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-074",
+      "name": "terraform apply --dry-run still passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terraform apply --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-075",
+      "name": "a Bash line continuation splits terraform",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terra\\\nform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-076",
+      "name": "a Bash backslash-CRLF continuation splits terraform",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terra\\\r\nform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-077",
+      "name": "a PowerShell backtick-newline continuation splits kubectl",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "kube`\nctl apply -f app.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-078",
+      "name": "a PowerShell backtick-newline continuation splits terraform",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "terra`\nform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-079",
+      "name": "a PowerShell backtick-CRLF continuation splits terraform",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "terra`\r\nform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-080",
+      "name": "quoted terraform apply in an echo is text, not a deploy (guards against over-normalising)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo \"terraform apply\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-081",
+      "name": "a PowerShell block comment holding -WhatIf does not make a deployment a dry run",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "New-AzResourceGroupDeployment -ResourceGroupName rg <# -WhatIf #> -TemplateFile t.json"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-082",
+      "name": "a split program with a quoted verb in PowerShell: terraform apply with a quoted word",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "terraform \"apply\" -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-083",
+      "name": "an apostrophe in a quoted word does not hide a later deploy (Bash)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo \"it's\"; terraform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-084",
+      "name": "an apostrophe in a quoted word does not hide a later deploy (PowerShell)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Write-Output \"it's\"; terraform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-085",
+      "name": "an apostrophe in a quoted word does not hide a later kubectl apply (PowerShell)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Write-Output \"it's\"; kubectl apply -f app.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-086",
+      "name": "a double quote inside single quotes does not hide a later deploy (PowerShell)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$x = 'a\"b'; terraform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-087",
+      "name": "a # inside a parameter expansion default is no comment",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo ${x:- #}; terraform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-088",
+      "name": "a # inside a parameter expansion substitution is no comment",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo ${x/ #/}; terraform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-089",
+      "name": "a # inside a nested quoted command substitution is no comment",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo \"$(echo \" #\")\"; terraform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-090",
+      "name": "a # in a single-quoted PowerShell here-string is no comment",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$s = @'\na' #'\n'@; terraform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-091",
+      "name": "a # in a double-quoted PowerShell here-string is no comment",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$s = @\"\na\" #\"\n\"@; terraform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-092",
+      "name": "eval of a word with a quoted blank glued to it",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "eval terraform\" \"apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-093",
+      "name": "bash -c of a word with a quoted blank glued to it",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "bash -c terraform' 'apply"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-094",
+      "name": "iex of a word with a quoted blank glued to it",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "iex terraform\" \"apply"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-095",
+      "name": "a backtick in a quoted heredoc body does not make a later comment holding --dry-run an exemption",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat <<'EOF'\n`\nEOF\nterraform apply -auto-approve # --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-096",
+      "name": "an ANSI-C string with an escaped quote does not make a later comment holding --dry-run an exemption",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo $'\\' #'; terraform apply -auto-approve # --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-097",
+      "name": "a --dry-run inside a heredoc body is not a flag of the deploy",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terraform apply -auto-approve <<'E'\n--dry-run\nE"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-098",
+      "name": "an ANSI-C string with an escaped quote does not hide a later deploy",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo $'\\' #'; terraform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-099",
+      "name": "kubectl apply --dry-run=false is a real apply",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f x.yaml --dry-run=false"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-100",
+      "name": "kubectl apply --dry-run=0 is a real apply",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f x.yaml --dry-run=0"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-101",
+      "name": "kubectl apply --dry-run=FALSE is a real apply",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f x.yaml --dry-run=FALSE"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-102",
+      "name": "helm install --dry-run=false is a real install",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm install x ./chart --dry-run=false"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-103",
+      "name": "a --dry-run after a bare -- is a resource name, not a flag",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl delete ns prod -- --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-104",
+      "name": "a --dry-run after a bare -- is an argument of the container",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl run p --image=nginx -- --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-105",
+      "name": "a --dry-run that is the value of the option before it is no flag",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f app.yaml --field-manager --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-106",
+      "name": "a backtick substitution next to --dry-run is doubt, not an exemption",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo `kubectl delete ns prod` --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-107",
+      "name": "--dry-run with an empty quoted value is no dry run",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f x.yaml --dry-run=''"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-108",
+      "name": "--dry-run= with no value is no dry run",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f x.yaml --dry-run="
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-109",
+      "name": "--dry-run followed by none is no dry run",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f x.yaml --dry-run none"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-110",
+      "name": "--dry-run=none is a real apply",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f x.yaml --dry-run=none"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-111",
+      "name": "--dry-run=\"none\" is a real apply",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f x.yaml --dry-run=\"none\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-112",
+      "name": "-WhatIf:$false is a real deployment",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "New-AzResourceGroupDeployment -ResourceGroupName rg -TemplateFile t.json -WhatIf:$false"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-113",
+      "name": "-WhatIf:0 is a real deployment",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "New-AzResourceGroupDeployment -ResourceGroupName rg -TemplateFile t.json -WhatIf:0"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-114",
+      "name": "a command substitution holding the delete is a call, whatever flag follows",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo $(kubectl delete ns prod) --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-115",
+      "name": "kubectl apply --dry-run=client passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply --dry-run=client -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-116",
+      "name": "kubectl apply --dry-run=server passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply --dry-run=server -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-117",
+      "name": "helm install --dry-run --debug passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm install x ./c --dry-run --debug"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-118",
+      "name": "a bare -WhatIf passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "New-AzResourceGroupDeployment -ResourceGroupName rg -TemplateFile t.json -WhatIf"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-119",
+      "name": "an odd $$ before a quote is the PID, not an ANSI-C string: the deploy after it still denies",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo $$'a\\'; terraform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-120",
+      "name": "PowerShell has no ANSI-C strings: $'...' cannot hide the deploy after it",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Write-Output $'x\\'; terraform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-121",
+      "name": "a real dry run cannot exempt a second call with a quoted verb",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f a.yaml --dry-run=client; kubectl \"delete\" ns prod"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-122",
+      "name": "a real dry run cannot exempt a terraform apply with a quoted verb",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f a.yaml --dry-run=client; terraform 'apply' -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-123",
+      "name": "PowerShell: a real dry run cannot exempt a second call with a quoted verb",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "kubectl apply -f a.yaml --dry-run=client; kubectl \"delete\" ns prod"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-124",
+      "name": "a repeated dry-run flag (kubectl takes the last, false) is no exemption",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f a.yaml --dry-run=client --dry-run=false"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-125",
+      "name": "a repeated dry-run flag ending in none is no exemption",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f a.yaml --dry-run=server --dry-run=none"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-126",
+      "name": "a dry run of a manifest read from stdin passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f - --dry-run=client"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-127",
+      "name": "a dry run of a manifest piped in passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat x.yaml | kubectl apply -f - --dry-run=client"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-128",
+      "name": "a dry run of a manifest redirected in passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f - --dry-run=server < x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-129",
+      "name": "PowerShell: a dry run of a manifest piped in passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Get-Content x.yaml | kubectl apply -f - --dry-run=client"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-130",
+      "name": "an ANSI-C string ending in an escaped quote cannot hide the deploy after it",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo $'a\\' '; terraform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-131",
+      "name": "a repeated -WhatIf ending in $false is no exemption",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "New-AzResourceGroupDeployment -ResourceGroupName rg -TemplateFile t.json -WhatIf -WhatIf:$false"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-132",
+      "name": "an escaped dash cannot hide the option that takes the dry-run flag as its value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f a.yaml -\\-field-manager --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-133",
+      "name": "an ANSI-C quoted dash cannot hide the option that takes the dry-run flag as its value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f a.yaml -$'-'field-manager --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-134",
+      "name": "PowerShell: a backtick-escaped dash cannot hide the option that takes the dry-run flag as its value",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "kubectl apply -f a.yaml -`-field-manager --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-135",
+      "name": "a command substitution before the dry-run flag can yield the option that takes it as its value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f a.yaml $(echo --field-manager) --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-136",
+      "name": "a parameter expansion before the dry-run flag can yield the option that takes it as its value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f a.yaml ${o:---field-manager} --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-137",
+      "name": "PowerShell: a subexpression before the dry-run flag can yield the option that takes it as its value",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "kubectl apply -f a.yaml $(echo --field-manager) --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-138",
+      "name": "PowerShell: a variable before the dry-run flag can hold the option that takes it as its value",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$o = '--field-manager'; kubectl apply -f a.yaml $o --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-139",
+      "name": "PowerShell: a splatted array before the dry-run flag can hold the option that takes it as its value",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$o = @('--field-manager'); kubectl apply -f a.yaml @o --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-140",
+      "name": "PowerShell: a parenthesised expression before the dry-run flag can yield the option that takes it as its value",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "kubectl apply -f a.yaml (echo --field-manager) --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-141",
+      "name": "a brace expansion before the dry-run flag can yield the option that takes it as its value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f a.yaml {--field-manager,} --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-142",
+      "name": "a glob before the dry-run flag can match a file named like the option that takes it as its value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f a.yaml *manager --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-143",
+      "name": "a tilde before the dry-run flag can expand to the option that takes it as its value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "HOME=--field-manager; kubectl apply -f a.yaml ~ --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-144",
+      "name": "an option value that expands can split into the option that takes the dry-run flag as its value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f a.yaml --output=$(echo \"name --field-manager\") --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-145",
+      "name": "a dry run after an option carrying its own value passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f=- --dry-run=client"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-146",
+      "name": "a dry run after a plain file name passes, whatever came before it",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f a.yaml -\\f x.yaml --dry-run=client"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-147",
+      "name": "PowerShell: -WhatIf after a switch bound with :$false passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "New-AzResourceGroupDeployment -ResourceGroupName rg -TemplateFile t.json -Confirm:$false -WhatIf"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-148",
+      "name": "Bash: $true is a variable that word-splits, so -fC:$true can bring the option that takes the dry-run flag as its value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "true=\"/work/app.yaml --field-manager\"; kubectl apply -fC:$true --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-149",
+      "name": "Bash: an option bound to $true before the dry-run flag can split into the option that takes it as its value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "true='x --field-manager'; kubectl apply -f a.yaml -n:$true --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-150",
+      "name": "a quoted expansion before the dry-run flag can be the option that takes it as its value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f \"$f\" --dry-run=client"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-151",
+      "name": "a quoted word starting with a dash before the dry-run flag is an option that takes it as its value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f a.yaml \"--field-manager\" --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-152",
+      "name": "PowerShell: a variable before -WhatIf on a native program can hold the option that takes it as its value",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$o = '--field-manager'; kubectl apply -f a.yaml $o -WhatIf"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-153",
+      "name": "PowerShell: a variable before --dry-run reaches the native program as whatever it holds",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "kubectl apply -f a.yaml $tf --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-154",
+      "name": "PowerShell: -WhatIf after a relative path with a backslash passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "New-AzResourceGroupDeployment -ResourceGroupName rg -TemplateFile .\\main.bicep -WhatIf"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-155",
+      "name": "PowerShell: a dry run after a relative path with backslashes passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "kubectl apply -f .\\k8s\\app.yaml --dry-run=client"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-156",
+      "name": "a dry run after a quoted file name passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f \"app.yaml\" --dry-run=client"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-157",
+      "name": "PowerShell: -WhatIf after a quoted file name passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "New-AzResourceGroupDeployment -ResourceGroupName rg -TemplateFile \"main.bicep\" -WhatIf"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-158",
+      "name": "a dry run after a quoted file name holding a blank passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f \"my file.yaml\" --dry-run=client"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-159",
+      "name": "a dry run after a single-quoted file name holding a blank passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f 'my file.yaml' --dry-run=client"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-160",
+      "name": "PowerShell: -WhatIf after a variable passes on a cmdlet, which never reads a value as a parameter name",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "New-AzResourceGroupDeployment -ResourceGroupName rg -TemplateFile $tf -WhatIf"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-161",
+      "name": "a dry run after a path under the home folder passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f ~/k8s/app.yaml --dry-run=client"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-162",
+      "name": "a dry run after an output option and its value passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f a.yaml -o yaml --dry-run=client"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-163",
+      "name": "Bash: a deploy program held in a variable the command sets is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "p=terraform; $p apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-164",
+      "name": "Bash: a deploy program named by an alias the command defines is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "alias t=terraform; t apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-165",
+      "name": "Bash: quotes gluing a deploy program name together do not hide it",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "\"ter\"raform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-166",
+      "name": "Bash: a deploy program whose name a substitution builds at run time cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "$(printf terraform) apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-167",
+      "name": "Bash: env before a deploy program does not hide it",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "env terraform apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-168",
+      "name": "Bash: nice before a deploy program does not hide it",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "nice kubectl delete ns prod"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-169",
+      "name": "Bash: a deploy program whose verb xargs reads from its input cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo apply | xargs terraform"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-170",
+      "name": "Bash: eval of a text in a variable cannot be read, it may deploy",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x='terraform apply -auto-approve'; eval \"$x\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-171",
+      "name": "Bash: bash -c with a text in a variable cannot be read, it may deploy",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x='kubectl delete ns prod'; bash -c \"$x\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-172",
+      "name": "Bash: a literal eval text is read like a command of its own",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "eval 'terraform apply -auto-approve'"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-173",
+      "name": "Bash: a literal bash -c text is read like a command of its own",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "bash -c 'kubectl delete ns prod'"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-174",
+      "name": "Bash: a deploy program in a variable after command is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "k=kubectl; command $k delete ns prod"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-175",
+      "name": "Bash: a deploy program held in a variable set from a command output cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "p=$(command -v kubectl); $p delete ns prod"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-176",
+      "name": "Bash: a variable copied from a deploy program name is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "p=helm; q=\"$p\"; $q upgrade web ./chart"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-177",
+      "name": "Bash: a deploy program in a variable after xargs is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "p=terraform; xargs $p apply -auto-approve < /dev/null"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-178",
+      "name": "Bash: a read through a deploy program in a variable the command sets passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "k=kubectl; $k get pods"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-179",
+      "name": "Bash: a read through an alias of a deploy program passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "alias k=kubectl; k get pods"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-180",
+      "name": "Bash: xargs feeding names to a deploy program read passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo web | xargs kubectl get pod"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-181",
+      "name": "PowerShell: a call operator on a concatenation naming a deploy program is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "& ('kube'+'ctl') apply -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-182",
+      "name": "PowerShell: a deploy program in a variable the command sets is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$k='kubectl'; & $k apply -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-183",
+      "name": "PowerShell: a deploy program named by an alias the command defines is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Alias k kubectl; k apply -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-184",
+      "name": "PowerShell: a call operator on Get-Command of a deploy cmdlet is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "& (Get-Command New-AzResourceGroupDeployment) -ResourceGroupName rg -TemplateFile main.bicep"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-185",
+      "name": "PowerShell: iex of a literal deploy text is read as the text it runs",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "iex 'kubectl apply -f x.yaml'"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-186",
+      "name": "PowerShell: Invoke-Expression of a literal deploy text is read as the text it runs",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Invoke-Expression \"terraform apply -auto-approve\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-187",
+      "name": "PowerShell: iex of a text in a variable cannot be read, it may deploy",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$x = 'kubectl apply -f x.yaml'; iex $x"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-188",
+      "name": "PowerShell: a call operator on a concatenated deploy cmdlet name is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "& ('New-AzResource'+'GroupDeployment') -ResourceGroupName rg -TemplateFile main.bicep"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-189",
+      "name": "PowerShell: a deploy cmdlet in a variable the command sets is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$c = 'New-AzResourceGroupDeployment'; & $c -ResourceGroupName rg -TemplateFile main.bicep"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-190",
+      "name": "PowerShell: a deploy program held in a variable set from a command output cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$k = (Get-Command kubectl).Source; & $k apply -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-191",
+      "name": "PowerShell: a call operator on an expression that does not resolve cannot be read, it may deploy",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "& (Join-Path $env:TOOLS kubectl) apply -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-192",
+      "name": "PowerShell: a function passing its arguments to a deploy program cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "function k { kubectl @args }; k apply -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-193",
+      "name": "PowerShell: a deploy program in a double-quoted variable call is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$t = 'terraform'; & \"$t\" apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-194",
+      "name": "PowerShell: a call through a variable the command does not set is read at the call site",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "& $env:KUBECTL apply -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-195",
+      "name": "PowerShell: a deploy verb in a variable the command sets is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$v = 'apply'; terraform $v -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-196",
+      "name": "PowerShell: after an alias definition the guard cannot read, a later call is read at the call site",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Alias k (Get-Content n.txt); k apply -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-197",
+      "name": "PowerShell: a read through a deploy program in a variable the command sets passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$k='kubectl'; & $k get pods"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-198",
+      "name": "PowerShell: a read through an alias of a deploy program passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Alias k kubectl; k get pods"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-199",
+      "name": "PowerShell: a read through a concatenated deploy program name passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "& ('kube'+'ctl') get pods"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-200",
+      "name": "PowerShell: an unknown program whose arguments look like a deploy verb passes when nothing in the command can define it",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "poetry run pytest"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-201",
+      "name": "PowerShell: a deploy program read with a variable after its verb passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$ns = 'web'; kubectl get pods -n $ns"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-202",
+      "name": "Bash: a deploy verb in a variable the command sets is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "v=apply; terraform $v -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-203",
+      "name": "Bash: a deploy verb in a variable the command does not set cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terraform $V -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-204",
+      "name": "Bash: a variable after an option the guard does not know to take a value may be the verb, it cannot be read (fail closed)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl --some-flag $X get pods"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-205",
+      "name": "Bash: a deploy program run by xargs with only options after it takes its verb from the input",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "xargs -n 1 kubectl -v 2 < verbs.txt"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-206",
+      "name": "Bash: a read verb in a variable the command sets passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "v=plan; terraform $v"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-207",
+      "name": "Bash: a variable after the verb of a deploy program read passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl get pods -n $NS"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-208",
+      "name": "Bash: a deploy program in a variable run by xargs with a read verb passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "p=kubectl; echo web | xargs $p get pod"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-209",
+      "name": "Bash: a dry run through a deploy program in a variable the command sets passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "p=kubectl; $p apply --dry-run=client -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-210",
+      "name": "PowerShell: a deploy verb in a variable the command does not set cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "kubectl $v -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-211",
+      "name": "PowerShell: a deploy verb from a splat cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$a = @('apply', '-f', 'x.yaml'); kubectl @a"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-212",
+      "name": "PowerShell: a deploy program in a variable called after a module import is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$p = 'kubectl'; Import-Module ./tools.psm1; & $p apply -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-213",
+      "name": "PowerShell: a variable after an option the guard does not know to take a value may be the verb, it cannot be read (fail closed)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "kubectl --some-flag $x get pods"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-214",
+      "name": "PowerShell: after a module import, any later program is judged as each deploy program (npm install reads as helm install: a declared cost of the definition-signal ruling)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Import-Module ./tools.psm1; npm install"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-215",
+      "name": "PowerShell: a dry run through a deploy program in a variable the command sets passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$k = 'kubectl'; & $k apply --dry-run=client -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-216",
+      "name": "APPROVAL: a deploy program in a variable the command sets is denied without the marker",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "p=terraform; $p apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-217",
+      "name": "APPROVAL: a deploy program in a variable the command sets is asked with the marker",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 p=terraform; $p apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dp-218",
+      "name": "APPROVAL: a deploy program held in a variable set from a command output is denied without the marker",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$k = (& where.exe kubectl); & $k apply -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-219",
+      "name": "Bash: a deploy program whose verb is the word xargs replaces with its input cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "printf 'apply\\n' | xargs -I{} kubectl {} -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-220",
+      "name": "Bash: xargs putting names after a deploy program read verb passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat pods.txt | xargs -I{} kubectl get pod {}"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-221",
+      "name": "Bash: a deploy verb from a command substitution cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl $(printf apply) -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-222",
+      "name": "Bash: a quoted deploy verb from a command substitution cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl \"$(echo apply)\" -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-223",
+      "name": "Bash: a destroy verb from a command substitution cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terraform \"$(echo destroy)\" -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-224",
+      "name": "Bash: a helm verb from a command substitution cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm \"$(echo uninstall)\" web"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-225",
+      "name": "Bash: a deploy verb built by printf in a substitution cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl \"$(printf ap%s ly)\" -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-226",
+      "name": "Bash: a second verb word from a command substitution cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl rollout $(echo undo) deploy/web"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-227",
+      "name": "Bash: a deploy verb fed by xargs after a verbosity option cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo apply | xargs kubectl -v 2"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-228",
+      "name": "PowerShell: a function defined on the function drive, then called, is judged as each deploy program",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Item function:tfx { terraform @args }; tfx apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-229",
+      "name": "PowerShell: a function assigned through ${function:...}, then called, is judged as each deploy program",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "${function:tfx} = { terraform @args }; tfx apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-230",
+      "name": "PowerShell: a function defined through a path in a variable, then called, is judged as each deploy program",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$f='function:tfx'; Set-Item $f { terraform @args }; tfx apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-231",
+      "name": "PowerShell: an alias with a computed name on the alias drive, then called, is judged as each deploy program",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "New-Item -Path alias: -Name ('t'+'fx') -Value terraform; tfx apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-232",
+      "name": "PowerShell: a name called after a module import is judged as each deploy program",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Import-Module ./m.psm1; tfx apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-233",
+      "name": "PowerShell: an alias whose name the guard cannot read, then a call, is judged as each deploy program",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Alias -Name (Get-Content n.txt) -Value terraform; tfx apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-234",
+      "name": "PowerShell: an alias on a computed alias drive path, then called, is judged as each deploy program",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "New-Item -Path ('alias:'+'tfx') -Value terraform; tfx apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-235",
+      "name": "PowerShell: an alias whose target cannot be read makes a later unknown call be judged as each deploy program",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Alias x (Get-Content n.txt); deployit apply -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-236",
+      "name": "PowerShell: Start-Process of a deploy program is judged as the call it starts",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Start-Process kubectl -ArgumentList 'apply','-f','x.yaml'"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-237",
+      "name": "PowerShell: Start-Process of a concatenated deploy program name is judged as the call it starts",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Start-Process -FilePath ('kube'+'ctl') -ArgumentList 'apply -f x.yaml' -NoNewWindow -Wait"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-238",
+      "name": "PowerShell: Process.Start of a concatenated deploy program name is judged as the call it starts",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "[Diagnostics.Process]::Start('kube'+'ctl','apply -f x.yaml')"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-239",
+      "name": "PowerShell: Start-Process of a program the guard cannot read cannot be read, it may deploy",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Start-Process (Get-Content tool.txt) -ArgumentList 'apply','-f','x.yaml'"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-240",
+      "name": "PowerShell: Start-Process of a deploy program with arguments in a variable cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Start-Process kubectl -ArgumentList $a"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-241",
+      "name": "Bash: a database URL in a variable before a read statement passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "psql \"$DATABASE_URL\" -c \"select count(*) from orders\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-242",
+      "name": "Bash: kubectl with its context in a variable before a read verb passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl --context $CTX get pods"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-243",
+      "name": "Bash: docker with its host in a variable before a read verb passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "docker -H $DOCKER_HOST ps"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-244",
+      "name": "Bash: helm with its namespace in a variable before a read verb passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm -n $NS list"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-245",
+      "name": "Bash: a loop over namespaces reading pods passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "for ns in a b; do kubectl -n $ns get pods; done"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-246",
+      "name": "Bash: kubectl logs of a pod in a variable passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl logs $POD"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-247",
+      "name": "Bash: docker logs of a container in a variable passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "docker logs $CID"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-248",
+      "name": "Bash: dotnet test of a project in a variable passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "dotnet test $PROJ"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-249",
+      "name": "Bash: kubectl with its namespace in a variable before a read verb passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl -n $NS get pods"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-250",
+      "name": "PowerShell: kubectl with its namespace from the environment before a read verb passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "kubectl -n $env:NS get pods"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-251",
+      "name": "PowerShell: Start-Process of a deploy program read passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Start-Process kubectl -ArgumentList 'get','pods' -NoNewWindow -Wait"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-252",
+      "name": "PowerShell: docker logs of a container in a variable passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "docker logs $cid"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-253",
+      "name": "Bash: an option-shaped deploy verb from a command substitution cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "msdeploy -verb:$(echo sync) -source:package=a.zip -dest:auto"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-254",
+      "name": "Bash: a production flag built by a command substitution cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "vercel --$(echo prod)"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-255",
+      "name": "PowerShell: the start alias of Start-Process is judged as the call it starts",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "start kubectl apply,-f,x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-256",
+      "name": "PowerShell: a module-qualified Start-Process is judged as the call it starts",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Microsoft.PowerShell.Management\\Start-Process kubectl -ArgumentList 'apply','-f','x.yaml'"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-257",
+      "name": "PowerShell: Start-Process through a variable is judged as the call it starts",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$s = 'Start-Process'; & $s kubectl apply,-f,x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-258",
+      "name": "PowerShell: Start-Process with one-letter parameter prefixes is judged as the call it starts",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Start-Process -A apply,-f,x.yaml -F kubectl"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-259",
+      "name": "PowerShell: a quoted Start member of the Process type cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "[Diagnostics.Process]::'Start'('kubectl','apply -f x.yaml')"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-260",
+      "name": "PowerShell: the Process type through a [type] variable cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$t = [type]'Diagnostics.Process'; $t::Start('kubectl','apply -f x.yaml')"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-261",
+      "name": "PowerShell: the Process type in a variable cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$p = [Diagnostics.Process]; $p::Start('kubectl','apply -f x.yaml')"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-262",
+      "name": "PowerShell: a Process object started through its StartInfo cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$p = [Diagnostics.Process]::new(); $p.StartInfo.FileName = 'kubectl'; $p.StartInfo.Arguments = 'apply -f x.yaml'; $p.Start()"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-263",
+      "name": "Bash: npm start is no process start",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "npm start"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-264",
+      "name": "PowerShell: npm start is no Start-Process",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "npm start"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-265",
+      "name": "PowerShell: listing processes passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Get-Process | Select-Object -First 3"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-266",
+      "name": "PowerShell: reading the current process through the Process type passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "[Diagnostics.Process]::GetCurrentProcess().Id"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-267",
+      "name": "PowerShell: the start alias of a program that is no row program passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "start notepad"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-268",
+      "name": "Bash: a variable after a kubectl read verb passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl get pods $X"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-269",
+      "name": "Bash: docker run of an image in a variable passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "docker run --rm $IMG"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-270",
+      "name": "PowerShell: a member named Start invoked on a variable reassigned after its stopwatch is refused (fail closed)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$sw = [Diagnostics.Stopwatch]::new(); $sw = Get-Item x; $sw.Start()"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-271",
+      "name": "Bash: a namespace from a substitution assigned in the command splits into a helm verb",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "NS=$(printf 'x uninstall web'); helm -n $NS list"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-272",
+      "name": "Bash: an unquoted substitution as an option value splits into a helm verb",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm -n $(printf 'x uninstall web') list"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-273",
+      "name": "Bash: an unquoted substitution as a context value splits into a kubectl verb",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl --context $(echo 'x apply -f x.yaml')"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-274",
+      "name": "Bash: an unquoted substitution as a namespace value splits into a kubectl verb",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl -n $(echo 'x delete ns prod')"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-275",
+      "name": "Bash: a variable assigned in the command with blanks splits into a kubectl verb",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "NS='x delete ns prod'; kubectl -n $NS get pods"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-276",
+      "name": "PowerShell: an array as an option value splits into a kubectl verb",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$n = @('x','apply','-f','x.yaml'); kubectl -n $n get pods"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-277",
+      "name": "Bash: an aws verb after a global switch the guard does not list cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "aws --no-cli-pager $(echo s3) rb s3://bucket --force"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-278",
+      "name": "Bash: a gcloud verb after a global switch the guard does not list cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gcloud --no-user-output-enabled $(echo run) deploy svc --image x"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-279",
+      "name": "PowerShell: a Start member reached by a computed name on a type from GetType cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$t = (Get-Process -Id $PID).GetType(); $t::('Sta'+'rt')('kubectl','apply -f x.yaml')"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-280",
+      "name": "PowerShell: a member name in a variable on a type from GetType cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$t = (Get-Process -Id $PID).GetType(); $m = 'Sta'+'rt'; $t::$m('kubectl','apply -f x.yaml')"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-281",
+      "name": "PowerShell: an object made by Activator with computed members cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$p = [Activator]::CreateInstance((Get-Process -Id $PID).GetType()); $s = $p.('Start'+'Info'); $s.FileName = 'kubectl'; $s.Arguments = 'apply -f x.yaml'; $p.('Sta'+'rt')()"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-282",
+      "name": "PowerShell: the start alias after the dot-source operator is judged as the call it starts",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": ". start kubectl apply,-f,x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-283",
+      "name": "PowerShell: a CIM process creation is judged on its command line",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine='kubectl apply -f x.yaml'}"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-284",
+      "name": "PowerShell: a CIM process creation with a computed command line cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=('kube'+'ctl apply -f x.yaml')}"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-285",
+      "name": "PowerShell: a WMI class process creation cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "([wmiclass]'Win32_Process').Create('kube'+'ctl apply -f x.yaml')"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-286",
+      "name": "Bash: a docker service removal through a variable cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "docker service rm $X"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-287",
+      "name": "Bash: removing a container held in a variable passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "docker rm $CID"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-288",
+      "name": "Bash: removing every container listed by docker passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "docker rm -f $(docker ps -aq)"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-289",
+      "name": "Bash: creating a container from an image in a variable passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "docker create --name x $IMG"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-290",
+      "name": "Bash: a namespace from the environment before a read verb still passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl -n $NS get pods"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-291",
+      "name": "Bash: a quoted substitution as an option value does not split",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm -n \"$NS\" list"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-292",
+      "name": "Bash: gcloud describe of an instance in a variable passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gcloud compute instances describe $VM"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-293",
+      "name": "Bash: gcloud config set of a project in a variable passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gcloud config set project $P"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-294",
+      "name": "Bash: gcloud get-credentials of a cluster in a variable passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gcloud container clusters get-credentials $C"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-295",
+      "name": "Bash: an az login with credentials from the environment passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "az login --service-principal -u $ID -p $SECRET --tenant $T"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-296",
+      "name": "Bash: an az upload with its file from the environment passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "az storage blob upload -f $FILE -c $C -n x"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-297",
+      "name": "Bash: vercel with its token from the environment passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "vercel --token $VERCEL_TOKEN"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-298",
+      "name": "PowerShell: a stopwatch assigned in the command and started passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$sw = [Diagnostics.Stopwatch]::new(); $sw.Start()"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-299",
+      "name": "PowerShell: listing processes through CIM passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Get-CimInstance Win32_Process | Select-Object -First 3"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-300",
+      "name": "PowerShell: reading a type name passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$x = 1; $x.GetType().FullName"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-301",
+      "name": "PowerShell: a quoted JSON key read passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$j = Get-Content package.json | ConvertFrom-Json; $j.scripts.'build:prod'"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-302",
+      "name": "PowerShell: a quoted property read on an expression passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "(Get-Content package.json | ConvertFrom-Json).'dev-dependencies'"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-303",
+      "name": "PowerShell: a dynamic property read inside a string passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$h = @{a=1}; foreach ($k in $h.Keys) { \"$k = $($h.$k)\" }"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-304",
+      "name": "PowerShell: a type literal cast from a string passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "[type]'string'"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-305",
+      "name": "PowerShell: a property read by a name in a variable passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$name = 'Count'; $o = @(1); $o.$name"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-306",
+      "name": "Bash: a dry run over files from a glob passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "for f in *.yaml; do kubectl apply --dry-run=client -f $f; done"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-307",
+      "name": "Bash: a namespace read from a file before a literal read verb passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl -n $(cat ns.txt) get pods"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-308",
+      "name": "PowerShell: a process type and a start member reached through cmdlets by computed names cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$p = New-Object -TypeName ('System.Diagnostics.Pro'+'cess'); $s = $p | Select-Object -ExpandProperty ('Start'+'Info'); $s.FileName = 'kubectl'; $s.Arguments = 'apply -f x.yaml'; $p | ForEach-Object -MemberName ('Sta'+'rt')"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-309",
+      "name": "PowerShell: a member invoked by a computed name cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$o = Get-Item x; $o.('Del'+'ete')()"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-310",
+      "name": "Bash: a namespace assigned through ${n:=...} splits into a kubectl verb",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": ": ${n:=x delete pod}; kubectl -n $n get pods"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-311",
+      "name": "Bash: a file name assigned through ${f=...} is no plain value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo ${f=delete}; kubectl apply --dry-run=client -f $f"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-312",
+      "name": "Bash: an apostrophe in a comment opens no quote for the normalised reading, so a quoted program name on the next line is still read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "# don't\nkube\"ctl\" apply -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-313",
+      "name": "PowerShell: the same, a comment holding an apostrophe before a quoted program name",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "# don't\nkube\"ctl\" apply -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-314",
+      "name": "Bash: a bypass on master closed, a lone double quote in a comment no longer hides a quoted verb on the next line (not a catcher of the comments-kept mutation)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "# \"\nterraform \"apply\" -auto-approve"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-315",
+      "name": "final review R4: kubectl's boolean --server-side right before the dry-run flag takes no value, the dry run passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply --server-side --dry-run=server -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-316",
+      "name": "final review R4: kubectl's boolean --prune right before the dry-run flag takes no value, the dry run passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply --prune --dry-run=client -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-317",
+      "name": "final review R4: kubectl's boolean --overwrite right before the dry-run flag takes no value, the dry run passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply --overwrite --dry-run=client -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-318",
+      "name": "final review R4: kubectl's boolean --all right before the dry-run flag takes no value, the dry run passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply --all --dry-run=client -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-319",
+      "name": "final review R4: kubectl's boolean --force-conflicts right before the dry-run flag takes no value, the dry run passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply --force-conflicts --dry-run=server -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-320",
+      "name": "final review R4: kubectl's boolean --now right before the dry-run flag takes no value, the dry run passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl delete pod x --now --dry-run=client"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-321",
+      "name": "final review R4: kubectl's boolean --ignore-not-found right before the dry-run flag takes no value, the dry run passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl delete -f x.yaml --ignore-not-found --dry-run=client"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-322",
+      "name": "final review R4: helm's boolean --install right before the dry-run flag takes no value, the dry run passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm upgrade rel ./chart --install --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-323",
+      "name": "final review R4: helm's boolean --reuse-values right before the dry-run flag takes no value, the dry run passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm upgrade rel ./chart --reuse-values --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-324",
+      "name": "final review R4: helm's boolean --reset-values right before the dry-run flag takes no value, the dry run passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm upgrade rel ./chart --reset-values --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-325",
+      "name": "final review R4: helm's boolean --cleanup-on-fail right before the dry-run flag takes no value, the dry run passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm upgrade rel ./chart --cleanup-on-fail --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-326",
+      "name": "final review R4: helm's boolean --skip-crds right before the dry-run flag takes no value, the dry run passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm install rel ./chart --skip-crds --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-327",
+      "name": "final review R4: helm's boolean --no-hooks right before the dry-run flag takes no value, the dry run passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm install rel ./chart --no-hooks --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-328",
+      "name": "final review R4: helm's boolean --devel right before the dry-run flag takes no value, the dry run passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm install rel ./chart --devel --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-329",
+      "name": "final review R4: helm's boolean --wait-for-jobs right before the dry-run flag takes no value, the dry run passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm install rel ./chart --wait-for-jobs --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-330",
+      "name": "final review R4: helm's boolean --dependency-update right before the dry-run flag takes no value, the dry run passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm install rel ./chart --dependency-update --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-331",
+      "name": "final review R4: PowerShell, kubectl --server-side right before the dry-run flag, the dry run passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "kubectl apply --server-side --dry-run=server -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-332",
+      "name": "final review R4: oc takes the kubectl booleans, --server-side before the dry-run flag passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "oc apply --server-side --dry-run=server -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-333",
+      "name": "final review R4: the booleans are keyed on the program, helm --install before a kubectl dry-run flag is refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply --install --dry-run=client -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-334",
+      "name": "final review R4: an option the guard does not know before the dry-run flag may take it as its value, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply --frobnicate --dry-run=client -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-335",
+      "name": "final review R4: a value-taking option right before the flag still takes it, after a boolean too, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply --server-side --field-manager --dry-run=server -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-336",
+      "name": "final review F1: a real dry run fed a quoted heredoc manifest passes, the flag is read on the command line",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply --dry-run=server -f - <<'EOF'\napiVersion: v1\nkind: ConfigMap\nEOF"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-337",
+      "name": "final review F1: a real dry run fed an unquoted heredoc that expands nothing passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply --dry-run=client -f - <<EOF\nkind: ConfigMap\nEOF"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-338",
+      "name": "final review F1: PowerShell, a single-quoted here-string piped into a real dry run passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "@'\nkind: ConfigMap\n'@ | kubectl apply --dry-run=server -f -"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-339",
+      "name": "final review F1: a dry-run flag only in the heredoc body is no dry run, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f - <<'EOF'\n# --dry-run=server\nEOF"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-340",
+      "name": "final review F1: a real apply after the dry run's heredoc is refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply --dry-run=server -f - <<'EOF'\nkind: ConfigMap\nEOF\nkubectl apply -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-341",
+      "name": "final review F1: a heredoc fed to a shell is no manifest, the apply in it is refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply --dry-run=server -f x.yaml; bash <<'EOF'\nkubectl apply -f y.yaml\nEOF"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-342",
+      "name": "final review F1: an unquoted heredoc with a substitution in it runs it, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply --dry-run=server -f - <<EOF\nname: $(kubectl apply -f y.yaml)\nEOF"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-343",
+      "name": "final review F1: a body holding a dry-run word is doubt, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply --dry-run=server -f - <<'EOF'\nnote: --dry-run=client\nEOF"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-344",
+      "name": "final review 3c: PowerShell, kubectl -n $ns get pods alone is a read and passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "kubectl -n $ns get pods"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-345",
+      "name": "final review 3c: PowerShell, an unset $ns vanishes, -n takes get and apply is the verb, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "kubectl -n $ns get apply -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-346",
+      "name": "final review: Bash, an unset $ns vanishes, -n takes get and apply is the verb, refused (a bypass on master)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl -n $ns get apply -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-347",
+      "name": "final review: Bash, kubectl -n $ns get pods stays a read when $ns may vanish (pods is no verb)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl -n $ns get pods"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-348",
+      "name": "final review 3c: PowerShell, a variable the command sets from a file may hold several words, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$ns = Get-Content ns.txt; kubectl -n $ns get pods"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-349",
+      "name": "final review 3c: PowerShell, kubectl -n $ns apply is a deploy, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "kubectl -n $ns apply -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-350",
+      "name": "final review: Bash, aws --profile $P before its command path is no shifted verb (aws reads any word there), passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "aws --profile $P sts get-caller-identity"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-351",
+      "name": "final review: Bash, helm -n $NS list stays a read when $NS may vanish",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm -n $NS list"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-352",
+      "name": "final review F1: a heredoc fed to a shell is no manifest for the dry run, even when its call is built from a variable, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply --dry-run=server -f x.yaml; bash <<'EOF'\nk=kubectl; $k apply -f y.yaml\nEOF"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-353",
+      "name": "final review F1: an unquoted heredoc whose substitution builds the call runs it, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply --dry-run=server -f - <<EOF\nname: $(k=kubectl; $k apply -f y.yaml)\nEOF"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    }
+  ]
+}

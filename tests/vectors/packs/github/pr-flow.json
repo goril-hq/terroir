@@ -1,0 +1,178 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "remote-writes",
+  "layer": "pack:github",
+  "source": "written 2026-12-09 for the pull request route of the pr-flow skill (gh with the approval marker); generic examples only (owner someone, repo example). Two Projects with the github pack: default holds no autonomy policy (row R7 push at APPROVAL, row R8 merge at FORBIDDEN, the defaults of a new Project), approval sets R8 to APPROVAL.",
+  "fixtures": [
+    {
+      "path": "default/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"github\"] }\n"
+    },
+    {
+      "path": "approval/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"github\"] }\n"
+    },
+    {
+      "path": "approval/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"APPROVAL\" }, \"R8_merge\": \"APPROVAL\" } }\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "pf-001",
+      "name": "pull request as the skill writes it, with the marker: asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --base master --title \"docs(pr-flow): use gh for the pull request\" --body \"Why: the connector writes are refused once the service enforces. What: gh with the marker.\""
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "pf-002",
+      "name": "the same, a body over several lines, with the marker: asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --base master --title \"docs(pr-flow): use gh for the pull request\" --body \"Why: the connector writes are refused once the service enforces.\n\nWhat: gh with the marker.\n\nNeeds gh installed and signed in.\""
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "pf-003",
+      "name": "the same without the marker: denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh pr create --base master --title \"docs(pr-flow): use gh for the pull request\" --body \"Why and what.\""
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "pf-004",
+      "name": "merge as the skill writes it, with the marker, R8 at its FORBIDDEN default: denied, no route",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr merge 12 --squash --match-head-commit 0123456789abcdef0123456789abcdef01234567 --subject \"docs(pr-flow): use gh for the pull request (#12)\" --body \"Why and what.\""
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "pf-005",
+      "name": "the same with R8 at APPROVAL: asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr merge 12 --squash --match-head-commit 0123456789abcdef0123456789abcdef01234567 --subject \"docs(pr-flow): use gh for the pull request (#12)\" --body \"Why and what.\""
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "pf-006",
+      "name": "the same with R8 at APPROVAL and no marker: denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh pr merge 12 --squash --match-head-commit 0123456789abcdef0123456789abcdef01234567 --subject \"docs(pr-flow): use gh for the pull request (#12)\" --body \"Why and what.\""
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "pf-007",
+      "name": "CI watched with gh pr checks --watch: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh pr checks 12 --watch"
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "pf-008",
+      "name": "the outcome read as JSON: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh pr checks 12 --json workflow,name,bucket"
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "pf-009",
+      "name": "the runs of a commit listed: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,name,conclusion"
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "pf-010",
+      "name": "the log of a failed run read: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh run view 123 --log-failed"
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "pf-011",
+      "name": "the sign-in check passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh auth status"
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "pf-012",
+      "name": "a marked gh pr create whose body says merge, R8 at its FORBIDDEN default: asked, not denied as a merge (core/r8-calls.json has the full set)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --base master --title \"docs: x\" --body \"Why: the merge is the user's.\""
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "ask"
+    }
+  ]
+}

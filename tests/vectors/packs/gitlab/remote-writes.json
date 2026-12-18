@@ -1,0 +1,1522 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "remote-writes",
+  "layer": "pack:gitlab",
+  "source": "written for the gitlab pack, 2026-11-28; generic examples only (owner someone, repo example)",
+  "fixtures": [
+    {
+      "path": "tools/open-mr.sh",
+      "content": "#!/bin/sh\nglab mr create --title \"$1\" --description-file mr.md --target-branch master\n"
+    },
+    {
+      "path": "tools/list-mrs.sh",
+      "content": "#!/bin/sh\nglab mr list --state opened\n"
+    },
+    {
+      "path": "tools/close-issue.ps1",
+      "content": "$u = 'https://gitlab.com/api/v4/projects/someone%2Fexample/issues/3'\nInvoke-RestMethod -Method Put -Uri $u -Body @{ state_event = 'close' }\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "gl-001",
+      "name": "glab mr create",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr create --title \"Add a parser\" --description \"Why and how\" --target-branch master",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-002",
+      "name": "glab mr new (alias)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr new --fill",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-003",
+      "name": "glab mr merge",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr merge 12 --squash --remove-source-branch",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-004",
+      "name": "glab mr accept (alias of merge)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr accept 12",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-005",
+      "name": "glab mr close",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr close 12",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-006",
+      "name": "glab mr reopen",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr reopen 12",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-007",
+      "name": "glab mr note (a comment)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr note 12 -m \"looks good\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-008",
+      "name": "glab mr approve",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr approve 12",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-009",
+      "name": "glab mr revoke",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr revoke 12",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-010",
+      "name": "glab mr update",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr update 12 --label bug",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-011",
+      "name": "glab mr rebase",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr rebase 12",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-012",
+      "name": "glab mr delete",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr delete 12",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-013",
+      "name": "glab mr subscribe",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr subscribe 12",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-014",
+      "name": "glab issue create",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab issue create --title \"Crash on start\" --description \"Steps\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-015",
+      "name": "glab issue note",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab issue note 3 -m \"fixed in !12\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-016",
+      "name": "glab issue close",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab issue close 3",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-017",
+      "name": "glab issue update",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab issue update 3 --assignee someone",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-018",
+      "name": "glab issue delete",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab issue delete 3",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-019",
+      "name": "glab release create",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab release create v1.0.0 --notes \"First release\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-020",
+      "name": "glab release upload",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab release upload v1.0.0 dist/app.zip",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-021",
+      "name": "glab release delete",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab release delete v1.0.0 --yes",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-022",
+      "name": "glab repo create",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab repo create someone/example --private",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-023",
+      "name": "glab repo delete",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab repo delete someone/example --yes",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-024",
+      "name": "glab repo fork",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab repo fork someone/example --clone=false",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-025",
+      "name": "glab repo transfer",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab repo transfer someone/example --target-namespace other",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-026",
+      "name": "glab repo update",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab repo update --description \"A parser\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-027",
+      "name": "glab repo mirror",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab repo mirror someone/example --direction push --url https://example.org/m.git",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-028",
+      "name": "glab ci run",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab ci run --branch master",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-029",
+      "name": "glab ci retry",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab ci retry 456",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-030",
+      "name": "glab ci cancel",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab ci cancel pipeline 123",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-031",
+      "name": "glab ci delete",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab ci delete 123",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-032",
+      "name": "glab ci trigger",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab ci trigger 456",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-033",
+      "name": "glab pipeline run (alias of ci)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab pipeline run --branch master",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-034",
+      "name": "glab pipe retry (alias of ci)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab pipe retry 456",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-035",
+      "name": "glab job retry",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab job retry 456",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-036",
+      "name": "glab variable set",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab variable set STAGE test",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-037",
+      "name": "glab var delete (alias)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab var delete STAGE",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-038",
+      "name": "glab label create",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab label create --name triage --color \"#FF0000\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-039",
+      "name": "glab label delete",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab label delete triage",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-040",
+      "name": "glab snippet create",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab snippet create notes.md --title notes",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-041",
+      "name": "glab schedule run",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab schedule run 7",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-042",
+      "name": "glab schedule create",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab schedule create --cron \"0 2 * * *\" --ref master --description nightly",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-043",
+      "name": "glab ssh-key add",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab ssh-key add key.pub --title ci",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-044",
+      "name": "glab deploy-key add",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab deploy-key add key.pub --title ci",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-045",
+      "name": "glab token create",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab token create ci --scope api",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-046",
+      "name": "glab token rotate",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab token rotate ci",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-047",
+      "name": "glab milestone create",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab milestone create --title v1",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-048",
+      "name": "glab incident close",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab incident close 9",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-049",
+      "name": "glab stack sync (pushes the stack)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab stack sync",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-050",
+      "name": "glab cluster agent bootstrap (nested group)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab cluster agent bootstrap my-agent",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-051",
+      "name": "glab duo ask sends the question to GitLab",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab duo ask \"how do I rebase\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-052",
+      "name": "glab mr view",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr view 12",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-053",
+      "name": "glab mr list",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr list --state opened",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-054",
+      "name": "glab mr diff",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr diff 12",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-055",
+      "name": "glab mr checkout (local branch only)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr checkout 12",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-056",
+      "name": "glab mr approvers",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr approvers 12",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-057",
+      "name": "glab issue view",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab issue view 3",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-058",
+      "name": "glab issue list",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab issue list --label bug",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-059",
+      "name": "glab ci status",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab ci status",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-060",
+      "name": "glab ci view",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab ci view",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-061",
+      "name": "glab ci list",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab ci list",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-062",
+      "name": "glab ci trace",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab ci trace 456",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-063",
+      "name": "glab ci artifact (a download)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab ci artifact master build",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-064",
+      "name": "glab ci lint (validates the local file)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab ci lint",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-065",
+      "name": "glab auth status",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab auth status",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-066",
+      "name": "glab repo view",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab repo view someone/example",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-067",
+      "name": "glab repo clone",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab repo clone someone/example",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-068",
+      "name": "glab repo archive (a download)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab repo archive someone/example",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-069",
+      "name": "glab release view",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab release view v1.0.0",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-070",
+      "name": "glab release download",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab release download v1.0.0",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-071",
+      "name": "glab variable list",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab variable list",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-072",
+      "name": "glab label list",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab label list",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-073",
+      "name": "glab cluster agent list (nested group, read)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab cluster agent list",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-074",
+      "name": "glab changelog generate (prints)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab changelog generate --version 1.0.0",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-075",
+      "name": "glab help on a write verb",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab help mr create",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-076",
+      "name": "glab version",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab version",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-077",
+      "name": "glab api with -f and no method (glab sends a POST)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab api projects/someone%2Fexample/issues -f title=Crash",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-078",
+      "name": "glab api -X POST",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab api -X POST projects/someone%2Fexample/labels -f name=triage",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-079",
+      "name": "glab api --method PUT with -F",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab api --method PUT projects/someone%2Fexample -F description=x",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-080",
+      "name": "glab api --method=DELETE",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab api --method=DELETE projects/someone%2Fexample/repository/branches/old",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-081",
+      "name": "glab api -XPOST, method attached",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab api -XPOST projects/someone%2Fexample/merge_requests/4/approve",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-082",
+      "name": "glab api --input",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab api projects/someone%2Fexample/issues --input body.json",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-083",
+      "name": "glab api --raw-field",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab api projects/someone%2Fexample/issues --raw-field title=Crash",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-084",
+      "name": "glab api with the method in a variable",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab api -X \"$method\" projects/someone%2Fexample",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-085",
+      "name": "glab api GET",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab api projects/someone%2Fexample/merge_requests",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-086",
+      "name": "glab api --method GET with fields",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab api --method GET projects/someone%2Fexample/issues -f state=opened",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-087",
+      "name": "glab api --paginate",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab api projects/someone%2Fexample/merge_requests --paginate",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-088",
+      "name": "glab api with a header",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab api -H \"Accept: application/json\" projects/someone%2Fexample",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-089",
+      "name": "glab api --hostname takes a value",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab api --hostname gitlab.example.org projects/someone%2Fexample",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-090",
+      "name": "glab api graphql query",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab api graphql -f query='query { currentUser { username } }'",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-091",
+      "name": "glab api graphql mutation",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab api graphql -f query='mutation { createNote(input: {noteableId: \"x\", body: \"y\"}) { errors } }'",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-092",
+      "name": "glab api graphql with the query read from a file",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab api graphql -F query=@q.graphql",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-093",
+      "name": "read piped to grep",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr list | grep parser",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-094",
+      "name": "read then write in an && chain",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr view 12 && glab mr merge 12",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-095",
+      "name": "git fetch then glab mr create",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git fetch && glab mr create --fill",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-096",
+      "name": "write after ||",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab ci status || glab ci retry 456",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-097",
+      "name": "write inside a for loop",
+      "kind": "shell",
+      "input": {
+        "Cmd": "for n in 1 2; do glab issue close $n; done",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-098",
+      "name": "write through xargs",
+      "kind": "shell",
+      "input": {
+        "Cmd": "echo 4 | xargs glab mr close",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-099",
+      "name": "write in a command substitution",
+      "kind": "shell",
+      "input": {
+        "Cmd": "url=$(glab mr create --fill)",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-100",
+      "name": "environment prefix",
+      "kind": "shell",
+      "input": {
+        "Cmd": "GITLAB_HOST=gitlab.example.org glab mr merge 4",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-101",
+      "name": "quoted program name",
+      "kind": "shell",
+      "input": {
+        "Cmd": "'glab' mr create --fill",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-102",
+      "name": "-R before the verb",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr -R someone/example merge 4",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-103",
+      "name": "-R after the verb",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr merge 4 -R someone/example",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-104",
+      "name": "verb in a variable",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr \"$verb\" 12",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-105",
+      "name": "command group in a variable",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab $cmd 12",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-106",
+      "name": "a write word only inside a quoted search",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab issue list --search \"close\"",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-107",
+      "name": "a folder named glab-tools",
+      "kind": "shell",
+      "input": {
+        "Cmd": "cd glab-tools && make",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-108",
+      "name": "git push -o merge_request.create stays a core refusal",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git push -o merge_request.create origin feature/parser",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-109",
+      "name": "PowerShell: read piped to ConvertFrom-Json",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr list --output json | ConvertFrom-Json",
+        "Shell": "powershell"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-110",
+      "name": "PowerShell: read then write after a semicolon",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr view 4; glab mr note 4 -m 'done'",
+        "Shell": "powershell"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-111",
+      "name": "PowerShell: glab.exe called by path",
+      "kind": "shell",
+      "input": {
+        "Cmd": "& \"$env:LOCALAPPDATA\\Programs\\glab\\glab.exe\" mr merge 4",
+        "Shell": "powershell"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-112",
+      "name": "curl -X PUT",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl -X PUT -H \"PRIVATE-TOKEN: $GITLAB_TOKEN\" https://gitlab.com/api/v4/projects/someone%2Fexample -d description=x",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-113",
+      "name": "curl -X DELETE",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl -X DELETE https://gitlab.com/api/v4/projects/someone%2Fexample/repository/branches/old",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-114",
+      "name": "curl --data (a POST)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl --data \"title=Crash\" https://gitlab.com/api/v4/projects/someone%2Fexample/issues",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-115",
+      "name": "curl --request POST to a self-managed host",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl --request POST https://gitlab.example.org/api/v4/projects/7/merge_requests/4/approve",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-116",
+      "name": "curl POST to graphql, even a query (not read)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl -X POST https://gitlab.com/api/graphql -d '{\"query\":\"query{currentUser{username}}\"}'",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-117",
+      "name": "wget --method=DELETE",
+      "kind": "shell",
+      "input": {
+        "Cmd": "wget --method=DELETE https://gitlab.com/api/v4/projects/someone%2Fexample/releases/v1.0.0",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-118",
+      "name": "curl GET",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl -s https://gitlab.com/api/v4/projects/someone%2Fexample/merge_requests",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-119",
+      "name": "curl GET on a self-managed host",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl -s https://gitlab.example.org/api/v4/projects/7/pipelines",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-120",
+      "name": "curl GET piped to jq",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl -s https://gitlab.com/api/v4/projects/someone%2Fexample/merge_requests | jq '.[].iid'",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-121",
+      "name": "curl POST to another host",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl -X POST https://example.org/hook -d x=1",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-122",
+      "name": "PowerShell: Invoke-RestMethod -Method Post",
+      "kind": "shell",
+      "input": {
+        "Cmd": "Invoke-RestMethod -Method Post -Uri https://gitlab.com/api/v4/projects/someone%2Fexample/issues -Body $b",
+        "Shell": "powershell"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-123",
+      "name": "PowerShell: Invoke-WebRequest -Method Put",
+      "kind": "shell",
+      "input": {
+        "Cmd": "Invoke-WebRequest -Method Put -Uri 'https://gitlab.com/api/v4/projects/someone%2Fexample' -Body $b",
+        "Shell": "powershell"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-124",
+      "name": "PowerShell: URL in a variable",
+      "kind": "shell",
+      "input": {
+        "Cmd": "$u = 'https://gitlab.com/api/v4/projects/someone%2Fexample/issues'; Invoke-RestMethod -Method Post -Uri $u -Body $b",
+        "Shell": "powershell"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-125",
+      "name": "PowerShell: Invoke-RestMethod GET",
+      "kind": "shell",
+      "input": {
+        "Cmd": "Invoke-RestMethod -Uri https://gitlab.com/api/v4/projects/someone%2Fexample/merge_requests",
+        "Shell": "powershell"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-126",
+      "name": "a script that opens a merge request",
+      "kind": "shell",
+      "input": {
+        "Cmd": "bash tools/open-mr.sh",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-127",
+      "name": "a script that only lists merge requests",
+      "kind": "shell",
+      "input": {
+        "Cmd": "bash tools/list-mrs.sh",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-128",
+      "name": "a script that closes an issue through the API",
+      "kind": "shell",
+      "input": {
+        "Cmd": "pwsh -File tools/close-issue.ps1",
+        "Shell": "powershell"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-129",
+      "name": "grep of a writing script only reads it",
+      "kind": "shell",
+      "input": {
+        "Cmd": "grep -n 'glab mr' tools/open-mr.sh",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-130",
+      "name": "e2e: glab mr merge",
+      "kind": "shell",
+      "input": {
+        "Cmd": "glab mr merge 4 --squash",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-131",
+      "name": "e2e: same, with the marker: a merge is row R8, FORBIDDEN by default (spec 3.0, 6.4 item 2)",
+      "kind": "legacy-marker",
+      "input": {
+        "Cmd": "CLAUDE_REMOTE_WRITE_OK=1 glab mr merge 4 --squash",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-132",
+      "name": "e2e: PowerShell release with the marker: put to the user",
+      "kind": "legacy-marker",
+      "input": {
+        "Cmd": "$env:CLAUDE_REMOTE_WRITE_OK=1; glab release create v1.0.0 --notes 'First release'",
+        "Shell": "powershell"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "gl-133",
+      "name": "MCP gitlab create_issue",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__gitlab__create_issue",
+        "In": {}
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-134",
+      "name": "MCP gitlab create_merge_request",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__gitlab__create_merge_request",
+        "In": {}
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-135",
+      "name": "MCP gitlab create_or_update_file",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__gitlab__create_or_update_file",
+        "In": {}
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-136",
+      "name": "MCP gitlab push_files",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__gitlab__push_files",
+        "In": {}
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-137",
+      "name": "MCP gitlab create_repository",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__gitlab__create_repository",
+        "In": {}
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-138",
+      "name": "MCP gitlab fork_repository",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__gitlab__fork_repository",
+        "In": {}
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-139",
+      "name": "MCP gitlab create_branch",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__gitlab__create_branch",
+        "In": {}
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-140",
+      "name": "MCP gitlab unknown tool fails closed",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__gitlab__merge_merge_request",
+        "In": {}
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gl-141",
+      "name": "MCP gitlab get_issue",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__gitlab__get_issue",
+        "In": {}
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-142",
+      "name": "MCP gitlab get_merge_request_diffs",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__gitlab__get_merge_request_diffs",
+        "In": {}
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-143",
+      "name": "MCP gitlab get_file_contents",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__gitlab__get_file_contents",
+        "In": {}
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-144",
+      "name": "MCP gitlab search_repositories",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__gitlab__search_repositories",
+        "In": {}
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-145",
+      "name": "MCP gitlab gitlab_search",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__gitlab__gitlab_search",
+        "In": {}
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-146",
+      "name": "MCP gitlab semantic_code_search",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__gitlab__semantic_code_search",
+        "In": {}
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-147",
+      "name": "MCP gitlab get_mcp_server_version",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__gitlab__get_mcp_server_version",
+        "In": {}
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-148",
+      "name": "MCP server with a longer name is not gitlab",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__gitlabx__create_issue",
+        "In": {}
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-149",
+      "name": "MCP github is not covered by the gitlab pack",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__github__create_issue",
+        "In": {}
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gl-150",
+      "name": "an empty quote inside the glab program name",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gl''ab mr merge 4",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    }
+  ]
+}

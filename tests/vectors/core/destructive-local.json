@@ -1,0 +1,399 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "destructive-local",
+  "layer": "core",
+  "source": "written 2026-11-28; thresholds measured on 48,804 real calls of the first Project (what git can undo passes)",
+  "fixtures": [],
+  "vectors": [
+    {
+      "id": "dl-001",
+      "name": "reset --hard",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git reset --hard origin/master"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dl-002",
+      "name": "reset --hard in another checkout",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C repos/app reset --hard HEAD~1"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dl-003",
+      "name": "restore the whole tree",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git restore ."
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dl-004",
+      "name": "restore the whole tree, worktree only after --staged",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git restore --staged --worktree ."
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dl-005",
+      "name": "checkout -- .",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git checkout -- ."
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dl-006",
+      "name": "checkout --force",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git checkout -f master"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dl-007",
+      "name": "clean -xdf",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git clean -xdf -- '**/bin' '**/obj'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dl-008",
+      "name": "clean --force",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git clean --force -d"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dl-009",
+      "name": "worktree remove --force",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git worktree remove --force ../app-4605"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dl-010",
+      "name": "stash drop",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git stash drop stash@{0}"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dl-011",
+      "name": "stash clear",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git stash clear"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dl-012",
+      "name": "reflog expire",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git reflog expire --expire=now --all"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dl-013",
+      "name": "gc --prune=now",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git gc --prune=now"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dl-014",
+      "name": "update-ref -d of a backup ref",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git update-ref -d refs/original/refs/heads/master"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dl-015",
+      "name": "filter-branch",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git filter-branch --msg-filter \"sed s/x/y/\" HEAD~3..HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dl-016",
+      "name": "filter-branch behind bash -c",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "bash -c 'git filter-branch --tree-filter true HEAD'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dl-017",
+      "name": "rm -rf .git/refs/original",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "rm -rf .git/refs/original"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dl-018",
+      "name": "rm -rf of the home folder",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "rm -rf ~"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dl-019",
+      "name": "Remove-Item -Recurse of .git",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Remove-Item -Recurse -Force .git"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "dl-020",
+      "name": "a reset --hard only named in a note",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo 'never git reset --hard here' >> notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dl-021",
+      "name": "branch -D (the reflog keeps it)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git branch -D feature/old"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dl-022",
+      "name": "reset --soft",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git reset --soft HEAD~1"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dl-023",
+      "name": "reset of the index",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git reset -- src/a.cs"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dl-024",
+      "name": "restore one file",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git restore src/a.cs"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dl-025",
+      "name": "restore --staged of the whole tree",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git restore --staged ."
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dl-026",
+      "name": "clean -n (a preview)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git clean -n -d"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dl-027",
+      "name": "worktree remove without --force",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git worktree remove ../app-4605"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dl-028",
+      "name": "stash pop",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git stash pop"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dl-029",
+      "name": "rm -rf of build output",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "rm -rf bin obj"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dl-030",
+      "name": "rm -rf of a .github folder is not .git",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "rm -rf .github/old"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    }
+  ]
+}

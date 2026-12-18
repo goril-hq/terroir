@@ -1,0 +1,169 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "remote-writes",
+  "layer": "core",
+  "source": "written 2026-11-29 for spec 3.0 \u00a76.4 item 2: a FORBIDDEN action is denied with no route, a marker included; R8 (merge, pull request completion, check-in) read from the Project's autonomy policy",
+  "fixtures": [
+    {
+      "path": "forbidden/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"] }\n"
+    },
+    {
+      "path": "forbidden/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"APPROVAL\" }, \"R8_merge\": \"FORBIDDEN\" } }\n"
+    },
+    {
+      "path": "approval/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"] }\n"
+    },
+    {
+      "path": "approval/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"APPROVAL\" }, \"R8_merge\": \"APPROVAL\" } }\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "r8-001",
+      "name": "R8 FORBIDDEN: a marked gh pr merge is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr merge 4 --squash"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8-002",
+      "name": "R8 FORBIDDEN: a marked glab mr merge is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 glab mr merge 4"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8-003",
+      "name": "R8 FORBIDDEN: a marked TFVC check-in is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 tf checkin /noprompt"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8-004",
+      "name": "R8 FORBIDDEN: a marked merge through the GitHub API is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 curl -X PUT https://api.github.com/repos/someone/example/pulls/4/merge"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8-005",
+      "name": "R8 FORBIDDEN: a marked az pull request completion is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 az repos pr update --id 4 --status completed"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8-006",
+      "name": "R7 APPROVAL in the same Project: a marked push is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git push origin feature/x"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8-007",
+      "name": "R7 APPROVAL in the same Project: a marked pull request creation is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --fill"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8-008",
+      "name": "R8 APPROVAL: a marked gh pr merge is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr merge 4 --squash"
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8-009",
+      "name": "R8 APPROVAL: a marked TFVC check-in is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 tf checkin /noprompt"
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8-010",
+      "name": "no Project: the default R8 FORBIDDEN holds",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr merge 4 --squash"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8-011",
+      "name": "an unmarked merge is denied everywhere",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh pr merge 4 --squash"
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "deny"
+    }
+  ]
+}

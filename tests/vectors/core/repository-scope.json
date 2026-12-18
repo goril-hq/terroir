@@ -1,0 +1,633 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "autonomy",
+  "layer": "core",
+  "source": "written 2026-11-29 for spec 3.0 POL-05 and R13: a write to a repository outside the authorized list (B01) or to a read-only one is denied with no route, the marker included; AUTONOMOUS passes only inside B01, so with no list, or a target that cannot be told (several remotes, cd, -C, insteadOf), the write stays gated",
+  "fixtures": [
+    {
+      "path": "twin/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }, { \"name\": \"docs\", \"url\": \"https://example.org/someone/docs\", \"access\": \"read-only\" }, { \"name\": \"local\", \"url\": null }] }\n"
+    },
+    {
+      "path": "twin/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" }, \"R8_merge\": \"AUTONOMOUS\" } }\n"
+    },
+    {
+      "path": "twin/.git/config",
+      "content": "[core]\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n[remote \"fork\"]\n\turl = https://example.org/other/example.git\n[remote \"docs\"]\n\turl = https://example.org/someone/docs.git\n"
+    },
+    {
+      "path": "single/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }, { \"name\": \"docs\", \"url\": \"https://example.org/someone/docs\", \"access\": \"read-only\" }, { \"name\": \"local\", \"url\": null }] }\n"
+    },
+    {
+      "path": "single/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" }, \"R8_merge\": \"AUTONOMOUS\" } }\n"
+    },
+    {
+      "path": "single/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "noscope/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"] }\n"
+    },
+    {
+      "path": "noscope/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" }, \"R8_merge\": \"AUTONOMOUS\" } }\n"
+    },
+    {
+      "path": "noscope/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "approval/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }, { \"name\": \"docs\", \"url\": \"https://example.org/someone/docs\", \"access\": \"read-only\" }, { \"name\": \"local\", \"url\": null }] }\n"
+    },
+    {
+      "path": "approval/.git/config",
+      "content": "[core]\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n[remote \"fork\"]\n\turl = https://example.org/other/example.git\n[remote \"docs\"]\n\turl = https://example.org/someone/docs.git\n"
+    },
+    {
+      "path": "insteadof/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }, { \"name\": \"docs\", \"url\": \"https://example.org/someone/docs\", \"access\": \"read-only\" }, { \"name\": \"local\", \"url\": null }] }\n"
+    },
+    {
+      "path": "insteadof/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" }, \"R8_merge\": \"AUTONOMOUS\" } }\n"
+    },
+    {
+      "path": "insteadof/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n[url \"https://example.org/other/\"]\n\tinsteadOf = git@example.org:someone/\n"
+    },
+    {
+      "path": "pushurl/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }, { \"name\": \"docs\", \"url\": \"https://example.org/someone/docs\", \"access\": \"read-only\" }, { \"name\": \"local\", \"url\": null }] }\n"
+    },
+    {
+      "path": "pushurl/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" }, \"R8_merge\": \"AUTONOMOUS\" } }\n"
+    },
+    {
+      "path": "pushurl/.git/config",
+      "content": "[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tpushurl = https://example.org/other/example.git\n"
+    },
+    {
+      "path": "ado-ssh/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://dev.azure.com/someone/example/_git/example\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "ado-ssh/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" }, \"R8_merge\": \"AUTONOMOUS\" } }\n"
+    },
+    {
+      "path": "ado-ssh/.git/config",
+      "content": "[remote \"origin\"]\n\turl = ssh.dev.azure.com:v3/someone/example/example\n"
+    },
+    {
+      "path": "https-user/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }, { \"name\": \"docs\", \"url\": \"https://example.org/someone/docs\", \"access\": \"read-only\" }, { \"name\": \"local\", \"url\": null }] }\n"
+    },
+    {
+      "path": "https-user/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" }, \"R8_merge\": \"AUTONOMOUS\" } }\n"
+    },
+    {
+      "path": "https-user/.git/config",
+      "content": "[remote \"origin\"]\n\turl = https://someone@example.org/someone/example.git\n"
+    },
+    {
+      "path": "ado-old/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://dev.azure.com/someone/example/_git/example\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "ado-old/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" }, \"R8_merge\": \"AUTONOMOUS\" } }\n"
+    },
+    {
+      "path": "ado-old/.git/config",
+      "content": "[remote \"origin\"]\n\turl = https://someone.visualstudio.com/DefaultCollection/example/_git/example\n"
+    },
+    {
+      "path": "main/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }, { \"name\": \"docs\", \"url\": \"https://example.org/someone/docs\", \"access\": \"read-only\" }, { \"name\": \"local\", \"url\": null }] }\n"
+    },
+    {
+      "path": "main/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" }, \"R8_merge\": \"AUTONOMOUS\" } }\n"
+    },
+    {
+      "path": "main/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "unrecorded/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"], \"repositories\": [{ \"name\": \"example\", \"path\": \".\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "unrecorded/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" }, \"R8_merge\": \"AUTONOMOUS\" } }\n"
+    },
+    {
+      "path": "unrecorded/.git/config",
+      "content": "[core]\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n[remote \"fork\"]\n\turl = https://example.org/other/example.git\n[remote \"docs\"]\n\turl = https://example.org/someone/docs.git\n"
+    },
+    {
+      "path": "main/wt/.git",
+      "content": "gitdir: ../.git/worktrees/wt\n"
+    },
+    {
+      "path": "main/.git/worktrees/wt/commondir",
+      "content": "../..\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "rs-001",
+      "name": "AUTONOMOUS inside B01: a push to an authorized remote passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\twin"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-002",
+      "name": "R13: a push to a remote outside B01 is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push fork feat/x"
+        },
+        "Cwd": "{fixture-root}\\twin"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-003",
+      "name": "R13: a marked push outside B01 is still denied, no route",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git push fork feat/x"
+        },
+        "Cwd": "{fixture-root}\\twin"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-004",
+      "name": "R13: a push to a URL outside B01 is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push https://example.org/other/example.git main"
+        },
+        "Cwd": "{fixture-root}\\twin"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-005",
+      "name": "R13: a push to a read-only repository is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push docs main"
+        },
+        "Cwd": "{fixture-root}\\twin"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-006",
+      "name": "several remotes and none named: the target cannot be told, the push stays gated",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push"
+        },
+        "Cwd": "{fixture-root}\\twin"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-007",
+      "name": "gh with several remotes and no -R: the target cannot be told, stays gated",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh pr create --title t --body b"
+        },
+        "Cwd": "{fixture-root}\\twin"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-008",
+      "name": "gh -R an authorized repository passes at AUTONOMOUS",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh pr create -R someone/example --title t --body b"
+        },
+        "Cwd": "{fixture-root}\\twin"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-009",
+      "name": "R13: gh -R a repository outside B01 is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh pr create -R other/example --title t --body b"
+        },
+        "Cwd": "{fixture-root}\\twin"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-010",
+      "name": "R13: a marked merge outside B01 is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr merge 4 -R other/example --squash"
+        },
+        "Cwd": "{fixture-root}\\twin"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-011",
+      "name": "a cd before the push: the repository cannot be told, stays gated",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cd ../elsewhere && git push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\twin"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-012",
+      "name": "git -C: the repository cannot be told, stays gated",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C ../elsewhere push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\twin"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-013",
+      "name": "reads from a remote outside B01 pass",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status && git fetch fork && git log fork/main -3"
+        },
+        "Cwd": "{fixture-root}\\twin"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-014",
+      "name": "a gh read of a repository outside B01 passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh pr list -R other/example --state open"
+        },
+        "Cwd": "{fixture-root}\\twin"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-015",
+      "name": "a gh api read of a repository outside B01 passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh api repos/other/example/pulls"
+        },
+        "Cwd": "{fixture-root}\\twin"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-016",
+      "name": "one remote, authorized: a push with no remote named passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push"
+        },
+        "Cwd": "{fixture-root}\\single"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-017",
+      "name": "one remote, authorized: gh with no -R passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh pr create --title t --body b"
+        },
+        "Cwd": "{fixture-root}\\single"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-018",
+      "name": "no repositories in project.json: AUTONOMOUS does not pass (R7 is limited to authorized repositories)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\noscope"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-019",
+      "name": "no repositories in project.json: a marked push is asked, as before",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\noscope"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rs-020",
+      "name": "no repositories in project.json: R8 AUTONOMOUS does not pass a check-in either",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "tf checkin /comment:\"x\" /noprompt"
+        },
+        "Cwd": "{fixture-root}\\noscope"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-021",
+      "name": "R8 AUTONOMOUS with a repository list: a check-in passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "tf checkin /comment:\"x\" /noprompt"
+        },
+        "Cwd": "{fixture-root}\\twin"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-022",
+      "name": "R7 APPROVAL inside B01: denied with a route, as before",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-023",
+      "name": "R7 APPROVAL inside B01: a marked push is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rs-024",
+      "name": "R7 APPROVAL, outside B01: R13 denies the marked push",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git push fork feat/x"
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-025",
+      "name": "a url.insteadOf rewrite in the config: the target cannot be told, stays gated",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\insteadof"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-026",
+      "name": "R13: a pushurl outside B01 wins over the authorized url",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\pushurl"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-027",
+      "name": "the Azure DevOps SSH form of an authorized URL passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\ado-ssh"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-028",
+      "name": "a URL with a user name passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\https-user"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-029",
+      "name": "the visualstudio.com form of an authorized URL passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\ado-old"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-030",
+      "name": "MCP pull request in an authorized repository passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado__repo_create_pull_request",
+        "In": {
+          "repositoryId": "example",
+          "sourceRefName": "refs/heads/x",
+          "targetRefName": "refs/heads/main",
+          "title": "t"
+        },
+        "Cwd": "{fixture-root}\\ado-ssh"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-031",
+      "name": "MCP pull request in another repository stays gated",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado__repo_create_pull_request",
+        "In": {
+          "repositoryId": "other",
+          "sourceRefName": "refs/heads/x",
+          "targetRefName": "refs/heads/main",
+          "title": "t"
+        },
+        "Cwd": "{fixture-root}\\ado-ssh"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-032",
+      "name": "a worktree reads the main repository config",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\main\\wt"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-033",
+      "name": "a listed repository with no URL recorded: an unmatched target is unknown, a marked push is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\unrecorded"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rs-034",
+      "name": "a listed repository with no URL recorded: even another remote cannot be proven outside",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git push fork feat/x"
+        },
+        "Cwd": "{fixture-root}\\unrecorded"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rs-035",
+      "name": "a listed repository with no URL recorded: AUTONOMOUS does not pass an unknown target",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\unrecorded"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-036",
+      "name": "a remote word holding a space is not a remote: unknown, not R13",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git push 'https://example.org/other/x.git main' feat/x"
+        },
+        "Cwd": "{fixture-root}\\twin"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rs-037",
+      "name": "a remote held in a substitution: unknown, not R13",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git push \"$(cat remote.txt)\" feat/x"
+        },
+        "Cwd": "{fixture-root}\\twin"
+      },
+      "expect": "ask"
+    }
+  ]
+}

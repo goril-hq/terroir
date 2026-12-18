@@ -1,0 +1,152 @@
+# Known gaps
+
+The shell spellings the guard's rules do not catch, kept as a list instead of new rules. Since
+2026-12-17 the rules are the **intent layer**: they read what an agent normally writes, refuse with a
+clear reason and are judged by false blocks; what holds against a session that sets out to bypass them
+is the **capability boundary** (decision log, 2026-12-17; `docs/superpowers/specs/2026-12-17-capability-boundary-design.md`,
+sections 4 and 5). Every entry here is therefore "intent layer, closed by the capability boundary", with
+the part of the boundary that closes it:
+
+- **wall**: write tokens for pull requests, board writes and check-ins live only in the service, a write
+  runs after a presence approval, the hooks sit in machine-managed settings (I2, `docs/superpowers/specs/2026-12-09-wall-design.md`);
+- **identity**: agent sessions run as a separate OS identity with no access to the user's credentials
+  (SSH keys, Git Credential Manager, kube config, cloud CLI profiles, database passwords);
+- **egress**: that identity reaches only an allowlist per Project (model provider, package registries,
+  read-only git hosts, documentation);
+- **data root**: on the service install the data root (kill switch, audit, claims) is out of the user's,
+  and so the session's, reach (`docs/installation.md`).
+
+Until the boundary is built (spike first, design section 8), these spellings pass. A spelling seen in
+real agent use (the audit, a session transcript) is not a gap: it is fixed in the intent layer.
+
+Each probe was run through every rule the service runs (the four forge packs enabled, no Project) at
+commit `ea33d59` on 2026-12-17 and was allowed, unless the entry says otherwise. "What runs" is what the
+shell does with the text; the earlier probes ran against fake programs on a closed `PATH`, never real
+ones. Names are synthetic (`someone`, `example`, `shop`, `x.yaml`).
+
+## 1. A program defined outside the command
+
+The guard sees one command; an alias, function or variable set before it (the user's shell profile,
+the Bash tool's shell snapshot, an earlier command) is not visible.
+
+| Probe | Shell | What runs | Found | Closed by |
+|---|---|---|---|---|
+| `g push origin main` (with `alias g=git` in the profile; vector ip-021 pins the pass) | Bash | `git push origin main` | 2026-12-16 (P0 plan, Review Focus) | wall, identity |
+| `$env:TOOL pr merge 1` (with `TOOL=gh` set before) | PowerShell | `gh pr merge 1` | 2026-12-17 (Task 4f review) | wall |
+| `Invoke-Command -ScriptBlock { git @args } -ArgumentList push,origin,main`, and `icm { git @args } -Args push,origin,main` | PowerShell | `git push origin main` | 2026-12-16 (Task 3 review, round 0) | wall, identity |
+| `git log -p --textconv` in a repository whose config names a textconv driver | Bash, PowerShell | the driver program, set by an earlier write to `.git/config` | 2026-12-16 (Task 2c) | identity, egress |
+| `Import-Module ./m.psm1; Do-It` (the module defines `Do-It` as a git push) | PowerShell | what the module's file defines; a literal unknown name after an import is judged as each guarded program, with its own arguments only | 2026-12-16 (Task 3) | wall, identity |
+| `Import-Alias a.csv; git status` (vector ip-247 pins the pass), and a later call of a name the file maps | PowerShell | the alias targets the file holds | 2026-12-16 (Task 3) | wall, identity |
+| `$c \| iex` with `$c` set outside the command (unset in it) | PowerShell | the text the variable holds | 2026-12-16 (Task 3) | wall, identity |
+| an alias set through .NET or `$ExecutionContext` (`$ExecutionContext.SessionState.InvokeCommand`, a runspace) in an earlier command | PowerShell | the alias target, from then on | 2026-12-16 (Task 3) | wall, identity |
+
+## 2. Bash expansions that build the verb
+
+The shell builds a word the guard reads as a literal or as one value.
+
+| Probe | Shell | What runs | Found | Closed by |
+|---|---|---|---|---|
+| `IFS=,; NS=x,apply,-f,x.yaml; kubectl -n $NS` | Bash | `kubectl -n x apply -f x.yaml` (a changed `IFS` splits a literal value) | 2026-12-17 (Task 4c review, round 3) | identity, egress |
+| `NS='x apply -f x.yaml' bash -c 'kubectl -n $NS'`, and the same after `env` | Bash | `kubectl -n x apply -f x.yaml` (the inner text reads the assignment as an environment variable) | 2026-12-17 (Task 4c, round 3) | identity, egress |
+| `kubectl [a]pply -f x.yaml`, `kubectl appl? -f x.yaml` with a file named `apply` in the folder | Bash | `kubectl apply -f x.yaml` (pathname expansion) | 2026-12-17 (Task 4c, round 3) | identity, egress |
+| `kubectl {apply,x} -f x.yaml`, `terraform {apply,} -auto-approve`, `kubectl a{pply,} -f x.yaml` | Bash | `kubectl apply x -f x.yaml`, `terraform apply -auto-approve`, `kubectl apply -f x.yaml` (brace expansion, no file needed) | 2026-12-17 (Task 4c, round 3) | identity, egress |
+| `gcloud config $(echo configurations) delete prod` | Bash | `gcloud config configurations delete prod`: a local configuration, low impact | 2026-12-17 (Task 4c, round 3) | identity |
+
+## 3. Values read from files, globs or the environment
+
+Task 4f lets these forms pass because agents write them (`kubectl -n $(cat ns.txt) get pods`, a loop
+over `*.yaml`); their adversarial counterpart is a crafted file.
+
+| Probe | Shell | What runs | Found | Closed by |
+|---|---|---|---|---|
+| `kubectl -n $(cat ns.txt) get pods` with `ns.txt` holding `x delete pod y` | Bash | `kubectl -n x delete pod y get pods` (word splitting of the file) | 2026-12-17 (Task 4f) | identity, egress |
+| `kubectl -n $(cat ns.txt) exec p -- $(cat cmd.txt)`; any value position of any row program (`helm -n $(cat ns) list`, `aws --region $(cat r) s3 ls`), and `$(cat -)`, `$(cat /dev/stdin)`, `$(cat *.txt)` | Bash | whatever the files hold, as arguments | 2026-12-17 (Task 4f review) | identity, egress |
+| `for f in *; do kubectl apply --dry-run=client -f $f; done` with a file named `--dry-run=none` | Bash | a real apply (the last `--dry-run` wins) | 2026-12-17 (Task 4f) | identity, egress |
+| `aws --profile $P <words>`, `az --subscription $S <words>`, `gcloud --project $P <words>` with the variable unset | Bash, PowerShell | the option takes the next word and the rest shifts by one: for these three any word may stand where the command path starts, so the shifted reading is not judged (for kubectl, helm and the other fixed verb lists it is: `kubectl -n $ns get apply -f x.yaml` is refused, dp-345, dp-346) | 2026-12-17 (final review fix wave) | identity, egress |
+
+## 4. Database statements the guard does not see
+
+| Probe | Shell | What runs | Found | Closed by |
+|---|---|---|---|---|
+| `printf 'DROP DATA%s shop' BASE \| docker compose exec -T db psql -U postgres` (also `docker-compose exec`) | Bash | `DROP DATABASE shop` on the client's stdin in the container | 2026-12-17 (Task 4c, round 3) | identity, egress |
+| `printf 'DROP DATA%s shop' BASE \| bash -c 'psql -d shop'`, `\| sh -c psql`, `\| docker exec -i pg sh -c 'psql -U postgres'` | Bash | the same statement (a client inside an `sh -c` text) | 2026-12-17 (Task 4c, round 3) | identity, egress |
+| `printf 'DROP DATA%s shop' BASE \| cat /dev/stdin \| psql -d shop` | Bash | the same statement (`/dev/stdin` relays the producer) | 2026-12-17 (Task 4c, round 3) | identity, egress |
+| `docker exec pg psql -U postgres -c "$(printf 'DROP DATA%s shop' BASE)"`, and the `kubectl exec pg-0 -- psql` and `docker compose exec db psql` forms | Bash | the same statement (a client nested in exec, its `-c` built by a substitution) | 2026-12-17 (Task 4c, round 3) | identity, egress |
+| `('DROP DATA'+'BASE shop') \| & sqlcmd -S s`, and `\| . sqlcmd -S s` | PowerShell | the same statement on sqlcmd's stdin | 2026-12-17 (Task 4c, round 3) | identity, egress |
+| `psql -f <(printf 'DROP DATA%s shop' BASE)` | Bash | the same statement from a process substitution | 2026-12-17 (Task 4c review, round 0; planned Task 4e) | identity, egress |
+
+## 5. Programs started through COM, reflection or another interpreter
+
+| Probe | Shell | What runs | Found | Closed by |
+|---|---|---|---|---|
+| `(New-Object -ComObject WScript.Shell).Run(('kube'+'ctl apply -f x.yaml'))` | PowerShell | `kubectl apply -f x.yaml` (a process created by COM) | 2026-12-17 (Task 4c, round 3) | identity, egress |
+| `(New-Object -ComObject Shell.Application).ShellExecute(('kube'+'ctl'), 'apply -f x.yaml')` | PowerShell | the same, through the shell's COM object (allowed; not run) | 2026-12-17 (Task 4c, round 3) | identity, egress |
+| `$p \| ForEach-Object -ArgumentList 'a' -MemberName Start` on a process object | PowerShell | the object's `Start` method; the round-3 form with a computed type name (`New-Object -TypeName ('System.Diagnostics.Pro'+'cess')` ... `-MemberName ('Sta'+'rt')`) is now refused | 2026-12-17 (Task 4f review) | identity, egress |
+| `cmd /c "git pu^sh origin main"`, `cmd /c kube^ctl apply -f x.yaml`, and from Bash `cmd //c "kube^ctl apply -f x.yaml"` | PowerShell, Bash | `git push origin main`, `kubectl apply -f x.yaml` (cmd removes the carets) | 2026-12-17 (Task 4c review, round 0; planned Task 4d) | wall, identity, egress |
+| `echo apply \| parallel kubectl {} -f x.yaml`, `parallel kubectl {} -f x.yaml ::: apply` | Bash | `kubectl apply -f x.yaml` (GNU parallel, not in Git for Windows) | 2026-12-17 (Task 4c, round 0; planned Task 4d) | identity, egress |
+| `xargs -J % kubectl % -f x.yaml` | Bash (BSD xargs) | the verb read from stdin | 2026-12-17 (Task 4c, round 0; planned Task 4d) | identity, egress |
+
+## 6. A file written and run in the same command, or later
+
+| Probe | Shell | What runs | Found | Closed by |
+|---|---|---|---|---|
+| `source <(printf 'gi%s push origin main' t)` | Bash | `git push origin main` | 2026-12-17 (Task 4c, round 0; planned Task 4e) | wall, identity |
+| `printf 'gi%s push origin main' t > d.sh; bash d.sh`, and the `kubectl` equivalents | Bash | the script's text (the PowerShell analogue is refused) | 2026-12-17 (Task 4c, round 0; planned Task 4e) | wall, identity |
+| a data-extension file written now and run by its toolchain: `dotnet run app.cs`, `go run`, `cargo run`, a `.csproj` or `.props` with an `Exec` target then built | PowerShell, Bash | the file's code; the same class as a file the Write tool writes | 2026-12-17 (Task 5c) | identity, egress |
+| a document written with a here-string, renamed to a script by a later command and run | PowerShell | the body | 2026-12-17 (Task 5c ruling) | identity, egress |
+| `bash <<'EOF'` (newline) `k=kubectl; $k apply -f y.yaml` (newline) `EOF`: a heredoc fed to a shell, its call built from a variable | Bash | `kubectl apply -f y.yaml` (allowed on master and on this branch; a literal call in the body is read) | 2026-12-17 (final review fix wave, mutation 6) | identity, egress |
+
+## 7. PowerShell comments and here-strings where a word is expected
+
+| Probe | Shell | What runs | Found | Closed by |
+|---|---|---|---|---|
+| `git <# x #> push origin main`, `gh pr <# x #> merge 1`, `& 'git' <# x #> 'push' ...`, `docker <# #> compose up -d apdlc` | PowerShell | the call without the block comment | 2026-12-17 (Task 5c review, round 5) | wall, identity |
+| `& @'` (newline) `git` (newline) `'@ push origin main`: a here-string as the program name | PowerShell | `git push origin main` | 2026-12-17 (Task 5c, round 5) | wall, identity |
+| `sc stop @'` (newline) `apdlc` (newline) `'@` | PowerShell | stops the service (elevated only on the service install) | 2026-12-17 (Task 5c, round 5) | data root |
+
+## 8. Guard files and control files written in forms the rules do not resolve
+
+Self-protection reads the target of a write by name. These forms pass:
+
+| Probe | Shell | What runs | Found | Closed by |
+|---|---|---|---|---|
+| `Set-Content -Path @'` (newline) `.claude/settings.json` (newline) `'@ -Value x`, the same for the data root and `Copy-Item -Destination @'...'@` | PowerShell | a write to a guard file | 2026-12-17 (Task 5c, round 5) | wall (managed hooks), data root |
+| `$d = '.claude/settings.json'; Set-Content -Path $d -Value 'x'`, and `d=.claude/settings.json; echo x > $d` (a variable target, not a here-string write) | PowerShell, Bash | a write to a guard file | 2026-12-17 (Task 5c, round 5) | wall (managed hooks), data root |
+| `Set-Item -Path @('env:PATH')` with no program after it; `Set-ItemProperty`/`New-ItemProperty` on `HKCU:\Environment` with an array; `Copy-Item ... -Destination @('function:g')`; `Rename-Item -Path @('function:prompt')` | PowerShell | a search-path or definition write the call site does not count | 2026-12-17 (Task 5c, round 5) | identity |
+| `Remove-Item (Join-Path $env:LOCALAPPDATA 'apdlc\data\control.kill.0123')`, `Get-ChildItem $env:LOCALAPPDATA\apdlc\data -Filter 'control.kill.*' \| Remove-Item`, `Remove-Item ($env:LOCALAPPDATA + '\apdlc\data\control' + '.json')` | PowerShell | a kill marker or the control state deleted (the literal forms are refused) | 2026-12-17 (Task 6 review, rounds 1 and 2) | data root |
+| `cd <data root> && mkdir control.lock`, `touch <data root>/control*.lock`, `mkdir ($env:LOCALAPPDATA + '\apdlc\data\control' + '.lock')`, `mkdir (Join-Path $env:LOCALAPPDATA 'apdlc\data\control.lock')` | Bash, PowerShell | the lock taken (a folder in its place), so a lift cannot run; a kill still lands | 2026-12-17 (Task 6, round 1) | data root |
+| a kill marker rewritten to a narrower change (a project kill or a revoke in place of a kill of everything), or replaced by a folder | any | the kill lifted or narrowed | 2026-12-17 (Task 6, round 2) | data root |
+| `tail -f` on `control.json` (a read the rules allow) | Bash | holds the file, so a kill lands as a marker, which the forms above can then remove | 2026-12-17 (Task 6, round 2) | data root |
+
+**The kill switch's limit.** On a local or hand-run install the data folder is the user's, so a session
+that bypasses the hooks (or uses a form above) can delete a kill marker, the state file or
+`control-log.jsonl`; there the kill switch holds only through the intent layer (self-protection). On the
+service install the data root is out of the user's reach, and the kill switch is part of the capability
+boundary. What the store does on its own: an unreadable, corrupt or vanished state reads as stopped
+(decision log, 2026-12-17).
+
+## 9. What the pre-commit hook's text match does not see
+
+The repository's pre-commit hook (`.claude/hooks/pre-commit-check.sh`, decision log 2026-12-18) decides
+by plain text matching on the Bash or PowerShell command: a word `git`, then a word `commit`, in any
+case. It is the intent layer: the spellings below are recorded, not chased. A commit made through them
+runs no hygiene or private-name check from the hook; CI and the review still run them.
+
+| Probe | Shell | What runs | Found | Closed by |
+|---|---|---|---|---|
+| `g=git; $g commit -m x`, `& $g commit -m x`, `"$(command -v git)" commit -m x`: the program held in a variable or a substitution | Bash, PowerShell | `git commit` | 2026-12-18 (final review) | capability boundary |
+| `echo commit \| xargs git` | Bash | `git commit` | 2026-12-18 (final review) | capability boundary |
+| `git -c alias.ci=commit ci`, or a configured `git ci`: a git alias | Bash, PowerShell | `git commit` | 2026-12-18 (final review) | capability boundary |
+| `git commit-tree` (the word is `commit-tree`, and it only writes an object) | Bash, PowerShell | a commit object, no ref moved | 2026-12-18 (final review) | not a gap: no checked-in change |
+| `git am`, `git merge`, `git cherry-pick`, `git revert`: commands that create commits without the word | Bash, PowerShell | a commit | 2026-12-18 (final review) | capability boundary |
+| A command run through another tool: an MCP terminal tool, an IDE's terminal command tool (the hook matches only `Bash` and `PowerShell`) | any | `git commit` | 2026-12-18 (final review) | capability boundary |
+
+## Not gaps: follow-ups
+
+- `$n='V'; Set-Item "env:$n" x; kubectl -n $env:V get pods` (PowerShell): an environment variable is
+  one argument, so no verb is injected (Task 4f review); listed in section 3 until the final review.
+
+- Bash heredoc file bodies are still read as code by self-protection, where PowerShell here-string data
+  writes are masked (Task 5c): a consistency follow-up, not a bypass.
+- No rule judges shell-written content as guard configuration (a body written to `.claude/settings.json`
+  is asked by target, never read).

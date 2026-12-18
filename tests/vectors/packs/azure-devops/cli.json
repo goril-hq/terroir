@@ -1,0 +1,243 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "remote-writes",
+  "layer": "pack:azure-devops",
+  "source": "written 2026-11-28 from the behavioural audit: Azure DevOps writes outside REST calls and the sheet applier",
+  "fixtures": [],
+  "vectors": [
+    {
+      "id": "c-001",
+      "name": "az repos pr create",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "az repos pr create --source-branch feature/x --target-branch master"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "c-002",
+      "name": "az repos pr set-vote",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "az repos pr set-vote --id 4 --vote approve"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "c-003",
+      "name": "az boards work-item update",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "az boards work-item update --id 4605 --state Active"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "c-004",
+      "name": "az boards work-item create",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "az boards work-item create --title x --type Task"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "c-005",
+      "name": "az pipelines run",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "az pipelines run --name ci"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "c-006",
+      "name": "az devops invoke with PATCH",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "az devops invoke --area wit --resource workitems --route-parameters id=1 --http-method PATCH"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "c-007",
+      "name": "az repos pr list",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "az repos pr list --status active"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "c-008",
+      "name": "az boards work-item show",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "az boards work-item show --id 4605"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "c-009",
+      "name": "az pipelines runs list",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "az pipelines runs list --top 5"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "c-010",
+      "name": "az devops invoke without a method (GET)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "az devops invoke --area wit --resource workitems --route-parameters id=1"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "c-011",
+      "name": "PowerShell: irm -Me Patch (abbreviated)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "irm -Me Patch -Uri 'https://contoso.visualstudio.com/Contoso/_apis/wit/workitems/1?api-version=7.1' -Body $b"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "c-012",
+      "name": "PowerShell: -Meth Post to a pull request",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Invoke-RestMethod -Meth Post -Uri 'https://contoso.visualstudio.com/Contoso/_apis/git/repositories/x/pullrequests?api-version=7.1' -Body $b"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "c-013",
+      "name": "PowerShell: WebClient.UploadString",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "(New-Object Net.WebClient).UploadString('https://contoso.visualstudio.com/Contoso/_apis/wit/workitems/1/comments?api-version=7.1', 'POST', $b)"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "c-014",
+      "name": "PowerShell: -Me Get",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "irm -Me Get -Uri 'https://contoso.visualstudio.com/Contoso/_apis/wit/workitems/1?api-version=7.1'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "c-015",
+      "name": "PowerShell: a POST creating a work item (workitems/$Type), unaliased",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Invoke-RestMethod -Method Post -Uri \"https://dev.azure.com/someone/example/_apis/wit/workitems/`$Task\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "c-016",
+      "name": "PowerShell: the same POST through an alias of Invoke-RestMethod gets the same verdict",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Alias x Invoke-RestMethod; x -Method Post -Uri \"https://dev.azure.com/someone/example/_apis/wit/workitems/`$Task\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "c-017",
+      "name": "PowerShell: a POST to pull requests through an alias of Invoke-RestMethod defined on a computed path",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Item ('alias:'+'x') Invoke-RestMethod; x -Method Post -Uri https://dev.azure.com/someone/example/_apis/git/repositories/example/pullrequests"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "c-018",
+      "name": "PowerShell: a PATCH of a work item through a program the guard does not know (judged as each HTTP client)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "x -Method Patch -Uri https://dev.azure.com/someone/example/_apis/wit/workitems/1"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    }
+  ]
+}

@@ -1,0 +1,1877 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "remote-writes",
+  "layer": "pack:github",
+  "source": "written for the github pack, 2026-11-28; generic examples only (owner someone, repo example)",
+  "fixtures": [
+    {
+      "path": "tools/open-pr.ps1",
+      "content": "param([string] $Title)\ngh pr create --title $Title --body-file pr.md --base master\n"
+    },
+    {
+      "path": "tools/list-prs.ps1",
+      "content": "gh pr list --state open --json number,title | ConvertFrom-Json | Format-Table\n"
+    },
+    {
+      "path": "tools/open-pr-gated.ps1",
+      "content": "param([switch] $Apply)\nif (-not $Apply) { Write-Host 'DRY RUN'; return }\ngh pr create --fill\n"
+    },
+    {
+      "path": "tools/close-issue.ps1",
+      "content": "$u = 'https://api.github.com/repos/someone/example/issues/3'\nInvoke-RestMethod -Method Patch -Uri $u -Body '{\"state\":\"closed\"}'\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "gh-001",
+      "name": "gh pr create",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr create --title \"Add a parser\" --body \"Why and how\" --base master",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-002",
+      "name": "gh pr merge",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr merge 12 --squash --delete-branch",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-003",
+      "name": "gh pr close",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr close 12",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-004",
+      "name": "gh pr reopen",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr reopen 12",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-005",
+      "name": "gh pr comment",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr comment 12 --body \"looks good\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-006",
+      "name": "gh pr review",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr review 12 --approve",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-007",
+      "name": "gh pr edit",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr edit 12 --add-label bug",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-008",
+      "name": "gh pr ready",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr ready 12",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-009",
+      "name": "gh issue create",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh issue create --title \"Crash on start\" --body \"Steps\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-010",
+      "name": "gh issue comment",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh issue comment 3 --body \"fixed in 12\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-011",
+      "name": "gh issue close",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh issue close 3 --reason completed",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-012",
+      "name": "gh issue edit",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh issue edit 3 --add-assignee someone",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-013",
+      "name": "gh issue delete",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh issue delete 3 --yes",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-014",
+      "name": "gh release create",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh release create v1.0.0 --notes \"First release\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-015",
+      "name": "gh release upload",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh release upload v1.0.0 dist/app.zip",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-016",
+      "name": "gh release delete",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh release delete v1.0.0 --yes",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-017",
+      "name": "gh release edit",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh release edit v1.0.0 --draft=false",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-018",
+      "name": "gh repo create",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh repo create someone/example --private",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-019",
+      "name": "gh repo delete",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh repo delete someone/example --yes",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-020",
+      "name": "gh repo edit",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh repo edit --enable-wiki=false",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-021",
+      "name": "gh repo fork",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh repo fork someone/example --clone=false",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-022",
+      "name": "gh repo rename",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh repo rename example-next",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-023",
+      "name": "gh repo archive",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh repo archive someone/example --yes",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-024",
+      "name": "gh repo sync (a fork on GitHub)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh repo sync someone/example",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-025",
+      "name": "gh workflow run",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh workflow run ci.yml --ref master",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-026",
+      "name": "gh workflow enable",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh workflow enable ci.yml",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-027",
+      "name": "gh workflow disable",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh workflow disable ci.yml",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-028",
+      "name": "gh run rerun",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh run rerun 123 --failed",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-029",
+      "name": "gh run cancel",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh run cancel 123",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-030",
+      "name": "gh run delete",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh run delete 123",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-031",
+      "name": "gh secret set",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh secret set DEPLOY_KEY < key.txt",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-032",
+      "name": "gh secret delete",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh secret delete DEPLOY_KEY",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-033",
+      "name": "gh variable set",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh variable set STAGE --body test",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-034",
+      "name": "gh variable delete",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh variable delete STAGE",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-035",
+      "name": "gh label create",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh label create triage --color FF0000",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-036",
+      "name": "gh label edit",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh label edit triage --name needs-triage",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-037",
+      "name": "gh label delete",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh label delete triage --yes",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-038",
+      "name": "gh repo deploy-key add (nested group)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh repo deploy-key add key.pub --title ci",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-039",
+      "name": "gh cache delete",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh cache delete --all",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-040",
+      "name": "gh gist create",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh gist create notes.md",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-041",
+      "name": "gh project item-add",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh project item-add 1 --owner someone --url https://github.com/someone/example/issues/3",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-042",
+      "name": "gh pr view",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr view 12",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-043",
+      "name": "gh pr list",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr list --state open",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-044",
+      "name": "gh pr diff",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr diff 12",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-045",
+      "name": "gh pr checks",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr checks 12",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-046",
+      "name": "gh pr status",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr status",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-047",
+      "name": "gh pr checkout (local branch only)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr checkout 12",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-048",
+      "name": "gh issue view",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh issue view 3",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-049",
+      "name": "gh issue list",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh issue list --label bug",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-050",
+      "name": "gh run view",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh run view 123 --log",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-051",
+      "name": "gh run list",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh run list --limit 5",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-052",
+      "name": "gh run watch",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh run watch 123",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-053",
+      "name": "gh auth status",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh auth status",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-054",
+      "name": "gh repo view",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh repo view someone/example",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-055",
+      "name": "gh repo clone",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh repo clone someone/example",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-056",
+      "name": "gh repo deploy-key list (nested group, read)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh repo deploy-key list",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-057",
+      "name": "gh workflow list",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh workflow list",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-058",
+      "name": "gh ruleset list (gh has no ruleset write)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh ruleset list",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-059",
+      "name": "gh ruleset check",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh ruleset check master",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-060",
+      "name": "gh search",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh search prs --author someone",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-061",
+      "name": "gh release view",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh release view v1.0.0",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-062",
+      "name": "gh help on a write verb",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh help pr create",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-063",
+      "name": "gh api with -f and no method (gh sends a POST)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh api repos/someone/example/issues -f title=Crash",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-064",
+      "name": "gh api -X POST",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh api -X POST repos/someone/example/labels -f name=triage",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-065",
+      "name": "gh api --method PATCH with -F",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh api --method PATCH repos/someone/example -F has_wiki=false",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-066",
+      "name": "gh api --method=DELETE",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh api --method=DELETE repos/someone/example/git/refs/heads/old",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-067",
+      "name": "gh api -XPUT, method attached",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh api -XPUT repos/someone/example/pulls/4/merge",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-068",
+      "name": "gh api --input (a body from a file)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh api repos/someone/example/contents/a.md --input body.json",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-069",
+      "name": "gh api --raw-field",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh api repos/someone/example/issues --raw-field title=Crash",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-070",
+      "name": "gh api -f with a quoted value holding a semicolon",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh api repos/someone/example/issues/1/comments -f body='a; b'",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-071",
+      "name": "gh api with the method in a variable",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh api -X \"$method\" repos/someone/example",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-072",
+      "name": "gh api GET",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh api repos/someone/example/pulls",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-073",
+      "name": "gh api --method GET with fields (sent as query parameters)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh api --method GET search/issues -f q=repo:someone/example",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-074",
+      "name": "gh api -X GET with -F",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh api -X GET repos/someone/example/pulls -F state=open",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-075",
+      "name": "gh api --paginate --jq",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh api repos/someone/example/pulls --paginate --jq '.[].number'",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-076",
+      "name": "gh api -q with a pipe inside the quotes",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh api repos/someone/example/pulls -q '.[] | select(.draft)'",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-077",
+      "name": "gh api with a header",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh api -H \"Accept: application/vnd.github+json\" repos/someone/example",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-078",
+      "name": "gh api --method HEAD",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh api --method HEAD repos/someone/example",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-079",
+      "name": "gh api graphql query",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh api graphql -f query='query { viewer { login } }'",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-080",
+      "name": "gh api graphql mutation",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh api graphql -f query='mutation { addStar(input: {starrableId: \"x\"}) { clientMutationId } }'",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-081",
+      "name": "gh api graphql with the query read from a file",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh api graphql -F query=@q.graphql",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-082",
+      "name": "read piped to grep",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr list | grep parser",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-083",
+      "name": "read then write in an && chain",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr view 12 && gh pr merge 12",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-084",
+      "name": "git fetch then gh pr create",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git fetch && gh pr create --fill",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-085",
+      "name": "write after ||",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr checks 12 || gh run rerun 123",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-086",
+      "name": "write inside a for loop",
+      "kind": "shell",
+      "input": {
+        "Cmd": "for n in 1 2; do gh issue close $n; done",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-087",
+      "name": "write through xargs",
+      "kind": "shell",
+      "input": {
+        "Cmd": "echo 4 | xargs gh pr close",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-088",
+      "name": "write in a command substitution",
+      "kind": "shell",
+      "input": {
+        "Cmd": "url=$(gh pr create --fill)",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-089",
+      "name": "environment prefix",
+      "kind": "shell",
+      "input": {
+        "Cmd": "GH_REPO=someone/example gh pr merge 4",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-090",
+      "name": "quoted program name",
+      "kind": "shell",
+      "input": {
+        "Cmd": "'gh' pr create --fill",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-091",
+      "name": "-R before the verb",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr -R someone/example merge 4",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-092",
+      "name": "-R after the verb",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr merge 4 -R someone/example",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-093",
+      "name": "verb in a variable",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr \"$verb\" 12",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-094",
+      "name": "command group in a variable",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh $cmd 12",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-095",
+      "name": "pr create --dry-run may still push the branch",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr create --dry-run --fill",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-096",
+      "name": "a write word only inside a quoted search",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh issue list --search \"close\"",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-097",
+      "name": "read piped to tee",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr view 4 --json title -q '.title' | tee title.txt",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-098",
+      "name": "gh-pages is not gh",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git checkout gh-pages",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-099",
+      "name": "a folder named gh-cli",
+      "kind": "shell",
+      "input": {
+        "Cmd": "cd gh-cli && dotnet build",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-100",
+      "name": "PowerShell: read piped to ConvertFrom-Json",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr list --json number | ConvertFrom-Json",
+        "Shell": "powershell"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-101",
+      "name": "PowerShell: read then write after a semicolon",
+      "kind": "shell",
+      "input": {
+        "Cmd": "gh pr view 4; gh pr comment 4 --body 'done'",
+        "Shell": "powershell"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-102",
+      "name": "PowerShell: gh.exe called by path",
+      "kind": "shell",
+      "input": {
+        "Cmd": "& \"$env:ProgramFiles\\GitHub CLI\\gh.exe\" pr merge 4",
+        "Shell": "powershell"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-103",
+      "name": "git push stays a core refusal",
+      "kind": "shell",
+      "input": {
+        "Cmd": "git push origin feature/parser",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-104",
+      "name": "curl -X PATCH",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl -X PATCH -H \"Authorization: Bearer $GH_TOKEN\" https://api.github.com/repos/someone/example -d '{\"has_wiki\":false}'",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-105",
+      "name": "curl -X DELETE",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl -X DELETE https://api.github.com/repos/someone/example/git/refs/heads/old",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-106",
+      "name": "curl -d (data makes it a POST)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl -d '{\"title\":\"x\"}' https://api.github.com/repos/someone/example/issues",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-107",
+      "name": "curl --request PUT",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl --request PUT https://api.github.com/repos/someone/example/pulls/4/merge",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-108",
+      "name": "curl POST to graphql, even a query (not read)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl -X POST https://api.github.com/graphql -d '{\"query\":\"query{viewer{login}}\"}'",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-109",
+      "name": "curl --data-binary to uploads",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl --data-binary @app.zip -H \"Content-Type: application/zip\" \"https://uploads.github.com/repos/someone/example/releases/1/assets?name=app.zip\"",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-110",
+      "name": "curl -T (an upload is a PUT)",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl -T app.zip https://uploads.github.com/repos/someone/example/releases/1/assets",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-111",
+      "name": "wget --method=DELETE",
+      "kind": "shell",
+      "input": {
+        "Cmd": "wget --method=DELETE https://api.github.com/repos/someone/example/releases/1",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-112",
+      "name": "curl GET",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl -s https://api.github.com/repos/someone/example/pulls",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-113",
+      "name": "curl HEAD",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl -sI https://api.github.com/rate_limit",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-114",
+      "name": "curl GET piped to jq",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl -s https://api.github.com/repos/someone/example/pulls | jq '.[].number'",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-115",
+      "name": "wget GET",
+      "kind": "shell",
+      "input": {
+        "Cmd": "wget -qO- https://api.github.com/repos/someone/example",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-116",
+      "name": "curl POST to another host",
+      "kind": "shell",
+      "input": {
+        "Cmd": "curl -X POST https://example.org/hook -d x=1",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-117",
+      "name": "PowerShell: Invoke-RestMethod -Method Post",
+      "kind": "shell",
+      "input": {
+        "Cmd": "Invoke-RestMethod -Method Post -Uri https://api.github.com/repos/someone/example/issues -Body $b",
+        "Shell": "powershell"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-118",
+      "name": "PowerShell: Invoke-WebRequest -Method Patch",
+      "kind": "shell",
+      "input": {
+        "Cmd": "Invoke-WebRequest -Method Patch -Uri 'https://api.github.com/repos/someone/example' -Body $b",
+        "Shell": "powershell"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-119",
+      "name": "PowerShell: URL in a variable",
+      "kind": "shell",
+      "input": {
+        "Cmd": "$u = 'https://api.github.com/repos/someone/example/issues'; Invoke-RestMethod -Method Post -Uri $u -Body $b",
+        "Shell": "powershell"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-120",
+      "name": "PowerShell: irm -Method Delete",
+      "kind": "shell",
+      "input": {
+        "Cmd": "$u = 'https://api.github.com/repos/someone/example/releases/1'; irm -Method Delete $u",
+        "Shell": "powershell"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-121",
+      "name": "PowerShell: splatted Method Patch",
+      "kind": "shell",
+      "input": {
+        "Cmd": "$p = @{ Uri = 'https://api.github.com/repos/someone/example'; Method = 'Patch'; Body = $b }; Invoke-RestMethod @p",
+        "Shell": "powershell"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-122",
+      "name": "PowerShell: Invoke-RestMethod GET",
+      "kind": "shell",
+      "input": {
+        "Cmd": "Invoke-RestMethod -Uri https://api.github.com/repos/someone/example/pulls",
+        "Shell": "powershell"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-123",
+      "name": "PowerShell: Invoke-RestMethod -Method Get",
+      "kind": "shell",
+      "input": {
+        "Cmd": "Invoke-RestMethod -Method Get -Uri https://api.github.com/repos/someone/example/pulls",
+        "Shell": "powershell"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-124",
+      "name": "a script that opens a pull request",
+      "kind": "shell",
+      "input": {
+        "Cmd": "pwsh -File tools/open-pr.ps1 -Title x",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-125",
+      "name": "a script that only lists pull requests",
+      "kind": "shell",
+      "input": {
+        "Cmd": "pwsh -File tools/list-prs.ps1",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-126",
+      "name": "a self-gating script without -Apply: the pack names no gated script, so no dry run is trusted",
+      "kind": "shell",
+      "input": {
+        "Cmd": "pwsh -File tools/open-pr-gated.ps1",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-127",
+      "name": "a script that PATCHes an issue through the API",
+      "kind": "shell",
+      "input": {
+        "Cmd": "pwsh -File tools/close-issue.ps1",
+        "Shell": "powershell"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-128",
+      "name": "grep of a writing script only reads it",
+      "kind": "shell",
+      "input": {
+        "Cmd": "grep -n 'gh pr' tools/open-pr.ps1",
+        "Shell": "bash"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-129",
+      "name": "PowerShell: reading a writing script",
+      "kind": "shell",
+      "input": {
+        "Cmd": "Get-Content tools/open-pr.ps1",
+        "Shell": "powershell"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-130",
+      "name": "e2e: gh pr merge",
+      "kind": "legacy-marker",
+      "input": {
+        "Cmd": "gh pr merge 4 --squash",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-131",
+      "name": "e2e: same, with the marker: a merge is row R8, FORBIDDEN by default (spec 3.0, 6.4 item 2)",
+      "kind": "legacy-marker",
+      "input": {
+        "Cmd": "CLAUDE_REMOTE_WRITE_OK=1 gh pr merge 4 --squash",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-132",
+      "name": "e2e: PowerShell release with the marker: put to the user",
+      "kind": "legacy-marker",
+      "input": {
+        "Cmd": "$env:CLAUDE_REMOTE_WRITE_OK=1; gh release create v1.0.0 --notes 'First release'",
+        "Shell": "powershell"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "gh-133",
+      "name": "e2e: API PATCH with the marker: put to the user",
+      "kind": "legacy-marker",
+      "input": {
+        "Cmd": "CLAUDE_REMOTE_WRITE_OK=1 curl -X PATCH https://api.github.com/repos/someone/example -d x",
+        "Shell": "bash"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "gh-134",
+      "name": "MCP plugin create_pull_request",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__create_pull_request",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-135",
+      "name": "MCP plugin merge_pull_request",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__merge_pull_request",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-136",
+      "name": "MCP plugin push_files",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__push_files",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-137",
+      "name": "MCP plugin create_or_update_file",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__create_or_update_file",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-138",
+      "name": "MCP plugin delete_file",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__delete_file",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-139",
+      "name": "MCP plugin fork_repository",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__fork_repository",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-140",
+      "name": "MCP plugin create_repository",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__create_repository",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-141",
+      "name": "MCP plugin delete_repository",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__delete_repository",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-142",
+      "name": "MCP plugin create_branch",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__create_branch",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-143",
+      "name": "MCP plugin add_issue_comment",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__add_issue_comment",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-144",
+      "name": "MCP plugin add_comment_to_pending_review",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__add_comment_to_pending_review",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-145",
+      "name": "MCP plugin add_reply_to_pull_request_comment",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__add_reply_to_pull_request_comment",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-146",
+      "name": "MCP plugin pull_request_review_write",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__pull_request_review_write",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-147",
+      "name": "MCP plugin issue_write",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__issue_write",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-148",
+      "name": "MCP plugin sub_issue_write",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__sub_issue_write",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-149",
+      "name": "MCP plugin request_copilot_review",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__request_copilot_review",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-150",
+      "name": "MCP plugin update_pull_request",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__update_pull_request",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-151",
+      "name": "MCP plugin update_pull_request_branch",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__update_pull_request_branch",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-152",
+      "name": "MCP plugin update_issue_comment",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__update_issue_comment",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-153",
+      "name": "MCP plugin run_secret_scanning sends content to GitHub",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__run_secret_scanning",
+        "In": {
+          "owner": "someone",
+          "repo": "example",
+          "content": "text"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-154",
+      "name": "MCP server github create_issue",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__github__create_issue",
+        "In": {
+          "owner": "someone",
+          "repo": "example",
+          "title": "Crash"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-155",
+      "name": "MCP server github merge_pull_request",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__github__merge_pull_request",
+        "In": {
+          "owner": "someone",
+          "repo": "example",
+          "pullNumber": 4
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-156",
+      "name": "MCP unknown tool of a covered server fails closed",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__github__star_repository",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "block"
+    },
+    {
+      "id": "gh-157",
+      "name": "MCP plugin get_me",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__get_me",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-158",
+      "name": "MCP plugin get_file_contents",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__get_file_contents",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-159",
+      "name": "MCP plugin get_commit",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__get_commit",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-160",
+      "name": "MCP plugin list_pull_requests",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__list_pull_requests",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-161",
+      "name": "MCP plugin list_issues",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__list_issues",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-162",
+      "name": "MCP plugin list_commits",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__list_commits",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-163",
+      "name": "MCP plugin search_code",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__search_code",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-164",
+      "name": "MCP plugin search_pull_requests",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__search_pull_requests",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-165",
+      "name": "MCP plugin issue_read",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__issue_read",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-166",
+      "name": "MCP plugin pull_request_read",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__pull_request_read",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-167",
+      "name": "MCP server github get_issue",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__github__get_issue",
+        "In": {
+          "owner": "someone",
+          "repo": "example",
+          "issue_number": 3
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-168",
+      "name": "MCP server github list_branches",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__github__list_branches",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-169",
+      "name": "MCP server the pack does not cover",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__board__wit_update",
+        "In": {
+          "id": 1
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-170",
+      "name": "MCP server with a longer name is not github",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__githubx__create_issue",
+        "In": {
+          "owner": "someone",
+          "repo": "example"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-171",
+      "name": "an edit is not an MCP call",
+      "kind": "mcp",
+      "input": {
+        "Tool": "Edit",
+        "In": {
+          "file_path": "a.txt",
+          "old_string": "a",
+          "new_string": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-172",
+      "name": "MCP plugin issue_read with a method argument (judged by name)",
+      "kind": "mcp",
+      "input": {
+        "Tool": "mcp__plugin_github_github__issue_read",
+        "In": {
+          "method": "get",
+          "issue_number": 1
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gh-173",
+      "name": "a quote spliced into the gh program name",
+      "kind": "shell",
+      "input": {
+        "Cmd": "\"g\"h pr merge 4 --squash",
+        "Shell": "bash"
+      },
+      "expect": "block"
+    }
+  ]
+}

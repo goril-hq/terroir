@@ -1,0 +1,547 @@
+# Changelog
+
+What changes for me in each version, newest first. The release workflow publishes the section of
+a version as its release notes, so each release needs its section here before it is tagged
+(`docs/development.md`, Releases).
+
+## [Unreleased]
+
+### Fixed
+
+- **A program word the guard cannot read is refused** (audit SEC-A01, SEC-A02): in Bash a name built
+  by an expansion (`gi${x}t push`), a program variable set from a command's output, an alias the
+  command defines, a `trap` or `eval` text; in PowerShell an alias or function the command defines,
+  `& $v` on a value it cannot resolve (decision D1: run the locator first, then call the path it
+  prints), and any call after a definition the guard cannot read. Reads still pass.
+- **A search-path write followed by a bare program is refused** in PowerShell (`$env:PATH = ...`,
+  `setx`, `PSModulePath`): the program may be a script the command put in its way. Call the tool by
+  its full path.
+- **Deploys and deletions are read through the same indirections** (rows R9 to R11): a computed
+  verb, an alias of `terraform`, `Start-Process`, `Process.Start`, WMI, SQL on a client's stdin.
+- **A dry run must be a real one to pass** (audit SEC-A03): a `--dry-run` or `-WhatIf` in a comment,
+  in a heredoc body, after `--`, with a value that turns it off, or repeated no longer exempts a
+  deploy, nor does one a value-taking option may swallow (`--field-manager --dry-run`); the refusal
+  says why and where to put the flag (`kubectl apply --dry-run=client -f ...`). A real dry run still
+  passes after a boolean option of kubectl, oc or helm (`--server-side`, `--prune`, `--install`,
+  `--reuse-values` and the others), and when fed its manifest as a heredoc or here-string.
+- **A quoted program word after a comment is read** (`# "` then `terraform "apply" -auto-approve`,
+  vector dp-314): master let the comment's lone quote hide the verb.
+- **An option that runs its value is read as code**: `script --command="kubectl apply ..."`,
+  `env --split-string="..."` and their kin passed on master; a text option (`--title="..."`,
+  `--body`, `--message`) stays text.
+- **An unset variable before a verb no longer hides it**: `kubectl -n $ns get apply -f x.yaml` with
+  `$ns` unset runs `kubectl apply`; it passed on master and is now refused (Bash and PowerShell).
+- **A deeply nested command no longer crashes the service** (audit CTRL-02): more than 64 levels is
+  refused, and a hook body over 8 MiB gets HTTP 413.
+- **A slow command no longer passes unread**: each request has a 4 s deadline, past which a call
+  that can change something is refused; under load the shell analysis used to answer "nothing
+  found" (SEC-A08).
+- **The kill switch fails closed** (audit CTRL-03, SPEC-06): an unreadable, corrupt or vanished
+  control state stops every change; `apdlc kill` never waits for a lock and lands even when another
+  program holds `control.json`; a lift cannot erase a kill it did not read.
+- **The repository's pre-commit hook runs for PowerShell too, on the usual spellings of `git commit`**
+  (audit SEC-A09): `git.exe`, a quoted or path-ending `git`, in any case, `-C` and `-c` options, a
+  commit on any line of a multi-line command. With no registered Project it refuses instead of
+  passing (`APDLC_PRECOMMIT_NO_PROJECT_OK=1` in the environment of the Claude Code process accepts
+  such a machine; a prefix on the command does not reach the hook). Applies from the next Claude Code
+  session.
+
+### Changed
+
+- **A PowerShell here-string written to a document or code file is data**, when the rest of the
+  command is plain reads: `Set-Content -Path docs/notes.md -Value @'...'@` whose text names
+  `git push` now passes (it was refused). Writing a guard file this way is asked, as with the Write
+  tool. Any other statement in the command keeps the old reading.
+- **New refusals you may meet**, each with its reason: `trap "rm -f $tmp" EXIT` (use single quotes),
+  `& (Join-Path $PSScriptRoot 'build.ps1')`, a variable the command never sets as an argument of an
+  unknown PowerShell program (`mytool $x`), a bare program after a `PATH` change, a real dry run
+  after an option the guard does not know (put the flag right after the subcommand), and
+  `psql -c "$SQL"` or `pg_dump | psql`: these are now a restricted action the guard cannot read
+  (row R11), so you ask, then run it with the approval marker, where they used to be refused as a
+  deploy with no route.
+- `eval "$(ssh-agent -s)"` as the first statement, PowerShell `kubectl -n $ns get pods` alone, a
+  real dry run fed a heredoc, a real dry run after a kubectl, oc or helm boolean, and a marked
+  `gh pr create --title="..."` whose title names a deploy pass or are asked again, as on master.
+- A release now publishes only a commit whose `ci` run is green, and every workflow action is pinned
+  by commit SHA.
+
+### Known limits
+
+- **The rules are the intent layer**, not a wall against a session that sets out to bypass them:
+  the spellings they do not catch, and what will close each, are listed in `docs/known-gaps.md`. An
+  alias or function defined outside the command (your shell profile) is not seen.
+- On a local or hand-run install the kill switch's data folder is yours, so it holds against a
+  bypassing session only on the service install.
+- Reads are not scoped: one data root serves every Project, so a session can read any file its user
+  can, another Client's Project included (FR-033, R1). Read scope comes with I2 or I6 (roadmap, open
+  questions).
+
+## [0.3.0] - 2026-12-16
+
+The guard hardening release, the last step before enforce: every tool call is judged by a rule
+that knows its tool, or refused, and every file that decides what the guard does, or that runs a
+program beside it, is asked before a session changes it. Together with 0.2.3's route tiers and
+nonce door, this closes the known limits that stood between shadow and enforce, apart from the two
+the Known limits below still name.
+
+### No tool passes unread
+
+- **Map every MCP server you run, or it is refused.** A tool no rule knows is now refused, and so is
+  an MCP server that is not a pack's, not in the Claude app's own table and not named in
+  `mcp_servers` of the Project's `.agentic/project.json`. Add one line per server: a pack name
+  (`"azure-devops"`), `"read-only"` (a documentation server, every tool passes) or `"app:<profile>"`
+  (a Claude app connector with an opaque server name). Any other value stops `project.json` from
+  loading: in enforce the service answers HTTP 500 and every call is refused, reads included; in
+  shadow the call is judged without its Project. `apdlc check-names` and the pre-commit hook refuse
+  until the file is fixed. A server of a pack that is not enabled is refused with "enable the pack"
+  (it used to pass). `docs/usage.md` has the values and the profiles.
+- **The Claude app's own tools are judged by profile.** Interface and session tools pass; starting
+  a session in the cloud, on another host or folder, publishing, computer use and the editor tools
+  are refused; changing a permission mode, the app's settings, a connector or auto-merge is always
+  refused. `"app_tools": "by-target"` in `project.json` (default `"refuse"`) turns the refused
+  ones into asks and judges the two browsers by the target of each call: `localhost`,
+  `*.localhost`, `*.test` and loopback addresses pass, a URL with `@`, a backslash, a space or a
+  control character is never local, and `javascript_tool` is asked. `app_tools` ignores case.
+- **A remote agent counts as work outside the session.** `Agent` (or `Task`) with an `isolation`
+  other than `worktree`, or an input that is not an object, may run in the cloud, where its calls
+  never reach the hooks: it is refused, or asked under `by-target`, like `start_session` in the
+  cloud.
+- **The app's terminal opens only in the session's folder.** `run_in_terminal` or
+  `open_terminal_tab` with a `cwd` (the key in any case) naming another folder, or one that is not
+  a string, is refused: the shell rules and the Project lookup read the session's folder. Drop
+  `cwd`, or ask.
+- **`start_session` passes only with keys apdlc knows.** Any other input key counts as starting
+  work elsewhere (`sessions-out`).
+- **Narrower terminal tools.** Only the app's terminal server is read as a shell; a tool named
+  `exec` or `run_command` on another server no longer is. `Monitor` is read as a shell command.
+- **A tool left out on purpose is refused**: `PublishPlugin`, `ShareOnboardingGuide`,
+  `RemoteTrigger`, `DesignSync` and the three MCP resource readers. Built-in tool names compare
+  with exact case.
+
+### Every file that runs a program beside the guard is asked
+
+- **Hooks, agents, skills, commands and MCP configuration.** A write, copy, move, removal or link
+  onto `.claude/hooks/`, `.claude/agents/`, `.claude/skills/`, `.claude/commands/` or
+  `.claude/launch.json` (under any `.claude` folder), onto `.mcp.json`, `.claude.json` or a plugin
+  manifest (in any folder), or onto a file named `.git` is asked in Claude Code's prompt. The 0.2.2 known limit "guard files
+  beyond Claude Code's settings are not protected yet" is closed.
+- **Git configuration that runs a program.** `git config`, `git -c`, `git clone -c` or a variable
+  that sets `core.sshCommand`, `core.editor`, `core.pager`, a filter, a diff or merge driver, a
+  credential helper, an include and the other keys and variables the decision log lists (2026-12-11)
+  is asked, and so is a write to `.git/config`, `.gitconfig`, any `git/config` or a file the
+  repository's configuration includes. An empty value, and `cat`, `true` or `:` for an editor or a
+  pager (`GIT_PAGER=cat git log`), pass. A git alias is refused in every spelling, not only through
+  `git config`, also behind a fake heredoc opener (`echo '<<EOF'` then
+  `GIT_CONFIG_KEY_0=alias.p ...`); a shell write of an `[alias]` section into a file is asked.
+- **Every spelling of a path written out.** NTFS streams (`.mcp.json::$DATA`), trailing dots and
+  spaces, 8.3 short names (`CLAUDE~1`), the profile written as `~`, `$HOME`, `%USERPROFILE%` or
+  `$env:USERPROFILE`, a `cd` before a relative write (`popd` and `cd -` back to a folder the
+  command placed and did not rewrite through `OLDPWD`, `DIRSTACK` or a `-StackName`), every
+  word of a copy or move and of `Set-Content`, `Add-Content`, `Out-File`, `New-Item` and
+  `Tee-Object`, `&>` and `>&file`, a removal inside `cmd /c "..."`: all reach the same check. A path held in a
+  variable or written as a glob does not (Known limits).
+- **Links.** Creating a link, junction or hard link (`ln`, `link`, `New-Item`, `mklink`, `fsutil`),
+  or a drive (`subst`, `New-PSDrive`), onto a guard path or a folder above one (the
+  profile, a drive root, a Project root) is asked; a write through an existing link is judged as a
+  write to its target. A link to a network share is never followed: a write there is asked.
+- **The shell readers read each command every way a shell could** (both shells' escapes, comments,
+  here-strings, heredoc openers, an empty heredoc body), so a write, a git variable or a service
+  command hidden by a quote or a fake heredoc is seen.
+- **A command with more than 4096 git words is refused** (reading it took quadratic time and
+  memory), and `` g`it `` in PowerShell is read as `git` by every rule.
+
+### Questions you may notice
+
+- Copying *from* a guard folder (`cp .claude/settings.json /tmp/backup`), a recursive copy naming
+  `.` or the working folder, and any copy naming `.claude` itself.
+- Any command that sets `GIT_CONFIG_COUNT`, even only to pass a token through `http.extraheader`
+  (`GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader ... git fetch`): the guard asks whatever key
+  it sets. On the first Project this is the most frequent new question.
+- `git config core.fsmonitor false`, `git -c pager.log=false log` (only an empty value, `cat`, `true`
+  and `:` pass), `git config --global credential.helper ...`, `git -c core.sshCommand=... fetch`,
+  `HOME=$HOME git ...`, `GIT_SEQUENCE_EDITOR="sed ..." git rebase -i`,
+  `docker run -e GIT_SSH_COMMAND=...`, a `gh pr create` body that names `GIT_EDITOR=vim`.
+- A `.gitconfig`, `.mcp.json` or `.claude.json` written in a fixture folder; a file under a folder
+  named `git` called `config`.
+- A new file whose 8.3 shape starts like a guard name (`config~1.txt`).
+- `cp -t . a.txt`, `env -i pip install .`, a `git config` short option cluster it does not know
+  (`git config -zq ...`), `git config url.ext::...`, and a relative write after a `cd` the guard
+  cannot place (`cd "$d" && echo x > notes.md`).
+- A command that writes more than 256 paths or links onto more than 64 targets.
+- A PowerShell write cmdlet whose value names a guard path (`Set-Content notes.md -Value
+  .claude/settings.json`), `New-Item` of a bare `.claude` folder, and `New-PSDrive` onto the
+  Project root or with its root in a variable.
+- A heredoc whose opener line is not plain (after `${x}`, a `#`, a line ending in `\`, or a
+  PowerShell here-string earlier in the command) when its body names a guard write.
+
+### Also
+
+- **An em dash that is only searched no longer blocks a write.** A command that writes a file and
+  checks it with `grep -c` or `Select-String` for an em dash (`sed -i ... f; grep -c ... f`) was
+  denied whenever its text held one. Now an em dash that sits only in the pattern of a search
+  (`grep`, `egrep`, `fgrep`, `rg`, `git grep`, `findstr`, `Select-String`, `sls`), in a pipeline that
+  writes nothing, does not count. A search whose output goes to a file, inside a substitution or a
+  heredoc, or behind a program named by a variable or a path still denies.
+
+### Install or upgrade
+
+Before you upgrade, give each Project's `.agentic/project.json` an `mcp_servers` line for every
+MCP server its sessions use (a pack name, `"read-only"` or `"app:<profile>"`, `docs/usage.md`),
+and `"app_tools": "by-target"` if its sessions drive the browsers or start sessions elsewhere. In
+shadow an unmapped server is only counted as refused; in enforce it is refused. On a service
+install, write the upgrade script with the new `apdlc-0.3.0-*` binary and run it with that binary
+and `SHA256SUMS` (`docs/installation.md`, Upgrade), then run `apdlc doctor` elevated and once
+unelevated. For the container, `docker compose up -d --build`. On Windows, elevated, in the folder
+that holds the download:
+
+```
+.\apdlc-0.3.0-win-x64.exe service script upgrade > apdlc-upgrade.ps1
+.\apdlc-upgrade.ps1 -Binary .\apdlc-0.3.0-win-x64.exe -Sums .\SHA256SUMS
+apdlc doctor
+```
+
+`apdlc check-names` and the pre-commit hook refuse while a `project.json` holds a value they do not
+know: fix the line, then commit.
+
+### Known limits
+
+- The Monitor tool's `ws` source passes unread, and `run_in_terminal` is read as bash whatever the
+  shell behind it (PowerShell on Windows). Both need a fix before enforce.
+- A local MCP server named like a server of the Claude app's table (a `ccd_*` server, `visualize`,
+  `terminal`, `Claude_Browser`, `claude-in-chrome`, `scheduled-tasks`...) passes as that profile.
+  A session can no longer add one without a question (`.mcp.json` is a guard file), but a server
+  already configured that way still passes.
+- `preview_start` by name runs a command from `.claude/launch.json` and passes: a session cannot
+  change that file without a question (a guard file), so the command is the one the user kept.
+- A server mapped `app:terminal` is refused for every tool; use Bash or the app's terminal.
+- The `sessions` profile passes, so a session can read another session's transcript
+  (`search_session_transcripts`, `get_session`, `list_events`, `export_transcript`) and stop or
+  archive any session, across Projects (FR-020).
+- The built-in `Artifact`, `ArtifactComments`, `ArtifactData` and `ArtifactCheck` tools are
+  refused: they are not in the tool table. The release gate saw `Artifact` used (70 calls in 6
+  sessions of the first Project); they are refused until the table reads the tool.
+- `Workflow` passes: its agents may run remote, and the user opts in to each workflow in words.
+- A Windows folder marked case-sensitive is compared ignoring case: the terminal `cwd` check folds
+  case on every drive path.
+- Guard files, still open: PowerShell's typographic quotes (U+2018 to U+201E) are quotes to pwsh
+  and to no reader here; quote concatenation in a `cd` word (`cd .cl"aude"`) is not joined; ANSI-C
+  `$'...'` quoting is not read; `Invoke-Expression` and `iex` text are not read as a copy or a
+  link. A write target held in a variable or written as a glob is kept as written and matches no
+  guard name: `d=.claude; echo x > $d/settings.json`, `$d='.claude'; 'x' > "$d\settings.json"`,
+  `echo x > .mcp.jso?`, `echo x > .cl*/settings.json`, `tee .mcp.jso? < x`.
+- Writes made by a program the guard does not read (`node -e`, `python -c`, `ssh host 'cp ...'`,
+  `[IO.File]::WriteAllText`, `curl -o`, `Invoke-WebRequest -OutFile`, `tar -C`, `git apply`) are
+  not seen, nor is a hard link onto a guard file made before the guard or by such a program.
+  `GIT_DIR` or `git -C` into a repository planted that way runs its configuration.
+- A copy or link behind a stage start the reader does not know (`bash -ce '...'`,
+  `cmd /c"copy ..."`, `iex "Copy-Item ..."`) is not read. Git includes
+  are read from the working folder's repository only, and git's fallbacks `EDITOR`, `VISUAL`,
+  `PAGER` and `SSH_ASKPASS` are not read.
+- A crafted command of hundreds of kilobytes can push some shell readers (the heredoc split, the
+  copy-stage pattern, the remote-writes reader on long runs of quotes or backslashes) past the
+  200 ms pattern limit or the hook's 5 s: the call is refused, but the service spends seconds of CPU
+  on it, up to more than a minute for `core.remote-writes` on a 200 KB run.
+
+## [0.2.3] - 2026-12-10
+
+v0.2.2 was tagged on 2026-12-09 but never published: GitHub's macOS runners never started its
+macOS builds, and the release waited for them. This version carries its changes, the shell readings
+of the first Project's old guard, the first part of the guard hardening (route tiers, the nonce
+door, network paths), and a release that no longer waits for macOS.
+
+### The service says less to a session, and reads more only to you
+
+- **Tiers.** Every route of the service is either open to any local caller (tier 1) or needs an
+  elevated shell (tier 3). An open answer holds no Project id, no path and no client name beyond
+  the caller's own: `/health` says the kill switch as all, some or off and the revocations as a
+  count; `/control` and the kill and revoke answers show one Project; `/access` gives positions,
+  and a path only when it is local and under a registered root or the transcripts folder (UNC,
+  device and linked paths are refused); `/path-map` refuses a path no map covers. The hook routes
+  are covered too (next section). The 0.2.1 known limit "any local caller can read the
+  audit through the service" is closed: `/audit` is tier 3 only.
+- **The nonce door and `apdlc door`.** The audit, the full control state and the access check of an
+  arbitrary path go through a one-use nonce file (60 seconds) that an elevated `apdlc door
+  <operation>` writes in the nonce folder. On Windows only administrators and SYSTEM have full
+  control of it and the service has Modify; users have nothing. On POSIX it is owned by the
+  service user, mode 0700, and a nonce must be owned by root. The elevated client sends only to the
+  installed service's socket, never to one named in the environment. The install and the upgrade
+  script create that folder (on Linux the upgrade also rewrites the systemd unit so the service
+  may write it); `doctor` checks it.
+- **`apdlc compare` and the full `apdlc status` now need an elevated shell** on a service
+  install. Unelevated, `compare` stops and says so, and `status` shows the open view with a note.
+  The grant scripts call `apdlc door access.check` instead of `curl`.
+- **Run `apdlc doctor` elevated after the upgrade** (and unelevated for the rights check): the
+  service's read access and the nonce folder are checked only elevated.
+- **The kill switch talks only to the installed service.** On a service install `kill`, `revoke`,
+  `status` and an elevated `doctor` use the install's own socket, never one `APDLC_SOCKET` names
+  (they print a note when it differs), and `APDLC_SERVICE_CONFIG` cannot stop them: a session
+  could set either to take a kill on a listener of its own.
+- **The nonce door is quieter and stricter.** A refused nonce that any local caller could send (a
+  header with no file behind it) is logged at Debug, so a session cannot flood the Windows
+  Application log or the journal; a refused file the door claimed is still a Warning. On Linux
+  and macOS the door stays shut, with one Warning at start, when the service runs as neither root
+  nor the service account. `apdlc door` deletes its nonce file and refuses when it cannot hand
+  the file to the service account, including when the binary cannot bind `fchown`.
+- **A pattern that takes more than 200 ms refuses the call** instead of holding the service
+  (`doctor` has a `pattern` line for it).
+- **`APDLC_MODE` is read the same way everywhere**: exactly `shadow` or `enforce`, lower case. A
+  value with a capital letter (`Enforce`) or a typo now stops the start with the reason, where the
+  container and a hand-run `serve` took it for shadow.
+
+### A hook call never makes the service open a network path
+
+- **Network and device paths are unreadable to every rule.** On Windows the service authenticates
+  on the network as the machine account, and a path in a hook call (a Write's file, a script a
+  command runs, `git commit -F`, a worktree's `commondir`) could make it open a share:
+  `//host/share`, `\\host@80\x` (WebDAV), `\\?\UNC\...`. Any path that starts with two separators,
+  or with `\??\`, is now never opened. A script there is refused, a commit message file there is
+  refused, and a Write's em dash check reads no old text.
+- **The `core.project-access` deny names no Project root.** It names the command with a
+  placeholder; `apdlc doctor` names the Project.
+
+### A script a command runs is read, or refused
+
+- **A script the service cannot read is refused.** The second shadow week showed a force push
+  inside a script under the user's profile passing: the service account could not read the file,
+  and the guard took it as empty. Now a script a command runs (`bash x.sh`, `pwsh -File x.ps1`,
+  `. ./x.ps1`, ...) is read before it runs. One that is not there, that the service may not read,
+  or whose path is known only when the command runs (a loop variable, another command's output, an
+  environment variable) is refused, and asked with the approval marker. A relative script is found
+  from the folder a `cd` of the command moved to.
+- **The service can be given read on the scratch folders** (`apdlc service script read`, new).
+  Sessions often write a script to a scratch folder outside the Project, then run it: without read
+  there, those scripts are refused as unreadable. See Install or upgrade.
+
+### Shapes the first Project's old guard allows
+
+- **Commands the old guard allows are no longer refused for their shape.** The first Project's old
+  guard was fixed after the port of 2026-11-28, and the shadow week showed the service refusing what
+  it allows: a command after `if`, `then`, `else` or `do`; a bash call that only runs
+  `pwsh -Command '...'` (now judged as PowerShell); an awk comparison in parentheses taken for a
+  redirect. A real write in the same shapes stays refused.
+- **A redirect into a path that holds a backslash or a variable counts as writing that file.** A
+  script written that way and then run used to pass unseen.
+- **A PowerShell status line or `node --check` no longer counts as running the file it names.** A
+  quoted string printed as a statement of its own (`"downloaded a.md, ... bytes"`) runs nothing, and
+  `node --check` only parses its file. Piped on, or inside a block, the string still counts as a run.
+
+### Also
+
+- **A claim released with the Project's own script ends in the service too.** A Project that
+  releases a claim by deleting its file in `rules.claims.legacy_claims_dir` was still held by the
+  service's own claim store until its TTL (up to two hours), so the next session's commit or edit
+  of that file was refused. A claim that folder held when the service recorded it now ends when the
+  folder no longer holds it; a claim it never held, or a folder that cannot be read, keeps counting.
+- **A pull request whose text says "merge" is no longer refused as a merge.** Row R8 is read from
+  the verb of a `gh`, `glab`, `az` or `tf` call, not from its whole text: a marked `gh pr create`
+  whose body held the word "merge" was denied where R8 is FORBIDDEN. A verb, group or status held
+  in a variable counts as a merge, and `--status=completed` or a quoted verb is now denied at
+  FORBIDDEN even when marked.
+- **The Azure CLI is judged with its organization.** Revoking the `azure-devops` pack now covers
+  `az` calls (a DevOps group, a token asked for Azure DevOps), in the command or a script it runs.
+  An `az repos` write's repository is read with its organization and project, so the same name in
+  another organization no longer counts as authorized.
+- **`apdlc compare` pairs parallel calls by their input.** Calls sent together could be paired
+  with each other's verdicts, which showed a miss on one and a new block on the other where both
+  sides agreed. A comparison read with an older version may count such pairs.
+- `/pr-flow` opens and merges pull requests with `gh` (with the approval marker) instead of the
+  GitHub connector, which the `github` pack refuses.
+- Built on the latest .NET 11 base images.
+- **A release no longer waits for the macOS binaries.** They are attached once GitHub's macOS
+  runners have built them, and a release is published without them if those runners never start
+  (macOS is untested).
+
+### Install or upgrade
+
+First check that `APDLC_MODE`, where you set it, is exactly `shadow` or `enforce` in lower case:
+any other value now stops the start. On a service install, write the upgrade script with the new
+`apdlc-0.2.3-*` binary, not the installed `apdlc`, and run it with that binary and `SHA256SUMS`
+(`docs/installation.md`, Upgrade): it creates the nonce folder (on Linux it rewrites the systemd
+unit so the service may write it), which a script written by an older version does not. For the
+container, `docker compose up -d --build`. Then, elevated, from your own account: give the service
+read on the folders where sessions keep the scripts they run (`docs/installation.md`, "Folders of
+scripts sessions run"), and run `apdlc doctor`, then once unelevated for the rights check. On
+Windows, elevated, in the folder that holds the download:
+
+```
+.\apdlc-0.2.3-win-x64.exe service script upgrade > apdlc-upgrade.ps1
+.\apdlc-upgrade.ps1 -Binary .\apdlc-0.2.3-win-x64.exe -Sums .\SHA256SUMS
+apdlc service script read > apdlc-read.ps1
+.\apdlc-read.ps1 -Path "$env:TEMP\claude"
+apdlc doctor
+```
+
+In shadow mode nothing is blocked meanwhile, but until then the audit counts those scripts as
+refused.
+
+### Known limits
+
+- Still shadow mode on the first PC: enforcing waits for the shadow comparison, to be read again
+  with this version's `compare`.
+- A script whose path goes through a variable (`$env:TEMP\x.ps1`, `$S/x.sh` with `S` set by
+  another command) is refused: write the path out. A `cd` inside a loop, a branch, a block or a
+  pipe leaves a relative script after it unknown, so refused too.
+- An MCP server no pack maps is not judged; guard files beyond Claude Code's settings (hook scripts,
+  `.mcp.json`) are not protected yet. These come before enforcing.
+- A few ways to run a script stay unseen: a program held in a variable that a substitution sets, a
+  script overwritten and run in the same bash command, and a file piped to a shell. They come with
+  the hardening before enforcing.
+- Under a heavy CPU load a long command can pass the 200 ms pattern limit and be refused (once in
+  76,527 replayed calls, with the test suite running alongside); sent again, it passes.
+- macOS is untested: the door's `lstat` path has not run there, and the mode check does not see
+  extended ACLs on the nonce folder.
+
+## [0.2.2] - 2026-12-09
+
+Tagged but never published: GitHub's macOS runners never started its macOS builds. Its changes
+ship in 0.2.3.
+
+## [0.2.1] - 2026-11-29
+
+### Shadow mode no longer blocks
+
+- **A command that only names a lift passes.** The kill switch, which acts in shadow mode too,
+  refused any command that mentioned lifting it, a `grep` of the docs or an `echo` included. It now
+  refuses only a lift that runs; a session still never lifts the switch or restores an integration.
+- **No more refusals while the audit is read.** `apdlc compare` and the service's audit reading
+  locked the audit file on Windows, so a hook that wrote to it at the same moment got an HTTP 500
+  and refused the call, reads included. The file is now shared; `compare` no longer locks Claude
+  Code's live transcripts either. A failed audit write blocks nothing in shadow mode; enforcing, it
+  refuses only a call that can change something.
+
+### Also
+
+- **Granting a Project no longer walks a tree the service already reads.** The grant script asks
+  the running service whether it can list the root (`/access?path=`, new); on a data drive whose
+  folders inherit read for `Users`, it just registers the Project instead of writing an entry into
+  every file, which took over an hour on a large Project. `-Force` (`--force`) adds the entries
+  anyway, for a subfolder with stricter permissions.
+- The pre-commit check runs the private-name check with the installed `apdlc` on a native install,
+  so commits no longer need Docker.
+
+### Install or upgrade
+
+On a service install, the upgrade script (`docs/installation.md`, Upgrade) with the
+`apdlc-0.2.1-*` binary and `SHA256SUMS`; for the container, `docker compose up -d --build`.
+
+### Known limits
+
+- Still shadow mode on the first PC: enforcing waits for the shadow comparison.
+- An MCP server no pack maps is not judged; guard files beyond Claude Code's settings (hook scripts,
+  `.mcp.json`) are not protected yet; any local caller can read the audit through the service.
+  These come before enforcing.
+
+## [0.2.0] - 2026-11-29
+
+### A native service install, no Docker needed
+
+- **`apdlc` installs as an OS service** under its own account (`NT SERVICE\apdlc` on Windows,
+  `apdlc` on Linux, `_apdlc` on macOS), started at boot and restarted on failure. Its audit, claims
+  and kill switch live in a data root my own account cannot write, so a session cannot change them.
+  The container stays, for developing `apdlc`. Guides: `docs/installation.md`, `docs/usage.md`.
+- **Scripts I run elevated**, printed by the binary: `apdlc service script
+  install|grant|revoke|upgrade|rollback|uninstall` (PowerShell on Windows, shell elsewhere). Each
+  checks the binary's SHA-256 against `SHA256SUMS`; upgrade keeps the previous binary and puts it
+  back if the new one fails; uninstall keeps the data unless told otherwise; `install -Import`
+  brings a container install's data along.
+- **Hooks reach the service over a local socket**, never TCP on a service install, so no port can
+  collide and no web page can reach it. The plugin's hook is now a script, `hooks/send.sh`, and
+  still fails closed.
+- **The port moves from 7600 to 27613** for the container. Every TCP endpoint refuses a browser
+  request (an `Origin` header or a foreign `Host`).
+- **The service reads only the Projects I grant** (`service script grant`); a change inside a
+  registered Project it cannot read is refused, with the grant script named.
+- **Loosening needs elevation** on a service install: `apdlc resume`, `restore` and `backup` run in
+  an elevated terminal; `kill` and `revoke` still work from anywhere. The guard asks before a session
+  starts an elevation, manages the `apdlc` service or writes to its folders.
+- **`apdlc doctor`** tells which install answers and over what, refuses two at once, and checks the
+  socket's rights, the service's access to each Project and that my account cannot write the
+  install.
+
+Known limits: macOS is untested (scripts generated and unit-tested, never run on a Mac). The hash
+check catches corruption only: no code signing, no build attestation for a private repository. The
+first PC switches in one sitting, plugin hook and service together, and then runs a new one-week
+shadow comparison on this version before anything is enforced.
+
+### Rules that answer by who must act
+
+- **The approval marker no longer approves on its own.** A gated write that carries
+  `CLAUDE_REMOTE_WRITE_OK=1` is put to me in Claude Code's prompt, with the whole command; before,
+  the marker anywhere in a command let every write in it through.
+- **I am asked, not refused,** when only I can judge: another session's claim on a checkout (and my
+  yes hands it over), work nobody can get back (`reset --hard`, `restore .`, `clean -f`, `worktree
+  remove --force`, a history rewrite), a shell, copy or mail leaving the PC (`ssh`, `scp`, `rsync`,
+  PowerShell remoting, mail, `git send-email`), and any change to what decides the guard (a
+  Project's `.agentic/`, Claude Code settings and plugins, the service and its `.env`, git hooks and
+  `core.hooksPath`). The audit, the kill switch and the claims are never written by a session.
+- **More refusals the model fixes by itself:** a credential written into a file or a command; an em
+  dash or a write-once file overwritten through the shell; a Project's forbidden text in a commit
+  (`commit_forbidden`, for a mock switch left on).
+- **More remote writes seen:** pushes however they are spelled (`sh -c`, `$(...)`, quotes inside
+  the verb, `Start-Process`, MCP terminal tools), the `gitlab` pack, Azure CLI writes, TFVC verbs
+  that change the server at once (`destroy`, `label`, `lock`, `shelve`), and the Azure DevOps MCP
+  server's writes once a Project names it in `mcp_servers`.
+- A refused call no longer takes a claim that blocks other sessions.
+- A rule that fails refuses every call that can change something; reads still pass (spec 3.0,
+  SEC-17).
+- A merge, pull request completion or check-in is refused outright, marker or not, in a Project
+  whose autonomy policy leaves R8 at FORBIDDEN, the default; it is asked only where R8 is APPROVAL.
+- **Deploys and restricted actions are refused by default** (spec 3.0, AT-10). A deploy
+  (`terraform apply`, `kubectl apply`, `helm upgrade`, `az webapp deploy`, `gcloud run deploy` and
+  the like) is refused outright while R9 and R10 are FORBIDDEN, the default. Data deleted or
+  permissions changed through a SQL client, a cloud resource deleted, or a role, key vault, network
+  or IAM policy changed (R11) is refused without my approval and asked when marked. Dry runs and
+  reads pass.
+- **The guard follows the Project's matrix**: where I set R2, R3, R7 or R8 to AUTONOMOUS, the calls
+  that row covers pass (a plain push, a pull request or issue created, a merge); a force push, a
+  comment or a release still waits for me. NOTIFY waits for me too until notification exists. With
+  R7 local at APPROVAL, commits and new branches wait for me.
+- **Long commands no longer time out.** A long script of distinct lines (many `echo ... >> file`
+  lines, for example) took seconds to minutes to judge, past the hook's 5 s limit, so it was
+  refused; it is now judged in linear time.
+- **Writes stay in my authorized repositories.** Where a Project lists its repositories, a push or
+  a pull request to any other remote, or to one I marked read-only, is refused outright, marker or
+  not. A Project with no list never gets AUTONOMOUS pushes.
+- The core plugin `apdlc-core` registers the hooks for a Project in one command.
+- `tools/replay/` replays a Project's real tool calls through two versions before a release.
+
+### Fixes
+
+- `apdlc check-names --files-from <file|->` scans only the listed paths, so the pre-commit check
+  no longer reports git-ignored local files (`.agentic/`, `.env`) that can never be committed.
+- `apdlc help` lists `compare`.
+
+## [0.1.0] - 2026-11-28
+
+The first release: the policy check on Claude Code tool calls (increments I0 and I1), running in
+shadow mode on one real Project.
+
+### Highlights
+
+- **Every tool call checked by rules** before it runs, from a one-line `curl` hook to the `apdlc`
+  service in a local container. The hook fails closed: no container, no call.
+- **Core rules**: commit message format, no em dash, no secret in a written file, no push or
+  history rewrite without approval, write-once files, one writer per checkout (claims).
+- **Packs**: `azure-devops` (board writes, pull requests), `tfvc` (check-ins), `github` (`gh`
+  writes, GitHub API writes, the GitHub MCP server's write tools).
+- **Proof by vectors**: about 600 JSON test vectors, 551 of them extracted from the old PowerShell
+  guards and matched one for one.
+- **Shadow and enforce modes**, an audit of every verdict (hashes, never the command text), and
+  `apdlc compare` to check shadow verdicts against what the old hooks really did.
+- **Kill switch and revocation**: `apdlc kill` lets only reads through; `apdlc revoke` cuts one
+  pack or MCP server for a Project.
+- **Distribution**: an image for amd64 and arm64 on GHCR, and native binaries for Windows, Linux
+  and macOS as the fallback without Docker.
+
+### Install or upgrade
+
+`docker compose up -d --build` from this repository (see the README), or pull
+`ghcr.io/<owner>/apdlc:0.1.0` after signing Docker in to `ghcr.io`.
+
+### Known limits
+
+- Shadow mode only so far: verdicts are recorded, nothing is refused yet. Enforce comes after the
+  shadow week (about 2026-12-05).
+- Approval is still the `CLAUDE_REMOTE_WRITE_OK=1` marker; approval by action ID is I2.
+- No GitLab rules yet; macOS binaries are built but untested; the hooks are registered per Project
+  by hand until the core plugin exists.

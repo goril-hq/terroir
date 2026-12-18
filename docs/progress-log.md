@@ -1,0 +1,982 @@
+# Progress log
+
+The journal of the work, one entry per slice, grouped by increment (`docs/implementation-roadmap.md`
+says what the increments are and holds one status row for each). Entries are appended newest last,
+in date order within an increment. Counts are the totals after the slice.
+
+## I0 Foundations
+
+- **Program and vectors** (2026-11-28): .NET 11 solution, `apdlc version`, `doctor` (skeleton),
+  `check-names`; native AOT win-x64 (1.9 MB, about 42 ms per start). 551 test vectors extracted
+  from the old guards (430 here, anonymised; 121 kept in the first Project), **replayed against the
+  old guards: 551 of 551 match**.
+- **Container** (2026-11-28): `apdlc serve` (health, hook endpoint skeleton, path-map probe),
+  `health`, `backup`, `uninstall-hint`, the path map; `Dockerfile` and `compose.yaml` (loopback
+  port, read-only root, no capabilities, non-root user); the image built and run healthy. 52
+  tests.
+- **Spikes** (`docs/spikes/2026-11-28-i0-container.md`): the curl hook fails closed in POSIX
+  shells and `cmd` (PowerShell 7 needs its own form); the path map works for every host spelling;
+  Git on Windows bind mounts is about 100 times slower, so rules never use it; Docker Desktop costs
+  about 2.4 GB and did not start at sign-in.
+- **Exit criterion met** (2026-11-28): the container started on the user's word, healthy, `apdlc
+  doctor` green inside it, `/health` answering on the host's 127.0.0.1:7600; left running as the
+  service I1 calls. `ccusage` moved to I3. Docker Desktop needs no paid licence; host tuned
+  (`docs/development.md`). The arm64 image was built since, in the release workflow.
+
+## I1 Policy enforcement point
+
+- **Slice 1, dispatcher** (2026-11-28): hook payload model; the dispatcher (fixed rule order, rule
+  errors isolated, fail closed where the rule says so, deny over ask over none); shadow and enforce
+  modes (`APDLC_MODE`, shadow by default); the audit as daily JSON lines under the data root (input
+  kept as SHA-256 and length only). Core rules commit message, em dash and secret leak ported:
+  **their 49 vectors match**, plus one deliberate deviation (an unreadable payload now fails
+  closed, ADR 0011). The service answers `/hook/{event}`; an unreadable payload is a 400 whose body
+  gives the reason, never the payload. End to end on the host: the real curl hook against the
+  container, shadow answers `{}` with exit 0 and the audit records the verdict. 56 tests.
+- **Slice 2, remote writes** (2026-11-28): the remote-writes rule (shell parser, taint of written
+  files, unreadable runs, per-call POST analysis, gated dry runs), core plus the `azure-devops` and
+  `tfvc` packs (`tfvc` needs `azure-devops`); **381 vectors match** (core 68, packs 287 and 26);
+  five mutations each caught. The legacy approval marker is accepted (ADR 0006, until I2; asked since slice 7); a rule
+  error refuses the call. End to end in the container: a push and a board script run with `-Apply`
+  recorded as denies, the same script's dry run and a `git status` pass. 62 tests.
+- **Slice 3, Project layer** (2026-11-28): the Project layer moved to JSON (decision log); the
+  first Project's rules ported as Project configuration through generic core rules
+  (`core.write-once`, card reference by repository, `core.claims`); the Project is found from each
+  call's working directory and its pack list wins over `APDLC_PACKS`. `apdlc vectors` replays a
+  Project's own vectors: **108 of 108 match** on the first Project (its 13 leftover-runtime vectors
+  are a host rule and stay on the host, ADR 0011); five mutations each caught. 73 tests.
+- **Slice 4, kill switch** (2026-11-28): `apdlc kill|resume|revoke|restore|control`, checked first
+  by the dispatcher; only strictly read-only calls pass while it is on; revoked packs and MCP
+  servers refused; lifting refused to sessions; acts in shadow mode too; four mutations each
+  caught. End to end in the container: the switch on denied an edit, a build and a session's
+  resume while `git status` passed, and `/health` shows its state. Ending system-started processes
+  waits for I3. 88 tests.
+- **Registered on the first Project** (2026-11-28, on the user's word): three `curl` hooks
+  (PreToolUse, PostToolUse, SessionEnd) in that Project's own `.claude/settings.json`, next to its
+  PowerShell guards, shadow mode. Hooks run in Git Bash on Windows, so `|| exit 2` is the
+  fail-closed form. **Latency**: 77 ms median for the service (p90 88 ms, 30 calls); about 620 ms
+  for the whole hook command, close to one PowerShell guard's start. **Fail-closed path tested with
+  the container really stopped**: the three hook commands exited 2, and exited 0 again 1 s after
+  `docker compose start`.
+- **`apdlc compare`** (2026-11-28): joins the shadow audit with what the old hooks really did,
+  read from the transcripts, and lists false blocks (new only) and gaps (old only); the audit keeps
+  a hash of each call's key field to confirm the join, never its text. First run, 97 real calls:
+  all allowed by both sides, no disagreement.
+- **Slice 5, `github` pack** (2026-11-28): `gh` writes, `gh api` with a write method or fields,
+  HTTP writes to the GitHub API hosts, the GitHub MCP server's tools other than reads; MCP tool
+  calls judged generically for any pack that names its servers, and a revoked pack covers them.
+  **171 new vectors match** (552 remote-writes vectors in all); seven mutations each caught. 95
+  tests.
+
+- **Slice 6, `gitlab` pack, POSIX shells, core plugin** (2026-11-28): the `gitlab` pack (`glab`,
+  `glab api`, HTTP to a GitLab API, the GitLab MCP servers) sharing one CLI reader with `github`;
+  **149 vectors match**. The core push check rewritten to read git calls word by word: POSIX
+  vectors had shown 26 pushes passing the ported regex (`sh -c 'git push'`, `\git`, `git -c k=v
+  push`, `git subtree push`, `.sh` scripts...); programs, `eval` text and script paths in
+  variables refused unless the command assigns them. **83 POSIX vectors and 17 replay
+  regressions match**; 19 mutations, 13 caught at first, the 6 survivors killed by added vectors.
+  **Replay of 48,804 real calls** of the first Project (2026-09-08 to 2026-11-28) through the
+  committed and the new code: 3 verdicts change, all refusals (a real `git push
+  --force-with-lease` loop inside `$(...)`, also passed by the old guard today, and a git wrapper
+  the command writes and runs); the false blocks the replay first showed (markdown code spans in
+  heredocs and perl or python strings, PowerShell output strings) are fixed and kept as vectors.
+  The first Project's own vectors: 108 of 108. The core plugin `apdlc-core` (ADR 0002): a local
+  marketplace in this repository, enabled per Project. 118 tests.
+- **Slice 7, rules by who must act** (2026-11-28 to 2026-11-29; design
+  `docs/superpowers/specs/2026-11-28-guard-wall-design.md`, part 1; plan
+  `docs/superpowers/plans/2026-11-28-guard-layer.md`): a behavioural audit (adversarial battery of
+  75 cases, 21 met by the committed code) led to rules that refuse what the model can fix itself
+  or what is irreversible and remote, and ask the user, in Claude Code's own prompt, what only they
+  can judge. New: `core.self-protection` (49 vectors), `core.destructive-local` (30), `core.egress`
+  (15), `core.secret-write` (10), `core.commit-forbidden` (9, the first Project's mock-switch check
+  as configuration); the approval marker asks instead of passing (9); claims ask and are taken only
+  when nothing refuses; write-once and the em dash also judge shell writes (18); Azure DevOps MCP
+  servers judged by action (31), `az` writes, abbreviated `-Method`, `WebClient.Upload*` (14), TFVC
+  server verbs (12); word-reader hardening (36); R8 at FORBIDDEN denied with no route (11, spec 3.0 §6.4 item 2). **1,121 vectors** in 22 files, 170 tests (SEC-17: a failing rule refuses every change) (one times every rule on five 1 MB command shapes, under 2 s: the ported rule text first took 26.8 s on one of them). The
+  battery: 63 of 75 met (the 12 left are configuration or recorded choices). **Mutations**: 24 on
+  the new rules, 22 caught, the 2 survivors killed by added vectors; 7 more on the fixes made at the
+  gate, all caught. **Release gate on 48,804 real calls**, 204 sessions: every new refusal
+  classified a real catch (destructive acts, em dashes and sheet overwrites through the shell,
+  settings edits, a TFVC shelve, two private key blocks written); the false blocks it found (reads
+  of protected files, edits of sheets, reads of `core.hooksPath`) fixed with vectors first;
+  unsolicited questions 0.42 per session (budget: under 1); 800 confirmations of writes the user
+  had approved in chat, the cost accepted until part 2; p99 latency 26 ms. A fresh whole-branch review found a push through quotes spliced into the program name (`"g"it push`), whole `.claude` and `.agentic` folders removed unasked, uploads leaving the PC and false questions from quoted text; all fixed with vectors first and the gate rerun (0.42 unsolicited questions per session). Claims are left to the
+  shadow week's `apdlc compare` (the replay compresses time). The replay harness is in
+  `tools/replay/`. Deployed only after the shadow week.
+- **Slice 8, the matrix rows a command shows** (2026-11-29, AT-10): a check of the code against
+  spec 3.0 found deploys (R9, R10) and restricted actions (R11) passing, and only R8 read from the
+  Project's matrix. New rule `core.autonomy`: deploys (67 vectors, the stricter of R9 and R10, dry
+  runs pass), restricted actions (40: SQL deletes and grants, cloud resource deletion, security
+  policy changes); `core.remote-writes` passes the calls of R2, R3, R7 and R8 when a Project sets
+  them to AUTONOMOUS, NOTIFY held as APPROVAL, a disallowed level gives the row's default, R7 local
+  at APPROVAL gates commits (44). **1,272 vectors** in 25 files, 179 tests. **Mutations**: 11, all
+  caught. **Release gate**: 48,804 calls of the first Project and 2,950 of this repository, 0
+  verdicts changed, p99 35 ms.
+- **Slice 9, the authorized repositories** (2026-11-29, POL-05, R13): a push or forge write outside
+  `project.json`'s repositories, or to a read-only one, is denied with no route; R7 and R8 at
+  AUTONOMOUS pass only inside the list, every target known (remote from the checkout's own config,
+  worktrees, `pushurl`, Azure DevOps URL forms). 37 vectors; `RefusalAuditTests` prove AT-10's
+  audit; `docs/acceptance-tests.md` brought up to date for I1. **1,309 vectors** in 26 files, 186
+  tests. **Mutations**: 17, all caught (one needed a new vector, a check-in with no list).
+  **Release gate**: the first run changed 16 approved calls to refusals (this repository lists
+  itself with no URL, and a test-harness string read as a remote); both fixed with vectors first,
+  then 0 verdicts changed on 51,754 calls, p99 44 ms.
+- **Long commands in linear time** (2026-11-29): the first CI run of this branch failed the timing
+  test. Two shapes of distinct stages showed super-linear paths: the rule text's per-stage replace
+  (a 1 MB command of distinct stages, 24 s) and the taint pass's writer-by-stage loop (64 KB of
+  `echo >>` lines, 10 s; over a minute at 1 MB). Both fixed (one pass for many replacements, an
+  index of the stages that use each name), with tests of the one-pass replace; the timing test
+  gains both shapes, warms the rules up and takes the best of three runs, alone. Best of five on
+  the developer PC: 238 to 537 ms per 1 MB shape; CI green on Linux and Windows.
+- **Slice 10, the native service install guarded** (2026-11-29; design
+  `docs/superpowers/specs/2026-11-29-native-service-install-design.md`, sections 1, 2a, 7 and the
+  builder's answer 3): `core.self-protection` refuses writes in the service's data root on every OS
+  (`/var/lib/apdlc` added) and asks on writes to its binary, configuration and socket folders, on
+  service management of `apdlc` (`sc`, `net`, the `*-Service` cmdlets, `spsv`, `Stop()`, `systemctl`, `launchctl`,
+  `service`; a name in a variable or a piped cmdlet counts), on elevation launchers (`sudo`,
+  `gsudo`, `runas`, `doas`, `-Verb RunAs`), on `apdlc resume`, `restore` and `service config`, on
+  a service script run from apdlc's output, and on the plugin's hook script; reads, `doctor`,
+  `kill`, `revoke` and a health call over the socket pass (113 vectors). `core.egress` judges
+  uploads per call and passes a call over a local Unix socket, unless `--next` adds a transfer (17). `core.project-access` treats
+  any `IOException` (a registered path that is a file, too long, an offline share) as unreadable,
+  so enforce mode answers the deny with the grant hint, never an HTTP 500 (19 new tests: drive
+  letter and folder case on Windows, case on POSIX, `..` in the working directory, a trailing
+  separator, the Git Bash form). **1,402 vectors** in 27 files (core 709, azure-devops 332, tfvc
+  38, github 173, gitlab 150), 280 tests. **Mutations**: self-protection 28 (26 caught, the 2
+  survivors killed by added vectors), egress 10 (9 caught, 1 killed by an added vector),
+  project-access 6 (all caught). **Release gate**: the first Project's 4,354 calls (23 sessions):
+  0 verdicts changed, 0.87 questions per session as before, p99 42 ms; every transcript folder,
+  68,287 calls (315 sessions): 6 verdicts changed, 4 new questions (three real elevations
+  through `Start-Process -Verb RunAs` and one write of the plugin's hooks file, all by design) and 2
+  local-socket uploads now passed; the false questions the gate first showed (three notes written
+  by heredoc that mention `sudo`, an `apdlc.exe` path named as an argument, four uploads to a
+  loopback URL held in a variable) fixed with vectors first; p99 35 ms. The 1 MB performance test
+  sits near its 2 s bound under a loaded full run, at the committed code as well (5 of 8 runs over).
+- **The native service install** (2026-11-29; ADR 0012, design
+  `docs/superpowers/specs/2026-11-29-native-service-install-design.md`, built on branch
+  `feat/native-service`, not merged before the shadow comparison ends): the per-OS install layout
+  and `service.json`; the service on a Unix socket on every OS (TCP on loopback only, for the
+  container, which alone may bind every interface), port 27613, browser requests refused;
+  `serve --service` under the Windows Service Control Manager and systemd; registered Projects
+  that fail closed when unreadable (`core.project-access`); the plugin's hook on the socket, else
+  TCP, failing closed (also without ProgramData on Windows); the CLI and `doctor` on the socket.
+  **Scripts**: `apdlc service script install|grant|revoke|upgrade|rollback|uninstall` prints one
+  of three templates (`windows.ps1`, `linux.sh`, `macos.sh`; macOS generated and unit-tested, never
+  run); grant and revoke take the Project root the grant hint names; the Windows tree check refuses
+  a foreign owner on any item, a junction or link, and a file with more than one hard link.
+  **542 tests** (xunit cases, the 1,402 vectors unchanged), with new classes `DoctorTests`,
+  `HookScriptTests`, `InstallLayoutTests`, `ProjectAccessTests`, `ServeServiceTests`,
+  `ServiceClientTests`, `ServiceScriptsTests`, `ServiceSettingsTests`, `ServiceTransportTests`
+  and `UsageDocTests`; the 1 MB performance test runs alone, warmed up, best of 3 against the same
+  2 s. **CI**: a new job `service-install` (Windows and Linux) installs the native service from
+  the generated scripts, checks health, a hook and `doctor` over the socket, grants and revokes
+  the checkout, upgrades, rolls back and uninstalls it; the image job's smoke
+  test now starts the image's service and runs `doctor` inside it once `health` answers.
+- **Slices 9 and 10 together** (2026-11-29): the native service branch, cut before slice 9 was
+  merged, carries both. The counts above for slice 10 and the native service install were taken
+  without slice 9; with both, **1,439 vectors** in 28 files and **568 tests**, all green.
+- **Switch to the native service, v0.2.0** (2026-11-29, released as tag `v0.2.0`): installed
+  from the release binary (hash checked) in shadow mode, the container's audit, claims and
+  control state imported (5,280 audit lines of the day carried over); both registered roots
+  granted (the first Project registered without the inheritance walk: its root already inherits
+  read for `Users`, and `doctor`'s access check as the service confirms it); both Projects moved
+  from hand-written `curl` hooks to the core plugin (the first Project keeps its old PowerShell
+  guards for the comparison); `doctor` all green; the container stopped at **19:04 UTC**, every
+  later call recorded by the service. The second shadow comparison runs from there for one week.
+- **Shadow mode never blocks** (2026-11-29, after an audit of the running service): two bugs made
+  shadow mode refuse calls. (1) The kill switch's lift check, which acts in shadow mode, matched any
+  text naming `apdlc resume` or `restore`, so a `grep` or an `echo` was denied (seen live in the
+  audit); it now judges only a lift that runs (outside quotes and text heredocs), still refused. (2)
+  `apdlc compare` and `GET /audit` read the audit with `File.ReadLines`, which on Windows locks
+  writers out, so a hook's audit append during a comparison threw and the service answered HTTP 500
+  (the hook exits 2, reads included); readers and the writer now share the file, the transcript
+  reader too, and a failed audit write blocks nothing in shadow mode and, enforcing, refuses only a
+  call that can change something. The vectors hid the first bug because each file ran its own rule
+  only: `GuardVectorTests` now also runs every guard vector through the service's whole rule list
+  (`ServiceRules`, shared with the service), and a vector states a differing whole-service verdict
+  in `service` (one, rx-037). **1,439 vectors** in 28 files, **594 tests**. **Mutations**: 8, 7
+  caught, 1 equivalent (the writer's share mode: readers only need it to allow reading). Not yet
+  deployed: the running v0.2.0 keeps both bugs until the next release the user decides.
+- **Row R8 read from the verb** (2026-12-09): a marked `gh pr create` whose title or body held the
+  word `merge` or `completed` was denied as a merge where R8 is FORBIDDEN (the default of a new
+  Project), instead of asked as the pull request creation it is (row R7), because R8 was matched by
+  one regex over the whole command, quoted text included. `RemoteWritesRule` now asks `R8Action`
+  (new): it reads each call of `gh`, `glab`, `az` and `tf` word by word (the group, the verb after
+  `-R`, `--status`), so only the verb decides; the text of a call it could read, outside any string
+  and with no substitution, is taken out before the REST forms (a PUT on `/pulls/N/merge`, a PATCH
+  to `completed`) are matched as text. A group, verb or status that cannot be read before it runs
+  (held in a variable, from a substitution) counts as a merge at FORBIDDEN: denied with no route,
+  where a marked one was asked. Three forms that passed as asked are now denied too: `--status=completed`,
+  a spliced program (`g""h pr merge`) and a quoted verb (`gh pr 'merge'`). New
+  `core/r8-calls.json` (62 vectors, kind `call`, one Project at R8 FORBIDDEN, one at APPROVAL, one
+  with no policy file); 24 failed before the rule (the 15 false denies, 9 forms that passed as
+  asked). **1,501 vectors** in 29 files (core 808, azure-devops 332, tfvc 38, github 173, gitlab
+  150), **597 tests**; every vector passes. **Mutations**: 7, all caught (the gh merge verb 18
+  vectors, `-R` taking a value 4, an unreadable word 7, call text not taken out 8, a substitution
+  not seen 2, a call inside a string taken out 1, the az status 3). Known limits, by choice: a call
+  written as text in a heredoc body, a `git commit -m` message or an `echo` is still read as a
+  call; a body built by a substitution (`$(cat <<'EOF' ...)`) is read as text for the REST forms;
+  `az repos pr update --auto-complete` is not read as a completion (it was not before). Found on
+  the way and left for their own slices: the `github` pack does not see `gh pr "mer"ge 4` or
+  `gh pr {merge,close} 4` as writes at all (words are unquoted, not joined, and braces are not
+  expanded), so they pass. Not yet deployed: the running service keeps the old reading until the
+  next release the user decides.
+- **The pull request route through `gh`** (2026-12-09): `/pr-flow` opened and merged pull requests
+  with the GitHub connector's `create_pull_request` and `merge_pull_request`, the only two calls the
+  `github` pack would refuse under enforce in the shadow week read on 2026-12-09. It now runs
+  `gh pr create` and `gh pr merge --squash --match-head-commit` with the marker, reads CI with
+  `gh pr checks --watch`, and the token-based poll script is retired (decision log, 2026-12-09). No
+  rule changed: 12 vectors (`packs/github/pr-flow.json`, kind `call`, two Projects) pin the commands
+  in the skill's own form and pass before and after (pf-012 is the case the entry above fixed).
+  **1,513 vectors** in 30 files, **600 tests**, counted after master's R8 slice was merged in; 26
+  tests fail only on this worktree's long path (unix-socket paths of 109 characters against a limit
+  of 108), none of them a vector or a rule test. **Mutations**, made before that merge: 7, all caught (R8 default moved to APPROVAL, R8 never read as forbidden, `pr create`
+  and `pr merge` dropped from the write verbs, `pr checks`, `run view` and `list`, and `auth status`
+  taken as writes). A marked merge is denied with no route in a Project with no R8 row (the default)
+  and asked at APPROVAL, which this repository's Project sets since 2026-12-09. The review of this
+  slice found that row R8 was read from the raw text of the command; the entry above fixed it. The
+  skill's steps have not run end to end yet: its first real use does that.
+- **The Azure CLI across several organizations** (2026-12-09), so a Project can use `az` instead
+  of one Azure DevOps MCP server per organization. Two gaps closed. (1) Revoking the
+  `azure-devops` pack matched the host name only, so `az boards ...` (which names none) passed a
+  revoke; it now also matches an `az` call with a DevOps group, an `az` call whose group is in a
+  variable or a substitution, and a token asked for the Azure DevOps resource, in the command or a
+  `.ps1` script it runs (`AzureDevOpsPack.AzCall`). (2) An `az repos` write's repository was
+  matched by its name alone, in any organization; `RepositoryScope` now reads the call word by
+  word (`--org`/`--organization`, `--project`/`-p`, `--repository`/`-r`, `--detect`) and
+  takes what is missing from the checkout's one Azure DevOps remote, as az detects it. A name whose
+  organization or project cannot be told is a partial target: provable outside B01, never inside,
+  so AUTONOMOUS no longer passes it. New `packs/azure-devops/repository-scope.json` (24 vectors,
+  kind `call`, organizations `someone`, `other`, `third`; 13 failed before the rule) and 15
+  `KillSwitchTests` cases (12 failed before). **1,537 vectors** in 31 files (core 808, azure-devops
+  356, tfvc 38, github 185, gitlab 150), **618 tests**, counted after the pull request route was merged in; every vector passes. **Mutations**: 15
+  tried, one did not compile and was narrowed; of the 15 valid ones 13 were caught at first, and
+  the 2 that passed (`-p` not read, `--project` ignored with no `--repository`) gave ars-023 and
+  ars-024, which catch them. Known limits, by choice: a revocation per organization does not exist
+  for the CLI (`mcp:<server>` gave one); `.sh` and other non-PowerShell scripts are not scanned
+  for a revoked pack, as for every pack; `python -m azure.cli` is not read as `az`; a call that
+  only names a DevOps group as text (`echo az boards`) is refused while the pack is revoked. Not
+  yet deployed: the running service keeps the old reading until the next release the user decides.
+
+- **Unreadable scripts refused, the folder walk** (2026-12-09): the one real miss of the second
+  shadow week. A script under the user's profile, which the service account cannot read, passed:
+  the rule took a script it could not read as empty, and it held a force push. `RemoteWritesRule`
+  now reads every script a command runs before it runs (`RemoteWriteAnalyzer.ScriptRuns`, new): a
+  script that is not there, that the service may not read, or whose path cannot be known before it
+  runs is refused, and asked with the approval marker. A relative script is found from the folder
+  the command moved to: a structural walk over the command's top-level lists follows a `cd` that
+  is a command of its own there (outside a compound command or a block; inside a subshell, until
+  it closes), reads a script that may run from more than one folder after `&&` or `||` from each,
+  and leaves a relative script unknown once the text holds a `cd` it did not follow. The parser
+  records the operator that ends each pipeline (`ShellPipeline.End`). What the command fixes is put
+  in: a variable set once at its top level to a literal, a `cygpath`, `$(pwd)` with no `cd`. So
+  that the everyday case stays readable, `apdlc service script read` gives the service read on the
+  folders where sessions keep their scripts, without making them Projects (Windows, Linux, macOS;
+  `docs/installation.md`). New `core/unreadable-scripts.json` (93 vectors, kind `call`); 50 failed
+  on master: 38 scripts that passed unread (37 now denied, 1 asked with the marker), and 12 false
+  blocks, a script after a `cd` read from the call's folder, where a pushing script of the same
+  name stood. Two older vectors are refused now, a script that is not there (rr-001) and a path
+  known only when the command runs (h-011); three guard vectors run a script that is not among
+  their file's fixtures and are kept as recorded deviations (rw-105, rw-335, rw-106).
+  **1,630 vectors** in 32 files (core 901, azure-devops 356, tfvc 38, github 185, gitlab 150),
+  **638 tests**; every vector passes. **Mutations**: 27,
+  all caught (vectors failing in parentheses): an unreadable script passes (21), a variable set
+  twice still known (2), `env -C` and `-WorkingDirectory` ignored (2), `-File -` taken as a file
+  (1), bash keywords not stripped (2), `-c` anywhere taken as text (1), `$(pwd)` known after a
+  `cd` (1), a judged script read again by the older PowerShell or POSIX scan (3, 9), the chain
+  ignored (12), a `cd` after `&&` taken as run (3), a background list moving the folder (3), `cd`
+  words the walk did not follow ignored (4), PowerShell `&` read as `;` (1), the parser reading
+  `&&` or `&` as `;` (4, 3), compound commands ignored (3), blocks ignored (1), a keyword on the
+  `cd` stage accepted (1), braces in quoted text or a heredoc body counted (2, 1), a folder
+  skipped where the script is in no other (1) or where it is the only one (1), a subshell's `cd`
+  kept after it closes (4), not followed inside it (2), the outermost subshell restored (1), a
+  `case` pattern closing a subshell (1). Five mutations of earlier drafts first went uncaught and
+  each got its vector (us-066, us-070, us-081, us-085 to us-088).
+  **Replay gate**: both Projects' recorded calls through master and this code side by side
+  (enforce, packs on, the service under the user's account, so with read on the scratch folders):
+  the first Project 66,444 calls in 251 sessions, the second 5,923 in 20. The rule changed 238
+  verdicts of the first and 66 of the second, each classified, none against the design:
+  - written inside the script (97, first Project): 90 marked calls asked instead of allowed, and 7
+    denied: 4 writes that passed before (two PATCH linking a branch, a PATCH of a pull request
+    description, a POST opening pull requests), 2 debug copies of the self-gating script (its
+    `-Apply` is judged under its own name only), 1 run of an old guard script whose patterns hold
+    `git push`;
+  - a path known only when it runs (81 and 8): 57 through a variable under the temporary folder
+    (the model writes the path out), 28 other run-time values (a loop variable, another command's
+    output, a function or job parameter, a variable set twice, `$PWD` after a `cd`), 3 a `cd` in
+    a PowerShell `else` block or a script the same command extracts from a zip, 1 an expression;
+  - not there (60 and 58): replay artefacts (worktrees removed since, scratch folders cleaned,
+    scripts deleted), `/tmp` scripts (a Windows shell's `/tmp` is not the service's), and one path
+    that never existed.
+
+  Questions per session: 11.18 to 11.57 (+0.38) on the first Project, 7.65 unchanged on the
+  second. p99 latency, side by side one fix before the last: 31 to 32 ms and 48
+  to 46 ms. No other rule changed but 4 claims timed by
+  the wall clock. Each replay of a draft found a shape the walk refused and that became a vector:
+  a loop word or `&` anywhere in the text (322 calls), braces in quoted text or a heredoc body
+  (15), a folder a failed command would leave (4), a `cd` inside a subshell (4), a `case` pattern
+  taken for the end of a subshell (1). Not yet deployed: the running service keeps passing
+  unreadable scripts until the next release the user decides; with it, give the service read on
+  the scratch folders first (`docs/installation.md`), or a script there is refused as unreadable.
+
+- **`apdlc compare` pairs parallel calls by their input** (2026-12-09): calls sent together reach
+  the service out of order, so an audit line was paired with the transcript call nearest in time,
+  which could be another call of the same tool. The comparison then showed a miss on one call and
+  a new block on the other, where both sides agreed. An audit line is now paired, within its
+  two-minute window, with the call whose key hash it holds, and with the nearest only when none
+  does (an audit line written before the key hash, an input the transcript re-encodes). Two tests
+  in `ShadowComparisonTests`: two parallel calls paired by input (it failed before the fix), and
+  the fallback to the nearest call. **640 tests**. The second comparison's counts are to be read
+  again with this fix.
+
+- **Claims released in the Project's own folder** (2026-12-09): the largest false block of the
+  second shadow week. A Project can release a claim with its own script that deletes the file in
+  `rules.claims.legacy_claims_dir`. The service keeps its own claim store and never saw that call,
+  so it held the claim until its TTL (120 minutes for a single-writer file, 60 for a runtime) and
+  would have refused the next session's commit, edit or start under enforce. On the first Project
+  that was 28 denies where the old guard allowed (24 on a status-file commit, 4 on a runtime start,
+  all four of those 37 s to 3 min after an explicit release) and 69 asks on an edit of a held file.
+  The rule itself was right: two sessions did commit the same status file within a minute on
+  2026-12-03. Now the folder is the authority for a release, per claim (decision log, 2026-12-09):
+  when the service records a claim it notes whether the folder held the same session's claim too
+  (`in_legacy` in its claim file, `Claim.InLegacy`), and such a claim lapses when the folder no
+  longer holds it or holds another session's. A claim the folder never held counts until its TTL as
+  before, which keeps the rule alive once the older hooks are retired and the setting stays. Fail
+  closed: a folder that is missing, a claim file that cannot be read (cut short, not an object) and
+  one that names no session are not a release. `FileClaimStore.Lookup` tells a missing file from an
+  unreadable one. New `LegacyClaimsTests`, 10 tests (as vectors: the claims rule has no JSON vector
+  kind, as before): a status file committed and edited, and a runtime started, after the folder's
+  release, each with the older hook writing its claim before and after the service's check; a claim
+  still held; a release frees only the resource it names; a claim the folder never held; a claim
+  taken over in the folder; an approved takeover; a folder or file the service cannot read. 6 failed
+  on master (every release case). **1,630 vectors** unchanged, **650 tests**. **Mutations**: 11, all
+  caught (tests failing in parentheses): the folder authoritative for every claim (2), the holder's
+  session not compared (1), an unreadable file taken as a release (1), a missing folder trusted (1),
+  `in_legacy` never recorded (6), recorded for any holder (1), never read back (6), never written (6),
+  the old rule with no release check (6), a file naming no session taken as held (1), an absent file
+  taken as unreadable (5). Known window: while the older hooks run, a claim they take after the
+  service's own check is noted at the end of the call (`PostToolUse`), so a release in between is
+  seen only then. Not yet deployed: the running service keeps holding released claims until the next
+  release the user decides.
+
+- **A PowerShell `Source` key is not bash's `source`** (2026-12-09): the release gate of v0.2.2
+  (v0.2.1 against master, 68,815 calls of the first Project and 6,704 of this repository) found one
+  false block of "Unreadable scripts refused", in a call made after that slice's own replay:
+  `[pscustomobject]@{ Title = $pr.title; Source = $pr.sourceRefName }` was refused as running a
+  script named `=`. The parser splits a block at `;`, and `source` was read as running its
+  argument in both shells. It now runs a script in bash only. Two vectors (us-094, which failed
+  before the fix, and us-095, a script run after the key still judged). **1,632 vectors** in 32
+  files (core 903), **650 tests**. **Mutations**: 3, all caught (`source` read in both shells,
+  never read, read in PowerShell only). Of the gate's 21 PowerShell calls with a `Source` stage, the
+  fix changes that one only.
+
+- **Guard parity** (2026-12-09): the first Project's old guard was fixed after the port of
+  2026-11-28 (its commit of 2026-12-08 and its working tree of 2026-12-09), and the shadow week of
+  v0.2.1 showed the port refusing what it allows (15 `core.remote-writes` denies that were false
+  blocks). Five readings changed (decision log, 2026-12-09). A bash reserved word at the head of a
+  command is looked through by default (`ShellParser` drops `if then elif else while until do !`
+  from the stage; the folder walk and the POSIX runs keep them, through `ParseVerbatim`). A bash
+  command that is only `pwsh -Command '<body>'` is judged by its body as PowerShell
+  (`RemoteWritesRule`). An awk `print` redirect is read by position (`AwkPrintRedirect`), not by a
+  `>` anywhere in the statement. A redirect target with a backslash or a variable is a target
+  (`ShellPatterns.RedirectTarget`), and one below a variable is followed by its path
+  (`UnderVarTarget`, `Writer.Under`); the backslash form was a hole, a script made there and then
+  run passed. In the POSIX runs an assignment behind a reserved word is no longer a value the walk
+  trusts, and the program behind one is read, which closes `P=ls; if c; then P=git; fi; $P push`
+  (it passed). New `core/guard-parity.json` (102 vectors, kind `shell`) and
+  `packs/azure-devops/guard-parity.json` (19). Against the old guard itself, 13 of the 102 and 2 of
+  the 19 disagree, each where the service is stricter on purpose or the old guard misses the write
+  (a script that is not there, a program in a variable, a push inside a substitution with a
+  suffix). On the master build 24 of the 102 core vectors and 4 of the 19 pack vectors fail. Of
+  gp-091 to gp-102 only gp-095 and gp-102 fail there; the other 10 are guards found while
+  replaying: an assignment behind `then` or `do` (`do hits="$hits $f"`) and a substitution with a
+  suffix (`v=$(...)${s:1}`) were refused by a first draft, and the replay showed it. **1,753 vectors** in 34 files (core 1,005, azure-devops
+  375, tfvc 38, github 185, gitlab 150), **656 tests**; every vector passes, and 2 tests of the
+  service transport and the hook scripts fail only on the socket path length of this worktree's
+  folder (they assert the test folder leaves room for a socket path), unrelated to the rules.
+  **Mutations**: 12. Caught (vectors failing in parentheses): reserved words never looked through
+  (5), a `pwsh -Command` body not judged (6), an awk comparison in parentheses counted as a write
+  (2), a quoted target with a variable not a target (10), a target below a variable not followed
+  (3), an assignment behind a reserved word read as a value (3), the program behind a reserved
+  word not read (1), a substitution with a suffix not an assignment (1), the literal-target clause
+  of the taint chain dropped (15, a control on the clause below). Two went uncaught first and got
+  vectors: an awk print redirect never seen (gp-056 to gp-060, which targeted a script that was
+  not there and were refused for that, so they now target a script that is) and `!` not a reserved
+  word (gp-102). One stays uncaught: the below-a-variable clause of the same taint chain. A writer
+  below a variable also registers its file name, so a user that names the file is already counted;
+  three probes of users naming only the folder (a copy of it, a glob, a loop) found no verdict that
+  depends on the clause, so it is kept as written, not as a proven equivalent.
+  **Replay**: 36,404 Bash and PowerShell calls recorded for the first Project, through master and
+  this code side by side. 38 verdicts changed. 34 were refused and are allowed: 29 a file made,
+  then run, 5 push or board-write text read as a command; the old guard allows all 34. 4 were
+  allowed and are refused: a file the command made, then run or passed to a script (the old guard
+  refuses all 4). Two earlier drafts refused calls more: 2 for an assignment behind `do` or `then`
+  (fixed) and 9 for every variable set by a substitution, which would have asked on build tools
+  and scratch scripts (reverted, see "Found" below). Of 15 shadow commands extracted from the
+  transcripts, 8 pass (7 on master) and 7 stay refused on purpose: 3 run a script through a
+  variable under `$TEMP`, 4 run the old guard's own script, whose text holds `git push`. Not yet
+  deployed: the running service keeps the old readings until the next release the user decides.
+  **Found, not fixed** (hardening): a program held in a variable that a substitution sets
+  (`P=$(echo git); $P push --force origin main`) passes, on master and in the old guard (9 of the
+  36,404 calls would be asked if refused); a benign script overwritten by a redirect, `tee` or awk
+  in the same command and then run by `bash` passes (`echo "git push" > s.sh; bash s.sh`, the
+  script most likely read as it stood before the write; PowerShell and `cp` are refused); a file
+  written in the command and piped to `sh` (`cat doc | sh`) passes. The old guard passes the first
+  and the last too; a repository script of the same name must exist for the first to pass.
+- **Guard hardening, slice (c): service tiers and the nonce door** (2026-12-09, branch
+  `fix/service-tiers`; design `docs/superpowers/specs/2026-12-09-guard-hardening-design.md`). Every
+  route declares a tier. Tier 1 answers carry no Project id, path or client name (`/health` says
+  the kill switch as all, some or off and a revoked count; `/control?project=`; `/access` by
+  position; `?path=` only for a local, canonical folder under a registered root or the transcripts
+  folder; `/path-map` refuses unmapped and dot paths). `/audit`, the full `/control` and the
+  path-bearing `/access` go through an elevated nonce door (`audit.read`, `control.read`,
+  `access.check`), called by `apdlc door` and, in process, by `compare`, `status` and `doctor`;
+  the grant scripts use it too. The elevated door client takes the socket and the nonce folder from
+  the install layout only (never `APDLC_SOCKET` or `APDLC_SERVICE_CONFIG`, which a session could
+  set for an elevated terminal to inherit) and checks the socket and its folder before it writes a
+  nonce. Install and upgrade build the nonce folder (administrators only on Windows, with the
+  service's Modify entry; the service user at 0700 on POSIX), the systemd unit lets the service
+  write it (upgrade rewrites the unit and reloads systemd), and `doctor` checks it by the door's
+  rules. Every pattern has a 200 ms match timeout (`doctor` `pattern`), and one reader validates
+  `APDLC_MODE` in every install. No rule changed, so no mutation run: the slice is covered by unit,
+  route and script tests (new files `RouteTierTests`, `NonceDoorTests`, `RegexTimeoutTests`, and
+  additions to the doctor, client, script and settings tests) and by CI's real install, which on
+  Linux calls the door and `doctor` elevated and requires the grant to find the checkout readable
+  through the door. **1,753 vectors** (none added by this slice), **808 tests** (4 skipped off Linux or unelevated). Left: the hook-route network-path
+  fix (UNC and WebDAV paths reach the hook route's rules, and `core.project-access`'s deny reason
+  names a registered root), its own rule slice before slice (b); slices (a) (no tool passes unread)
+  and (b) (every guard file protected); then the v0.3.0 release with the pre-release counts of the
+  design and the 200 ms limit measured in the replay gate (zero `RegexMatchTimeoutException`), a
+  short shadow read of it, and enforce on the first Project. Not yet deployed: the running service
+  keeps the open routes until that release; after it, `apdlc compare` and the full `apdlc status`
+  need an elevated shell and `apdlc doctor` should be run elevated once.
+- **Nonce door, the review's minor points** (2026-12-10, branch `fix/nonce-door-minor`). The kill
+  switch (`kill`, `revoke`), the control view (`status`, `control`, `--project` included) and an
+  elevated `doctor` talk to the layout's install on its own socket, never to one `APDLC_SOCKET`
+  names, and a note says when it was ignored; on that install `APDLC_SERVICE_CONFIG` no longer
+  stops them. A refused nonce is logged at Debug when any local caller could cause it (a header
+  with no file to claim) and at Warning only for a file the door claimed. The POSIX door shuts
+  (no tier-3 route, one Warning at start) when the service runs as neither root nor the service
+  account. The client deletes the nonce file and refuses when `fchown` cannot bind. Tests: log
+  levels by check, the identity rule, the file half of the door's checks on the file an elevated
+  Windows client creates, the chown failure (any OS, and through the client on POSIX), and the
+  kill switch, the control view and doctor against a decoy socket; a root-only test (a file
+  handed to an unused uid is not trusted) runs in the Linux service-install CI job. No rule
+  changed: **817 tests** (6 skipped on an unelevated Windows run).
+
+- **Network paths are never opened** (2026-12-10; guard hardening, before slice (b)): on a Windows
+  native service a hook call could make the service (`NT SERVICE\apdlc`, which authenticates on the
+  network as the machine account) open a UNC or WebDAV share. The resolver passed rooted paths
+  through as they came, so `//host/share/x` became `\\host\share\x`, and the device and extended
+  forms (`\\?\`, `\\.\`, `\\?\UNC\`, `\??\`) went through too. Reachable: the em dash rule reading
+  the file a Write replaces, a script a command runs (bash and PowerShell), `git commit -F`, and a
+  worktree's `commondir` (read with `Path.Combine`, no resolver). Now `NetworkPath` names every path
+  that starts with two separators (either kind) or with `\??\`, and the resolver answers null for one
+  on a Windows host, after joining a relative path to its folder, so a working directory or a `-C`
+  folder on a share counts too. A worktree's `gitdir` and `commondir` are file content: a network
+  path in either leaves the remotes unknown, and both now go through the resolver (an absolute
+  `commondir` is mapped like any host path, as it never was). A commit whose `-F` file is on such a
+  path is denied, on every OS, since the rule cannot check the message. `core.project-access`'s deny
+  reason no longer names the registered root: it names the command with a placeholder, and
+  `apdlc doctor` names the Project to the user. `core/network-paths.json` (38 vectors, kind `call`;
+  24 failed before the fix: every form that reaches a readable local file through a device or
+  extended prefix, a working directory or `-C` folder on one, and every `-F` on a share). Unit tests
+  for the resolver (28). **1,791 vectors** in 35 files (core 1,043), **839 tests** (4 skipped off Linux or unelevated). **Mutations**: 10,
+  8 caught (the resolver check removed: 14 vectors; `//` not taken, backslashes only: 11; the `\??\`
+  prefix dropped: 2; the commit refusal dropped: 6; the check made before the join: 1 vector and 4
+  unit tests; the old `Path.Combine` for `commondir`: 2; a relative `-F` judged without its folder:
+  2; quotes not trimmed: 2 unit tests). Two survive, both equivalent: the explicit check of the
+  `gitdir` and `commondir` text, because `HostPath.Normalise` already folds a leading `//` into a
+  local path; the check makes that case "unknown" instead of reading an unrelated local file. Known
+  limits: a drive letter mapped to a share for the service's own logon session, and a symbolic link
+  in a Project pointing to a share, are not seen (both need rights the session does not have by
+  default). The suite's socket tests need a short checkout path (a Unix socket path is limited).
+
+- **Made, then printed or parsed** (2026-12-10): the release gate of v0.2.3 (76,527 calls of both
+  Projects through v0.2.1, v0.2.2's code and master) found two false blocks of "Guard parity" in
+  the first Project's calls. A PowerShell string naming a downloaded file was read as running it,
+  and so was `node --check` on a generated file, which only parses it. In the made-then-run check,
+  a quoted string is now printed when it is a top-level statement of its own whose text is no
+  stage anywhere else (`&` or `.` still runs it; piped on, or in a block or a substitution, it
+  stays a run), and the exact `node -c <file>` form is a parse. Bash still runs a quoted command
+  word. A first, wider version (any quoted string) let `"a.ps1" | ForEach-Object { & $_ }` pass;
+  probing the replay's lifted calls found it. Replay of master against the fix: the first Project
+  lifts 8 refusals (the two false blocks and 6 that v0.2.1 already refused: status lines and
+  hashtable entries naming a written file) and refuses none for its verdict; one call refused by
+  the 200 ms pattern limit while the test suite shared the CPU is allowed in about 330 ms when
+  idle, on both builds. The repository: no change. 26 vectors in `core/replay-regressions.json`
+  (rr-018 to rr-043, 6 failing before the fix). **1,817 vectors** in 35 files (core 1,069), 842
+  tests (6 skipped). **Mutations**: 10, all caught (the quoted-string test in no shell or in every shell,
+  without the `&` check, for any top-level pipeline, for nested ones, without the check that its
+  text is no stage elsewhere, or on the stage alone; `node -c` at any position, with any word
+  count, or for any runner), four only after new vectors (rr-033 to rr-035, rr-042 and rr-043).
+
+- **No tool passes unread, the tool table** (2026-12-10; guard hardening, slice (a) point 1): a
+  new rule, `core.tools` (fail closed, PreToolUse, before `core.remote-writes`), classifies every
+  call. A built-in tool in `ToolTables` passes on to the other rules; any other built-in name is
+  refused, the tools left out on purpose included (`PublishPlugin`, `ShareOnboardingGuide`,
+  `RemoteTrigger`, `DesignSync` and the three MCP resource readers). An MCP server a pack covers
+  (by a known pack's own server names, exactly, or the Project's `mcp_servers`) passes when the pack
+  is enabled and is refused with "enable the pack" when not (before, it passed); a server mapped
+  `read-only` passes; the app's terminal server passes and its commands are judged as shell
+  commands; a server mapped `app:terminal` is refused, every tool of it (its commands are not judged
+  yet); a terminal-server command that is not a string is refused; anything else is refused with
+  the server named and the fix (a line in `mcp_servers`). `Monitor` is a shell tool (read as bash),
+  and an MCP tool named like a terminal is a shell tool only on the table's terminal server. Until
+  the app table landed (next entry), every other app server and `app:<profile>` mapping was
+  refused. `core/tools.json` (111 vectors, kind `call`, one per built-in name and per name left
+  out; 23 failed before the rule, 5 more before the first fix round); a `project.json` that fails
+  to load is judged in the vector harness as the enforcing service answers it (deny). Whole-service
+  verdicts of the existing vectors: 1 changed (m-031, an unmapped server, now refused by
+  `core.tools`), and h-009 (an IDE terminal tool on an unmapped server) is refused by `core.tools`
+  instead of `core.remote-writes`. **1,902 vectors** in 36 files (core 1,154), **863 tests** (4
+  skipped off Linux or unelevated). Mutations: run after review (they were); the survivors (a
+  built-in name dropped, the old terminal name pattern, the terminal server ignored) are caught by
+  the fix round's vectors.
+
+- **No tool passes unread, the app's tools and the browsers** (2026-12-10; guard hardening, slice (a)
+  point 2, branch `fix/tools-unread`, built): the app table in `ToolTables` lists every tool of the
+  Claude app's own servers by profile (`ui`, `sessions`, `sessions-out`, `guard-loosening`,
+  `terminal`, `browser-pane`, `chrome`, `schedule`, `publish`, `desktop`); a tool the table does
+  not list is refused, the table wins over a Project mapping, and `app_tools` (`refuse` by default,
+  `by-target`) decides whether the profiles that act outside are refused or asked. The two browsers
+  are judged by every target a call carries (`AppTargets`): local is `localhost`, `*.localhost`,
+  `*.test` or a loopback IP over http or https, and a URL with `@`, a backslash, whitespace or a
+  control character is never local; `start_session` naming a place is `sessions-out`. Records:
+  decision log (nine rows, 2026-12-10), `docs/usage.md` (how to map an MCP server),
+  `docs/security-and-autonomy.md`, the changelog's known limits. `core/app-tools.json` (348
+  vectors, kind `call`; 199 of the first 307 failed before the rule, the fix round added 41 that
+  pin what the mutations found unpinned). **2,250 vectors** in 37 files (core 1,502, packs 748),
+  **898 tests** (4 skipped off Linux or unelevated). Mutations: Task 11, 12 targeted, 10 caught,
+  the two survivors and the one caught only by another file pinned by vectors; Task 12, 47 hand
+  mutations, 42 caught (3 equivalent, 2 real survivors pinned: the batch merge took the last
+  verdict instead of the strictest, and `environment` missing from the `start_session` place keys),
+  and a sweep of 120 table entries, 79 caught (7 equivalent: a loosening of a row that is denied
+  anyway; 34 pinned: rows that pass or ask).
+
+- **No tool passes unread, the final review's fixes** (2026-12-10; guard hardening, slice (a),
+  branch `fix/tools-unread`, built): an `Agent` or `Task` whose `isolation` is not absent, null or
+  `worktree`, or whose input is not an object, is `sessions-out` (a remote agent's calls never
+  reach the hooks); `run_in_terminal` and `open_terminal_tab` are refused when any key `cwd` (in
+  any case) is not a string or names another folder than the session's, by the host's path rules
+  (on a Windows drive path, separators and case folded, the root's separator kept, a bare `X:`
+  refused; a POSIX path compared as it is, apart from one trailing `/`); `start_session` is judged
+  by an allow-list of keys, any other key is `sessions-out`; a schedule list refused under
+  `refuse` says it lists; `app_tools` ignores case; every name quoted in a reason is capped.
+  Records: decision log (six more rows, 2026-12-10, and the bad `project.json` wording corrected:
+  HTTP 500 and every call refused in enforce, judged without its Project in shadow), the
+  changelog, `docs/usage.md`, `tests/vectors/README.md`. `core/app-tools.json` grew by 35 vectors
+  to 383 (24 failed before their change: 20 of the first 30, 4 of the 5 of the second round).
+  **2,285 vectors** in 37 files (core 1,537, packs 748), **923 tests** (4 skipped off Linux or
+  unelevated); with master merged (#44), 2,311 vectors (core 1,563) and 932 tests (6 skipped).
+  Mutations, first round: 11 by hand on the two important fixes, all caught after one
+  test was added (isolation: any string passing, 8 vectors; the key compared with exact case, 1;
+  `Task` dropped, 2; `worktree` ignoring case, 1; terminal `cwd`: a non-string passing, 3; no
+  trailing-separator trim, 2; `run_in_terminal` only, 4; a prefix match, 2; separators not
+  normalised, 1; case never ignored, 1 vector and 1 test; case ignored on every path, survived the
+  vectors and is caught by the unit test added for it). Second round, 8: backslashes folded on a
+  POSIX path, 2 unit cases; a bare `X:` taken as a drive path, 1; the `cwd` key with exact case, 2
+  vectors; only the first matching key read, 1 vector and 1 unit case; a non-object agent input
+  passing, 2 vectors; no POSIX trailing-slash trim, 2 unit cases; case ignored on a POSIX path, 1;
+  one equivalent (the drive root trimmed to `X:`: both sides trim alike, and a bare `X:` input is
+  already refused). Known limits, recorded in the changelog and the decision log: the Monitor `ws`
+  source passes unread and `run_in_terminal` is read as bash (PowerShell on Windows), **both fixes
+  needed before enforce**; a local MCP server named like a server of the app table passes as that
+  profile until slice (b) guards `.mcp.json`; `preview_start` by name passes and needs slice (b) to
+  guard `.claude/launch.json` before v0.3.0 and before enforce; a server mapped `app:terminal` is
+  refused; the `sessions` profile can read and stop other sessions, across Projects (FR-020);
+  `Workflow` passes though its agents may run remote; the built-in `Artifact` tools are refused; a
+  Windows folder marked case-sensitive is compared ignoring case. Left: each Project's
+  `mcp_servers` and `app_tools` lines (the user writes them; until then a Project's MCP servers are
+  refused in enforce), then slice (b).
+
+- **Guard hardening, slice (b): every guard file is protected** (2026-12-11, branch
+  `fix/guard-files`; design `docs/superpowers/specs/2026-12-09-guard-hardening-design.md`;
+  decision log 2026-12-11). `core.self-protection` now asks before a session writes, copies over,
+  moves, removes or links onto `.claude/hooks/`, `agents/`, `skills/`, `commands/`,
+  `launch.json`, `.mcp.json`, `.claude.json` and the plugin manifests, in every spelling (NTFS
+  streams, trailing dots and spaces, 8.3 short names expanded with `GetLongPathNameW`, the
+  profile's spellings), through every copy or move word and after a `cd`; git configuration that
+  runs a program (keys, variables, files and includes) is asked and an alias refused in every
+  spelling; a link is judged by its target, and Edit, Write and shell write targets are resolved
+  component by component through the path resolver (a network target never opened, asked). The
+  shell readers read each command every way a shell could (both shells' escapes, comments,
+  here-strings, heredoc openers trusted only after a plain prefix, a heredoc body ending at its
+  first delimiter line). Built in four tasks: new guard paths (five review rounds), git
+  configuration (three), links with the 8.3 and shell-reading fixes (five), and the records task
+  with two heredoc fixes (three openers bash or pwsh read otherwise; an empty body that hid the
+  lines after it). GitCallAnalysis
+  reads a PowerShell backtick inside the program name and refuses a text of more than 4096 git
+  words (its reading was quadratic: 37 GB on one crafted command). New vector files:
+  `core/guard-files.json` (367), `core/git-config.json` (302), `core/guard-links.json` (180),
+  `core/spliced-programs.json` (22); `core/shell-writes.json` 20 to 46; sp-032 now asks; np-010 asks
+  through the whole service. Unit tests `GuardPathsTests` (junctions, unreadable components, short
+  names, the readings), timing theories in `GuardPerformanceTests`. **2,688 vectors** in 39 files
+  (core 1,940), **973 tests** (6 skipped: off Linux, unelevated, or where the runner makes no
+  symbolic link or 8.3 name). **Mutations** (by hand, each file restored byte for byte): guard
+  paths 41 (3 survived first and got vectors), git configuration 21 (3 survived first and got
+  vectors), links and readings 40 (one equivalent, its duplicate code removed; 2 survived first and
+  got a test and a vector), the heredoc fixes of the records task 5; none survives. Accepted false asks: copying
+  from a guard folder, a recursive copy naming `.`, `git config core.fsmonitor false`, `HOME=$HOME git ...`, a new file
+  whose 8.3 shape starts like a guard name, a heredoc after a non-plain opener whose body names a
+  guard write. Known limits (`tests/vectors/README.md`, Guard files; `CHANGELOG.md`): PowerShell
+  typographic quotes, quote concatenation, `$'...'`, `iex` text, programs not read (`node -e`,
+  `python -c`, `ssh`), hard links already in place, writes outside the shell readers, and shell
+  readers a crafted command of hundreds of kilobytes pushes past the pattern limit (refused, at a
+  CPU cost). Left: the design-conformance review, the pull request on the user's word, the
+  pre-release counts from the shadow audit (design, Tests and measurement) with slice (a), then
+  v0.3.0. Not yet deployed.
+
+- **Guard hardening, slice (b): the final review's fixes** (2026-12-11, branch `fix/guard-files`;
+  decision log 2026-12-11, last four rows). The git variable and alias checks and the service
+  command checks read the command as written too when a heredoc opener may not be one (a fake
+  `echo '<<EOF'` hid a `GIT_CONFIG_KEY` alias that pushed, run by real bash); every word of a
+  PowerShell write cmdlet is a possible guard target, `&>` and `>&file` are redirects, and a shell
+  named by its quoted path runs its quoted text; `popd`, `Pop-Location` and `cd -` return to a
+  folder the command placed (the daily `pushd src; ...; popd` no longer asks); `link`, `subst` and
+  `New-PSDrive` are judged as links; bash `read` and an echoed `NAME=value` no longer ask; the
+  repository's includes are read once per call; a dead PowerShell reading removed. The re-review
+  found three regressions of this wave, fixed: `cd -` and `popd` trusted `OLDPWD`, `DIRSTACK` and a
+  `-StackName` the command could rewrite, and the echo exemption missed a lone carriage return
+  that ends a PowerShell statement; `cmd /c "del ..."` is read too. After the merges of master
+  (v0.2.3 with the replay regressions rr-018 to rr-043, then slice (a), #46): **3,315
+  vectors** in 41 files (core 2,567: `core/guard-files.json` 425, `core/git-config.json` 330,
+  `core/guard-links.json` 195, `core/shell-writes.json` 49, `core/self-protection-service.json`
+  116), **978 tests** before those merges (6 skipped). The mutation-tester agent ran 48 mutations on the slice: 36
+  killed, 12 survived, 3 equivalent, the 9 others now covered by vectors or `GuardPathsTests`.
+  **Mutations** of this wave's code (by hand, each file restored byte for byte): 22, 19 killed, 2
+  survived first and got vectors (New-Item `-Name` joined to its folder, `popd` moving back), 1
+  equivalent; for the residuals 5 more, 3 killed, 2 equivalent (the `-StackName` check and the
+  bare-form restriction are covered by the folder argument and the carriage-return cut). Known
+  limits added: a write target in a variable or a glob. Left: as above.
+  CI on the pull request (2026-12-12): the 1 MB block-comment shape of
+  `Masked_readings_are_built_in_linear_time` took 2.36 s on Linux, over its 2 s budget (this
+  slice's readings run the write patterns on four texts). `ShellWrites` now skips a pattern whose
+  keyword an ASCII text does not hold (one lower-case fold per text; a text with any other
+  character runs every pattern), runs the shell-name pattern before a quote only when the text
+  there holds a shell name, and drops the regex that left out `/dev/null`: about 1.8 s to 0.55 s
+  locally on that shape, answers unchanged. Mutations of the keyword prechecks: 4; dropping `sed`
+  killed (7 tests), dropping `remove` equivalent (`move` covers it), dropping `ln` and an
+  upper-case `-Destination` survived and got vectors (sw-050, sw-051, 2026-12-12): **3,317
+  vectors** in 41 files (core 2,569).
+
+- **An em dash that is only searched** (2026-12-16, branch `fix/em-dash-written-text`; decision log
+  2026-12-16). The v0.3.0 release gate (87,099 recorded calls: first Project 77,677 in 304
+  sessions, this repository 9,422 in 31; v0.2.3 against master 2152bd5) found 7 false blocks of
+  `core.em-dash` in 6 sessions of the first Project: a command wrote a file and checked it held no
+  em dash with `grep -c` or `Select-String`, and the rule denied any write in a command holding an
+  em dash, which #48's wider `ShellWrites` now saw (`sed -i`, words of a heredoc). The deny is now
+  lifted only when every em dash sits in a stage whose program is a search named plainly (`grep`,
+  `egrep`, `fgrep`, `rg`, `git grep`, `findstr`, `Select-String`, `sls`), in a top-level pipeline
+  that writes nothing, outside substitutions, groupings and heredoc bodies (a PowerShell grouping
+  holding one such search pipeline is judged alone, the statement around it writing nothing), read
+  in the tool's own shell. Replay of the fix against master: the first Project lifts 55 em dash
+  denies, all checks (7 new in master, 48 that v0.2.3 made too), and refuses nothing for its own
+  verdict; the claims rule then asks 393 more times and denies 7, a replay artefact (claims taken
+  by the lifted calls keep their TTL on the replay's clock, so they meet sessions recorded weeks
+  later; a second master run gives master's numbers again); this repository: no change. p99 21 ms
+  and 12 ms. `core/em-dash-text.json` (39 vectors; the 12 that pass failed before the fix).
+  **3,356 vectors** in 42 files (core 2,608), **1,066 tests** (8 skipped). **Mutations** (by
+  hand, on a copy, the file unchanged): 13. Caught: the pipeline write check dropped (3 vectors),
+  any program taken for a search (2), a path before the program (1 after et-032), Any for All (1
+  after et-030), an opaque pipeline trusted (1 after et-034), the PowerShell grouping pass dropped
+  (1), the grouping's statement allowed to write (2), the grouping's own verdict ignored (1), a
+  grouping of two statements (1 after et-039). The em dash count and the substitution check
+  each survive alone and are caught together (3 vectors): two guards over the same hole. Two are
+  equivalent: PowerShell read as bash (the write check already reads both shells) and the grouping
+  pattern taking any program (each stage is still checked for a search). Known gap: the same check
+  inside a bash `$( )` substitution still denies when the command writes elsewhere. Left: the
+  v0.3.0 release.
+
+- **v0.3.0** (2026-12-16, branch `chore/release-v0.3.0`): the guard hardening release, slices (a)
+  #46 and (b) #48, the #50 vectors and the em dash fix #55. Gate: 87,099 recorded calls (first
+  Project 77,677 in 304 sessions, this repository 9,422 in 31) through v0.2.3 and master with #55;
+  zero false blocks left, p99 21 ms and 12 ms, no pattern timeout (two calls at 82 s and 41 s
+  during the first run were stalls: sent again, 99 to 332 ms on both builds). Questions per
+  session: first Project 9.90 to 13.51 (claims asks inflated by the replay clock, #55 entry above),
+  this repository 8.61 to 15.16. Pre-release counts (design,
+  Tests and measurement), first Project, against v0.2.3:
+
+  | Rule | Server, tool or path | Calls | Sessions | Mapped or refused on purpose |
+  |---|---|---|---|---|
+  | `core.tools` deny | built-in `Artifact` (not in the table) | 70 | 6 | refused on purpose until the table reads it |
+  | `core.tools` deny | `Claude_Browser` and `claude-in-chrome` | 59 | 8 | refused while the Project has no `app_tools` line |
+  | `core.tools` deny | `rider` (unmapped MCP server) | 46 | 4 | to map |
+  | `core.tools` deny | two app connectors with opaque names (mail, wiki) | 34 | 4 | to map (`app:<profile>`) |
+  | `core.tools` deny | `ccd_session`, `ccd_host`, `ccd_directory`, `ccd_session_mgmt`, `terminal`, `mcp-registry` | 31 | 18 | refused on purpose (old tool names, work elsewhere, desktop, loosening) |
+  | `core.tools` deny | a pack server called outside the Project root | 2 | 2 | judged without its Project |
+  | `core.self-protection` ask | `GIT_CONFIG_COUNT` setting `http.extraheader` | 253 | 66 | a false question, accepted for now |
+  | `core.self-protection` ask | edits of the Project's `.claude/hooks`, `skills`, `agents`, `.mcp.json` | 371 | 39 | by design |
+  | `core.self-protection` ask | a `cd` the guard cannot place, then a relative write | 61 | 28 | accepted false question |
+  | `core.self-protection` ask | links read in text, short names it cannot expand, others | 51 | 28 | accepted false questions |
+
+  This repository: guard-file edits asked (by design), 81 relative writes after an unplaceable
+  `cd`, 7 `core.tools` denies (`ccd_directory`, old `ccd_turn` tool names) and 12 browser asks
+  under `by-target`. Changelog corrected: the `Artifact` tools were seen. Not installed: installing
+  and the short shadow read are the user's.
+
+- **v0.3.0 installed, the first Project's configuration** (2026-12-16, the user's decisions; the
+  Projects' `.agentic/` and hooks are not in this repository). Installed 11:01:38 UTC with the
+  upgrade script printed by the new binary (hash checked against `SHA256SUMS`, 0.2.3 kept as
+  `apdlc.previous.exe`); `apdlc doctor` clean elevated and unelevated; mode shadow. The pre-release
+  table above, settled: `rider` mapped `read-only` (every tool passes unchecked, build and run
+  included), the two app connectors left unmapped (refused, the client's AI policy), `app_tools`
+  left at `refuse`. The mock-switch entry of `commit_forbidden` matched nothing: the Project's
+  product had moved its switches from constants in the code to a git-ignored local file on
+  2026-10-26. It now refuses a commit while a switch defaults to true in the class that reads that
+  file, or is set to true in the tracked template copied into it; a force-added local file is not
+  seen (the rule reads the working tree, not the index). Probe through a scratch service on the
+  release code: 4 switched-on cases refused (a worktree, other case and spacing), clean files, other
+  values and the real checkouts allowed. The old PowerShell hook lost its dead mock half; its commit
+  message half (em dash, attribution, card number) stays the Project's only live message guard until
+  enforce, its 33 cases passing. Shadow read, first pass the same day (`apdlc compare --since` the
+  install, elevated): no first-Project call yet; this repository 178 calls, 167 allowed by both, 9
+  `core.self-protection` asks on guard-file edits (by design), 1 `core.tools` deny of `rider`,
+  mapped `read-only` here too since.
+
+- **The em dash rule covers only documents** (2026-12-16, the user's word, branch
+  `feat/em-dash-documents-only`; decision log 2026-12-16). UR-07 narrowed to text others read:
+  `core.em-dash` judges a Write, Edit or MultiEdit only on a document (`.md`, `.markdown`, `.mdx`,
+  `.txt`, `.rst`, `.adoc`, `.html`, `.htm`, or no extension) and a shell command only by the
+  documents it writes; a target it cannot read (variable, wildcard, substitution, stream, empty)
+  still denies. Code and data files are free; `core.commit-message` is unchanged; `hygiene.sh`
+  checks tracked documents only; both CLAUDE.md files say so. `core/em-dash-documents.json` (36
+  vectors; the 12 that pass failed before), wt-012 flipped to allow on purpose. **3,392 vectors**
+  in 43 files (core 2,644), **1,069 tests** (8 skipped). The first Project's own vectors: 108 of
+  108 match. **Mutations** (by hand, the file restored byte for byte): 9, all caught. `.md` dropped
+  from the list (45 vectors), no extension not a document (3), the unreadable characters dropped
+  (3), the trailing-dot trim dropped (1, ed-025; the trailing space is equivalent, the path is
+  trimmed first), every shell target judged (6), only the first target judged (2), the whole path
+  instead of its file name (7), a case-sensitive extension (1), the test negated (36). Left: the
+  next release.
+- **Audit sync of the decision log, plans and roadmap** (2026-12-16, branch `docs/audit-sync`;
+  Tasks 11 to 13 of the audit P2 process-docs plan): hygiene gains check 4 (`md-tables.sh`: every
+  table row as wide as its header, no table row outside a table; one awk pass, hygiene about 5 s)
+  and check 5 (every plan has a `**Status:**` line). The decision log keeps merge order (P2-c),
+  its broken row is fixed, and the hook events as built are recorded (SPEC-08, P2-e). The README
+  figures that age are replaced, the glossary defines Pack, and the layout and how to add a rule
+  are current. The slice journal moved here from the roadmap (P2-d), and the roadmap now states a
+  transitional-mechanisms table and the read-scope gap (FR-033). Proof: unescaped pipes planted on
+  `docs/decision-log.md` line 23 were caught by check 4; a removed status line in the audit-p3
+  plan was caught by check 5; both restored. Counts: `dotnet test --configuration Release`
+  1084 tests (7 new `CiScriptTests`), 8 skipped; the last full run had two timing budgets of
+  `GuardPerformanceTests` over their limit while the machine was loaded, and that class passed
+  alone (43 of 43), the flakiness TEST-06 addresses; vector counts unchanged. A full
+  run needs a short socket path: from an app worktree under `.claude/worktrees/` use
+  `--artifacts-path artifacts`.
+- **Honest skips, pinned skip lists and timing medians** (2026-12-16, branch `test/honest-skips`;
+  Tasks 1 to 3 of the audit P2 process-docs plan): a test that cannot run on an OS is now
+  reported skipped through attributes (`WindowsFact`, `PosixTheory`, `NotInContainerFact`,
+  `ScriptFact`), never an early return, and `SkipHonestyTests` refuses an early return. CI pins
+  the skipped tests per job (`tests/expected-skips/*.txt`, checked by
+  `.github/scripts/expected-skips.sh` after the Tests step); both lists were written by analysis
+  and are confirmed by CI run 49875463796 (2026-12-16). The three Windows unelevated door tests
+  stay on the development PC: the runner refused a scheduled task as a standard user (task result
+  267011), so the plan's fallback applies (decision log 2026-12-16). Timing
+  budgets are judged on the median of five runs in one non-parallel collection, and the heredoc
+  shape's budget moved from 100 ms to 150 ms (decision log 2026-12-16). Proof: on a local TRX with
+  11 skipped tests, a list built from it passes and the same list minus one name fails (`skipped
+  now, not expected`); the timing guard failed on `GuardPathsTests.cs` before the move. Counts:
+  `dotnet test --configuration Release` 1085 tests, 1074 passed, 11 skipped, 0 failed on the
+  development PC (a skipped theory counts as one case, so the total fell by 8 when the POSIX
+  theory became a real skip); vector counts unchanged. The test results upload on every run.
+- **Several runtimes and task-fitted usage recorded** (2026-12-16, branch `docs/runtimes-records`;
+  Task 1 of `docs/superpowers/plans/2026-12-16-runtimes.md`, phase A, documents only). The design
+  merged in #61 (`docs/superpowers/specs/2026-12-16-runtimes-and-task-fitted-usage-design.md`) is
+  recorded: ADR 0013 (Claude Code, Codex and Junie behind adapters on the neutral call; levels
+  `full`, `guarded`, `refused`; each Project approves its runtimes and providers; unattended jobs
+  only on `full`), amending ADR 0001's decision, whose index row points to it; seven decision-log
+  rows; the roadmap's I3, I4 and I5 content gains part B (usage per runtime, execution profiles and
+  the per-card record, the profile report), I1's next steps the runtime layer and the two adapters;
+  `docs/economic-controls.md` gains a resource row per runtime's quota and the execution-profile
+  defaults. No code, no vector: counts unchanged. Left: phase B, after the runtime-edge refactor and
+  the wall's `apdlc hook <event>`; each adapter after its account and spike.
+- **Doc tests job** (2026-12-16, branch `ci/doc-tests`; Task 4 of the audit P2 process-docs plan):
+  a change made only of documents skips `ci`, so the tests that read documents (`UsageDocTests`,
+  `SkipHonestyTests`, `CiScriptTests`, `DocTestsJobTests`) now also run in the `hygiene` workflow,
+  job `doc tests`, on every push and pull request. `DocTestsJobTests` finds every class that reads
+  a document (a string literal starting with `docs/`, `.github/`, `tests/Apdlc.Tests`, `README.md`,
+  `CHANGELOG.md` or `SPEC.md`, next to the repository-root lookup) and fails when the job does not
+  run it; the detector is broader than the plan's literal rule, which missed two classes. Proof:
+  with `UsageDocTests` removed from the job's filter, the guard failed with `does not run:
+  UsageDocTests`; restored. The `doc tests` check on a pull request is proven only once the branch
+  is pushed. Counts: `dotnet test --configuration Release` 1087 tests, 1076 passed, 11 skipped,
+  0 failed (2 new `DocTestsJobTests`); vector counts unchanged.
+  ci now also runs when `hygiene.yml` changes, so the guard's own workflow cannot be changed unchecked.
+- **Pinned actions and release gate** (2026-12-16, branch `ci/release-gate`; Tasks 5 and 6 of the
+  audit P2 process-docs plan): every action in the workflows is pinned by commit SHA with its
+  version as a comment (nine actions; Dependabot keeps the SHA and the comment current), and
+  hygiene check 6 refuses an unpinned one. A release now publishes only a commit whose `ci` run is
+  green: the release job `gate` (`.github/scripts/require-green-ci.sh`) waits up to 90 minutes for
+  a running ci, fails after five minutes when there is none (with the command to start one on the
+  tag), and rides out API errors until its timeout. The jobs `image`, `native` and `native-macos`
+  need the gate, so a cancelled release run publishes nothing. `master.json` also requires
+  `service install (windows-latest)`, `service install (ubuntu-latest)` and `doc tests` (the file
+  only; the ruleset is not enforced on this plan). Proof: an unpinned checkout planted in `ci.yml`
+  was refused by check 6, then restored; the gate's eight script tests cover green, cancelled then
+  green, failed only, none with guidance, still running, `pull_request` runs not counted, a failed
+  listing, and the guidance naming the tag. Unproven until pushed: the release dry run on the pull
+  request showing `gate` skipped, and the real API call. Task 7 (signed sums and SBOM) is skipped:
+  it needs the operator's public key, not yet given; it runs after the rename to terroir with the
+  namespace `terroir-release`. Task 8 waits for P1's end-to-end job. Counts: `dotnet test
+  --configuration Release` 1095 tests, 1084 passed, 11 skipped, 0 failed; vector counts unchanged.
+- **Guard P0: the audit's bypasses, the parser crash and the kill switch** (2026-12-17, branch
+  `fix/guard-p0`; `docs/superpowers/plans/2026-12-16-guard-p0.md`, audit findings SEC-A01, SEC-A02,
+  SEC-A03, SEC-A08, SEC-A13, CTRL-02, CTRL-03, CTRL-08, SPEC-06; decision log, the eight rows of
+  2026-12-17 after the two-layer row). The program word is resolved or refused in both shells (Bash:
+  expansions, aliases the command defines, `eval` and `trap` texts, wrappers, a program variable set
+  from a substitution; PowerShell: aliases, `Get-Command <literal>`, literal concatenations, then the
+  call-site check, rulings D-a to D-d, and search-path writes as definition signals); the deploy and
+  restricted rows read the same way, on the raw and a normalised text, with a dry-run exemption only
+  when confirmed; a nesting bound of 64 and an 8 MiB hook body; a 4 s per-request deadline (500 ms of
+  grace for the rules enforced in shadow) and analyzer catches that never answer "nothing found"; the
+  kill switch fails closed (unreadable is stopped, lock-free kill markers, a version counter, marker
+  caps); a PowerShell here-string written to a data file is data in a plain command.
+  **Scale.** The plan's seven tasks grew by nine (2b, 2c, 3b, 4b, 4c, 4f, 5a, 5b, 5c); Tasks 2, 3, 4
+  and 5c reached the five-round review cap, and each review round found new spellings. That is why
+  the user stopped P0 after Task 4c and reframed the guard (decision log, 2026-12-17; Tasks 5, 5b,
+  5c and 6 still ran, as the plan had them after 4c): the text rules
+  are the intent layer, judged by false blocks, and the capability boundary (the wall, a separate
+  agent identity, egress control, the service install's data root) holds against a bypassing
+  session. Tasks 4d (`cmd /c` carets, GNU parallel, BSD `xargs -J`) and 4e (a script written and run
+  or sourced in the same command) were not done; they and every later bypass spelling are in the new
+  `docs/known-gaps.md` (eight families, each probe re-run at `ea33d59` through every service rule).
+  The shared command reader (ARCH-01) and fuzzing (P3) stay planned, with the changed goal of fewer
+  false blocks and one reading per call.
+  **Verdicts that loosened, against master `1bfea1c`.** No vector of an earlier file loosened; two
+  tightened (h-028, a vswhere output called through `& $msbuild`, allow to deny by D1; spp-013, allow to
+  deny). Of the new files, 17 here-string vectors are allowed where master denied them (hs-008,
+  hs-012, hs-014, hs-015, hs-017, hs-062, hs-071, hs-073, hs-076, hs-114, hs-115, hs-117, hs-123,
+  hs-131, hs-152, hs-165, hs-166: a document or code file written with a here-string whose body names
+  a guarded command, alone or with plain reads); against the branch's state before Task 5c the count
+  is 39, since 22 of them were allowed or asked on master and refused by the branch in between.
+  Guard-file writes through a here-string (`.claude/settings.json`, `.git/hooks/pre-commit`, `.agentic/`) are
+  asked as the Write tool asks them: hs-039, hs-041 and hs-047 were asked on master too, and hs-080,
+  hs-081, hs-083 (target in a variable) move from allow to ask. Verdicts moved inside the branch
+  before it ends (none looser than master): ip-013 deny to ask, ip-247, ip-256, ip-297 deny to allow
+  and ip-236, ip-270 deny to ask (Task 3, round 4, the call site), c-015 and c-016 repinned (Task 3,
+  round 5); Task 4f lifted the false blocks Task 4c had added (plain reflection reads, a loop over
+  a glob into `-f`, `kubectl -n $(cat ns.txt) get pods`, PowerShell `kubectl -n $env:NS get pods`),
+  all allowed on master too.
+  **New false blocks, against master** (each refused with a reason, checked through every service
+  rule at both commits; the open regressions the user fixes or waives): `trap "rm -f $tmp" EXIT`
+  (ip-167 pins it); `f() { "$@"; }; f ls`; `timeout $t git status`;
+  `(grep -rn alias --include=*.sh .); git status` and the function-plus-alias read; `eval 'alias'`;
+  `diff -O` and `--output-indicator-*`; PowerShell `& (Join-Path $PSScriptRoot 'build.ps1')`,
+  `mytool $x`, `ffmpeg -i $in $out`, `Set-Content $o`, the Where/ForEach form,
+  `Import-Module ./tools.psm1; Write-Host $v`, `$cfg.Methods[0]`, `.psobject.Methods`, Start after
+  ForEach-Object; a `PATH` prepend or `setx` followed by a bare program (ip-397 pins it);
+  `psql -c "$SQL"` and `pg_dump src | psql dst` without the marker (row R11 since the final review
+  fix wave: ask, then the marker); `: ${NS:=default}; kubectl -n $NS get pods`; a real dry run after
+  an option the guard does not know, with a dry-run word inside its heredoc body (dp-343), or after
+  a heredoc written to a file in the same command (`cat <<'EOF' > x.yaml` ...
+  `kubectl apply --dry-run=server -f x.yaml`); PowerShell `kubectl -n $ns get pods` when the command
+  holds more than the call or sets `$ns` from something the guard cannot read; and the D1 cost, `& $msbuild` on a locator's output. The
+  final review fix wave lifted `eval "$(ssh-agent -s)"`, PowerShell `kubectl -n $ns get pods`, a
+  real dry run fed a heredoc or after a kubectl, oc or helm boolean, and a marked
+  `gh pr create --title="..."` naming a deploy (below).
+  Kept from master: a here-string document write plus any other statement (`git add`), a here-string
+  assigned to a variable then written, a script-type target.
+  **Incident (Task 4c probe).** In a Git Bash probe a `PATH` entry with a drive letter split at its
+  colon, so the real `kubectl`, `az` and `dotnet-ef` ran instead of fakes: `kubectl` timed out
+  reaching its configured cluster, `az` stopped at its sign-in, `dotnet-ef` found no project.
+  Nothing reached a cluster or a cloud and nothing changed. Every later real-shell probe used two
+  barriers: a closed `PATH` (fake programs and system folders only) with a check that each probed
+  name resolves to a fake before it runs, and probe-only isolation (an empty `KUBECONFIG`, empty
+  cloud and tool configuration folders, a temporary home, no global git config, no credential
+  prompts, an unreachable proxy), set for the probe process only.
+  **Open for the final review** (both closed by the final review fix wave, below):
+  `GuardShellTargets.IsLinkType` built a regex from command text (a constraint breach found in Task
+  5c); the "member reads" case of
+  `GuardPerformanceTests.A_command_too_slow_to_read_is_refused_at_the_deadline_and_its_work_stops`
+  failed now and then under load.
+  **Mutations** (rule-slice step 4, each run alone through the whole suite and restored byte for
+  byte, `git status` clean after each): (1) the Bash `Dynamic` test back to `StartsWith('$')`: 22
+  vectors fail (indirect 16, deploy 4, restricted 2); (2) Bash aliases never recorded: 46 vectors
+  (indirect 44, deploy 2); (3) `StaticString` ignoring `+`: 7 vectors and 14 unit cases; (4)
+  `Aliases` ignoring `New-Alias`: one unit test, no vector, since a call through an alias left
+  unresolved is still judged at the call site as each guarded program; (5) `Normalised` keeping line
+  comments: caught by nothing, so dp-312 and dp-313 were added (a comment holding an apostrophe
+  before a quoted program name), and both fail under it; dp-314, added with them, pins a bypass on
+  master that the same reading closes (a lone double quote in a comment before a quoted verb), not
+  a catcher of this mutation; (6) `ShellNesting.Exceeds`
+  always false: 19 tests (the nesting cases and the kill switch in shadow past the bound), and the
+  host did not crash; (7) `ControlStore.Read` returning Empty on an IOException: 3 kill-switch
+  tests; (8) the call-site judgement off: 164 vectors (indirect 128, deploy 28, restricted 6,
+  spliced 2), 59 unit cases and 2 performance cases; (9) the here-string whole-command check off: 78
+  here-string vectors and one unit test; (10) the deadline check off in `Ps.Rx`: the run hangs in
+  `KillSwitchTests.The_switch_acts_in_shadow_mode_on_a_command_past_the_deadline` (stopped after 15
+  minutes; a second run with `--blame-hang` named it), counted as caught; (11) a kill marker read as
+  nothing: 7 kill-switch tests; (12) the dry-run exemption granted on the flag pattern alone,
+  without confirmation: 84 vectors (deploy 78, restricted 6) and 4 reason tests; (13) the
+  search-path write detection off: 80 vectors (indirect 76, here-strings 4) and 63 unit cases. Two
+  performance tests also failed during mutations 2 and 12 (the judged-twice 1 MB budget and the
+  "member reads" deadline case), counted as load, not as catches. Three `ServiceScriptsTests` cases
+  failed in every mutation run and in no other: the harness started `dotnet test` from PowerShell 7,
+  whose `PSModulePath` broke the Windows PowerShell children those tests start.
+  **Counts:** `dotnet test --configuration Release --artifacts-path artifacts` from the worktree
+  root (the short artifacts path keeps the test Unix socket under its 108-byte limit, so the six
+  socket tests that fail from a long default output path pass): 1553 tests, 1542 passed, 11
+  skipped, 0 failed (master `1bfea1c`: 1095 tests on the development PC). Vectors 4301 (master
+  3392): core 3549 (`deploy.json` 67 to 314, `restricted.json` 40 to 103, `egress.json` 26 to 29,
+  `indirect-programs.json` 423 and `here-strings.json` 169 new), packs `azure-devops` 379
+  (`cli.json` 14 to 18), `github` 185, `gitlab` 150, `tfvc` 38. Hygiene passes, and the
+  private-name check is clean on every file Git could commit, for both registered Projects.
+  **Final review fix wave** (2026-12-17, base `9dda662`). The whole-branch review found no
+  fail-open and listed regressions against master; each fix has vectors that fail at `9dda662` and
+  pass after (56 core vectors: `deploy.json` 314 to 353, `autonomy-levels.json` 44 to 51,
+  `indirect-programs.json` 423 to 430, `restricted.json` 103 to 106), and master's verdict was read
+  from a throwaway build of `1bfea1c` through every service rule. Lifted to master's verdict: a
+  kubectl, oc or helm boolean right before a dry-run flag (R4; the switches keyed on the program, an
+  option the guard does not know still cancels the flag); a marked `gh pr create --title="..."`
+  naming a deploy (N2; only a text option keeps its quotes, so `script --command="..."` and
+  `env --split-string="..."`, which passed on master, stay refused); a real dry run fed its manifest
+  as a heredoc or here-string (F1; the flag is read on the command line only); `eval "$(ssh-agent -s)"`
+  as the first stage (3a); PowerShell `kubectl -n $ns get pods` alone (3c: the autonomy row programs
+  are known at the call site, and a simple variable in a one-call command reads like a bash
+  environment value). Closed on the way: a value that may vanish (`kubectl -n $ns get apply -f
+  x.yaml`, `$ns` unset) hands the option the next word, refused in both shells (Bash passed it on
+  master). Routed, not lifted: an unread database statement (`psql -c "$SQL"`, `pg_dump | psql`) is
+  now row R11 (ask, then the marker), no longer a deploy with no route; without the marker it stays
+  denied, as `restricted.json` pins. Left with their reason: `trap "rm -f $tmp" EXIT` (ip-167) and a
+  PowerShell `PATH` prepend before a bare program (ip-397). Also: a dry-run refusal names its cause
+  (a body, a comment, a backtick) before the word-order advice; `ControlStore` reads valid JSON of
+  the wrong shape as corrupt (a kill rewrites it, `/health` no longer answers 500); the link-type
+  and glob checks use a wildcard matcher instead of a regex built from command text; the deadline
+  tests take the burst test's margin (measured alone, the member reads end 2 to 15 ms after the
+  4 s budget). **Mutations** (each run through `GuardVectorTests` and the reason tests, the file
+  restored byte for byte, SHA-256 compared): (1) the switches not keyed on the program: dp-333;
+  (2) any `--option` taken as a switch: dp-333 (the text scan still holds dp-334 and dp-335); (3)
+  every `--option="..."` keeping its quotes: al-050, al-051; (4) no option keeping its quotes:
+  al-045 to al-048; (5) a dry-run word allowed in a body: dp-343; (6) a body fed to any program:
+  caught by nothing, so dp-352 was added and fails under it; (7) an unquoted body allowed to
+  expand: caught by nothing, so dp-353 was added and fails under it. The probe of mutation 6 also
+  showed `bash <<'EOF'` with a call built from a variable passes on master and here (a new row in
+  `docs/known-gaps.md`, section 6). **Counts:** 1593 tests, 1582 passed, 11 skipped, 0 failed;
+  vectors 4357 (core 3605). Hygiene and the private-name check pass. **Follow-up round:** the
+  re-review found the vanish check quadratic (each value that may vanish scanned every option after
+  it, with no deadline check): Bash `kubectl` then `-n $v --quiet ` repeated, then `get pods`, took
+  2.0 s at 112 KB, 5.1 s at 224 KB (core.deadline) and 18 s at 448 KB through every rule. One
+  backward pass per call now answers every start, with a deadline check in it and in the word loop:
+  0.71 s, 1.08 s and 1.59 s, every verdict unchanged (deny). A performance case pins the shape in
+  both shells (red at `73e908a`: median 4.5 s); 1595 tests, 1584 passed, 11 skipped, 0 failed.
+- **Pre-commit hook for Bash and PowerShell** (2026-12-18, branch `chore/pre-commit-hook`; Task 10 of
+  the audit P1 plan, finding SEC-A09): the repository's own Claude Code hook
+  `.claude/hooks/pre-commit-check.sh` ran for Bash only, so a PowerShell `git commit` skipped the
+  hygiene and private-name checks. `.claude/settings.json` now matches `Bash|PowerShell` (it applies
+  from the next session), and the hook triggers on the usual `git ... commit` spellings, in any case: `git.exe`, a quoted
+  or path-ending `git`, `-C` and `-c` options, and a JSON-escaped newline, carriage return or tab
+  between the lines of a multi-line command. The trigger is plain text matching on purpose, not the
+  product's git reader: the hook must work with an older installed binary and with no service, and
+  over-triggering only runs the checks (`git log --grep commit` runs them, pinned by a test). With
+  no registered Project the hook now refuses (exit 2) instead of passing, since a name check that
+  scans nothing is no check; `APDLC_PRECOMMIT_NO_PROJECT_OK=1` accepts such a machine (set in the environment of the Claude Code
+  process, not on the command). Test-only
+  variables: `APDLC_PRECOMMIT_DRY_RUN=1` (prints `check` or `pass` after the trigger test) and
+  `APDLC_PRECOMMIT_SERVICE_JSON` (reads the Projects from a given `service.json`, no binary or Docker
+  needed). `tests/Apdlc.Tests/PreCommitHookTests.cs` is new (3 bash tests). No rule or vector
+  changed, so no mutation list applies to this slice. **Counts:** 1598 tests, 1587 passed, 11
+  skipped, 0 failed (1595 before); vectors unchanged. The full suite took 24 min on a loaded
+  machine, with no flake this run. Hygiene passes, and the private-name check is clean on every
+  file Git could commit for both registered Projects (run with the installed native binary, as the
+  hook does, because Docker Desktop was not running).

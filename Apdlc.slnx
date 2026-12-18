@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Apdlc.Cli/Apdlc.Cli.csproj" />
+    <Project Path="src/Apdlc.Core/Apdlc.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Apdlc.Tests/Apdlc.Tests.csproj" />
+  </Folder>
+</Solution>

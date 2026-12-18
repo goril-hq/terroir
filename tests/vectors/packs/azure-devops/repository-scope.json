@@ -1,0 +1,54 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "autonomy",
+  "layer": "pack:azure-devops",
+  "source": "written 2026-12-09 for POL-05 and R13 with several Azure DevOps organizations: an az repos write is read word by word, and its --org, --project and --repository (or the checkout's remote, which az detects) name the repository; the same repository name in another organization is not taken as authorized. A marked call is asked when the target cannot be told and denied when it is outside B01. Synthetic organizations someone, other and third.",
+  "fixtures": [
+    {
+      "path": "multi/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://dev.azure.com/someone/proj/_git/example\", \"access\": \"write\" }, { \"name\": \"example-other\", \"url\": \"https://dev.azure.com/other/proj/_git/example\", \"access\": \"read-only\" }, { \"name\": \"tools\", \"url\": \"https://dev.azure.com/other/proj/_git/tools\", \"access\": \"write\" }, { \"name\": \"space\", \"url\": \"https://dev.azure.com/other/My%20Project/_git/space\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "multi/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" }, \"R8_merge\": \"AUTONOMOUS\" } }\n"
+    },
+    {
+      "path": "multi/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = https://dev.azure.com/someone/proj/_git/example\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "bare/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://dev.azure.com/someone/proj/_git/example\", \"access\": \"write\" }, { \"name\": \"example-other\", \"url\": \"https://dev.azure.com/other/proj/_git/example\", \"access\": \"read-only\" }, { \"name\": \"tools\", \"url\": \"https://dev.azure.com/other/proj/_git/tools\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "bare/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" }, \"R8_merge\": \"AUTONOMOUS\" } }\n"
+    }
+  ],
+  "vectors": [
+    { "id": "ars-001", "name": "no --org: organization and project come from the checkout's remote, an authorized repository passes", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "az repos pr create --source-branch f --target-branch main --repository example" }, "Cwd": "{fixture-root}\\multi" }, "expect": "allow" },
+    { "id": "ars-002", "name": "R13: the same repository name in another organization, read-only there, is denied", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "CLAUDE_REMOTE_WRITE_OK=1 az repos pr create --source-branch f --target-branch main --org https://dev.azure.com/other --project proj --repository example" }, "Cwd": "{fixture-root}\\multi" }, "expect": "deny" },
+    { "id": "ars-003", "name": "--org, --project and --repository name an authorized repository in a second organization: passes", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "az repos pr create --source-branch f --target-branch main --org https://dev.azure.com/other --project proj --repository tools" }, "Cwd": "{fixture-root}\\multi" }, "expect": "allow" },
+    { "id": "ars-004", "name": "R13: an organization outside B01 is denied, the repository name listed elsewhere", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "CLAUDE_REMOTE_WRITE_OK=1 az repos pr create --source-branch f --target-branch main --organization https://dev.azure.com/third --project proj --repository example" }, "Cwd": "{fixture-root}\\multi" }, "expect": "deny" },
+    { "id": "ars-005", "name": "R13: the = form and the visualstudio.com organization URL", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "CLAUDE_REMOTE_WRITE_OK=1 az repos pr create --source-branch f --target-branch main --org=https://other.visualstudio.com --project=proj --repository=example" }, "Cwd": "{fixture-root}\\multi" }, "expect": "deny" },
+    { "id": "ars-006", "name": "R13: the short options -p and -r", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "CLAUDE_REMOTE_WRITE_OK=1 az repos pr create --source-branch f --target-branch main --org https://dev.azure.com/other -p proj -r example" }, "Cwd": "{fixture-root}\\multi" }, "expect": "deny" },
+    { "id": "ars-007", "name": "--org with no --project: the project cannot be told, a marked write is asked", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "CLAUDE_REMOTE_WRITE_OK=1 az repos pr create --source-branch f --target-branch main --org https://dev.azure.com/other --repository tools" }, "Cwd": "{fixture-root}\\multi" }, "expect": "ask" },
+    { "id": "ars-008", "name": "--org with no --project: AUTONOMOUS does not pass an unknown target", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "az repos pr create --source-branch f --target-branch main --org https://dev.azure.com/other --repository tools" }, "Cwd": "{fixture-root}\\multi" }, "expect": "deny" },
+    { "id": "ars-009", "name": "R13: --org with no --project, no listed repository in that organization", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "CLAUDE_REMOTE_WRITE_OK=1 az repos pr create --source-branch f --target-branch main --org https://dev.azure.com/third --repository tools" }, "Cwd": "{fixture-root}\\multi" }, "expect": "deny" },
+    { "id": "ars-010", "name": "an organization held in a variable: unknown, asked, not R13", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "CLAUDE_REMOTE_WRITE_OK=1 az repos pr create --source-branch f --target-branch main --org $ORG --project proj --repository example" }, "Cwd": "{fixture-root}\\multi" }, "expect": "ask" },
+    { "id": "ars-011", "name": "a repository held in a variable: unknown, asked, not R13", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "CLAUDE_REMOTE_WRITE_OK=1 az repos pr create --source-branch f --target-branch main --org https://dev.azure.com/other --project proj --repository \"$R\"" }, "Cwd": "{fixture-root}\\multi" }, "expect": "ask" },
+    { "id": "ars-012", "name": "--org naming the checkout's own organization passes", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "az repos pr create --source-branch f --target-branch main --org https://dev.azure.com/someone --project proj --repository example" }, "Cwd": "{fixture-root}\\multi" }, "expect": "allow" },
+    { "id": "ars-013", "name": "a project name with a blank matches its URL-encoded form", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "az repos pr create --source-branch f --target-branch main --org https://dev.azure.com/other --project \"My Project\" --repository space" }, "Cwd": "{fixture-root}\\multi" }, "expect": "allow" },
+    { "id": "ars-014", "name": "--detect false: the organization comes from az defaults the guard does not read, asked", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "CLAUDE_REMOTE_WRITE_OK=1 az repos pr create --source-branch f --target-branch main --detect false --repository example" }, "Cwd": "{fixture-root}\\multi" }, "expect": "ask" },
+    { "id": "ars-015", "name": "a pull request update by id in another organization than the remote's: unknown, asked", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "CLAUDE_REMOTE_WRITE_OK=1 az repos pr update --id 4 --org https://dev.azure.com/other --title t" }, "Cwd": "{fixture-root}\\multi" }, "expect": "ask" },
+    { "id": "ars-016", "name": "a read in an organization outside B01 passes", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "az repos pr list --org https://dev.azure.com/third --repository x" }, "Cwd": "{fixture-root}\\multi" }, "expect": "allow" },
+    { "id": "ars-017", "name": "outside a checkout and no --org: the organization cannot be told, AUTONOMOUS does not pass", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "az repos pr create --source-branch f --target-branch main --repository example" }, "Cwd": "{fixture-root}\\bare" }, "expect": "deny" },
+    { "id": "ars-018", "name": "outside a checkout and no --org: a marked write is asked", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "CLAUDE_REMOTE_WRITE_OK=1 az repos pr create --source-branch f --target-branch main --repository example" }, "Cwd": "{fixture-root}\\bare" }, "expect": "ask" },
+    { "id": "ars-019", "name": "R13: outside a checkout, a repository name listed nowhere is denied", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "CLAUDE_REMOTE_WRITE_OK=1 az repos pr create --source-branch f --target-branch main --repository nothere" }, "Cwd": "{fixture-root}\\bare" }, "expect": "deny" },
+    { "id": "ars-020", "name": "outside a checkout, --org, --project and --repository of an authorized repository pass", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "az repos pr create --source-branch f --target-branch main --org https://dev.azure.com/someone --project proj --repository example" }, "Cwd": "{fixture-root}\\bare" }, "expect": "allow" },
+    { "id": "ars-021", "name": "R13: a trailing slash on the organization URL", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "CLAUDE_REMOTE_WRITE_OK=1 az repos pr create --source-branch f --target-branch main --org https://dev.azure.com/other/ --project proj --repository example" }, "Cwd": "{fixture-root}\\multi" }, "expect": "deny" },
+    { "id": "ars-022", "name": "az.cmd from PowerShell with an authorized repository in a second organization passes", "kind": "call", "input": { "Tool": "PowerShell", "In": { "command": "az.cmd repos pr create --source-branch f --target-branch main --org https://dev.azure.com/other --project proj --repository tools" }, "Cwd": "{fixture-root}\\multi" }, "expect": "allow" },
+    { "id": "ars-023", "name": "the short -p with an authorized repository in a second organization passes", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "az repos pr create --source-branch f --target-branch main --org https://dev.azure.com/other -p proj -r tools" }, "Cwd": "{fixture-root}\\multi" }, "expect": "allow" },
+    { "id": "ars-024", "name": "no repository, --org the remote's organization but another --project: AUTONOMOUS does not pass an unknown target", "kind": "call", "input": { "Tool": "Bash", "In": { "command": "az repos pr create --source-branch f --target-branch main --org https://dev.azure.com/someone --project other" }, "Cwd": "{fixture-root}\\multi" }, "expect": "deny" }
+  ]
+}

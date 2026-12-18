@@ -1,0 +1,342 @@
+# Continuous integration (docs/development.md). The full test suite and the native AOT build on
+# Windows and Linux, and the container image, on a push to master or a pull request that changes
+# something they depend on: a change made only of documents or GitHub settings skips them
+# (hygiene.yml still checks it, and runs the tests that read documents: job doc tests; a change to
+# hygiene.yml itself does run ci). The arm64
+# image (built under emulation, slow) runs on demand only.
+# Actions are pinned by commit SHA; Dependabot updates the SHA and its version comment.
+name: ci
+
+on:
+  push:
+    branches: [master]
+    paths-ignore: # keep both lists the same
+      - "*.md"
+      - "docs/**"
+      - "templates/**/*.md"
+      - ".github/dependabot.yml"
+      - ".github/release.yml"
+      - ".github/rulesets/**"
+      - ".claude/**"
+      - ".mcp.json"
+  pull_request:
+    paths-ignore:
+      - "*.md"
+      - "docs/**"
+      - "templates/**/*.md"
+      - ".github/dependabot.yml"
+      - ".github/release.yml"
+      - ".github/rulesets/**"
+      - ".claude/**"
+      - ".mcp.json"
+  workflow_dispatch:
+    inputs:
+      arm64:
+        description: Also build the arm64 image (QEMU, slow)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: ubuntu-latest
+            rid: linux-x64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Tests
+        id: tests
+        run: dotnet test --configuration Release --logger "trx;LogFileName=results.trx"
+      # The skipped tests of this job are pinned (tests/expected-skips/<rid>.txt): a new skip, or a
+      # listed test that runs, fails the job. The lists were confirmed by run 49875463796 (2026-12-16).
+      # The three WindowsUnelevated tests skip
+      # here (the runner is an administrator) and run on the development PC (decision log 2026-12-16).
+      - name: Skipped tests are the expected ones
+        if: success() || failure() # the TRX exists after a failed Tests step too
+        run: bash .github/scripts/expected-skips.sh tests/Apdlc.Tests/TestResults/results.trx tests/expected-skips/${{ matrix.rid }}.txt
+      - name: Native AOT publish
+        run: dotnet publish src/Apdlc.Cli -c Release -r ${{ matrix.rid }} -o out/apdlc
+      - name: Smoke test of the native binary
+        run: |
+          ./out/apdlc/apdlc version
+          ./out/apdlc/apdlc help
+      - name: Test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-${{ matrix.rid }}
+          path: tests/**/TestResults/*.trx
+          retention-days: 7
+
+  # The native service install (design of the native service install, sections 5 and 9): the
+  # scripts `apdlc service script` prints run elevated on a fresh runner (runners are
+  # administrators), the service is reached as a session reaches it, then upgraded to the same
+  # binary, rolled back and removed. macOS: scripts generated and unit-tested only, never run.
+  service-install:
+    name: service install (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            ext: .exe
+            script: ps1
+          - os: ubuntu-latest
+            rid: linux-x64
+            ext: ""
+            script: sh
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      BIN: apdlc-ci-${{ matrix.rid }}${{ matrix.ext }}
+      PAYLOAD: '{"session_id":"ci","hook_event_name":"PreToolUse","tool_name":"Read","cwd":"/","tool_input":{}}'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Native AOT publish, SHA256SUMS and the scripts
+        run: |
+          dotnet publish src/Apdlc.Cli -c Release -r ${{ matrix.rid }} -o out/apdlc
+          mkdir -p dist
+          cp "out/apdlc/apdlc${{ matrix.ext }}" "dist/$BIN"
+          (cd dist && sha256sum "$BIN" > SHA256SUMS)
+          for action in install grant revoke upgrade rollback uninstall; do
+            "./dist/$BIN" service script "$action" > "dist/apdlc-$action.${{ matrix.script }}"
+          done
+          printf '%s' "$PAYLOAD" > dist/payload.json
+
+      # Windows. The install runs under Windows PowerShell 5.1 (what every Windows has), the rest
+      # under PowerShell 7. The runner is elevated, so it reaches the socket as an administrator:
+      # the named user's own access is checked on a clean machine (Windows Sandbox), not here.
+      - name: Install (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # A transcripts folder where the install looks by default (the runner account's profile).
+          New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\.claude\projects" | Out-Null
+          powershell -NoProfile -ExecutionPolicy Bypass -File dist/apdlc-install.ps1 -Binary "dist/$env:BIN" -Sums dist/SHA256SUMS
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not ((icacls "$env:USERPROFILE\.claude\projects") -match 'NT SERVICE\\apdlc:\(OI\)\(CI\)\(RX\)')) { throw 'install did not give the service read access to the transcripts' }
+      - name: Health, a PreToolUse hook and doctor over the socket (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          sock="$(cygpath -w "$ProgramData")\\apdlc\\run\\apdlc.sock"
+          curl -sSf --unix-socket "$sock" http://apdlc/health
+          echo
+          bash plugins/apdlc-core/hooks/send.sh PreToolUse < dist/payload.json
+          echo
+          "$(cygpath -u "${ProgramFiles:-${PROGRAMFILES:?ProgramFiles is not set}}")/apdlc/apdlc.exe" doctor  # Git Bash may expose it as PROGRAMFILES
+      - name: Grant and revoke the checkout (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # The checkout inherits read for Users, so a plain grant only registers it ...
+          $out = pwsh -NoProfile -ExecutionPolicy Bypass -File dist/apdlc-grant.ps1 -Path $env:GITHUB_WORKSPACE | Out-String
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $out
+          if (-not ((Get-Content "$env:ProgramData\apdlc\config\service.json" -Raw) -match [regex]::Escape(($env:GITHUB_WORKSPACE -replace '\\', '\\')))) { throw 'grant did not register the Project' }
+          if ($out -notmatch 'no entry added' -and -not ((icacls $env:GITHUB_WORKSPACE) -match 'NT SERVICE\\apdlc')) { throw 'grant neither found the root readable nor added an entry' }
+          # ... and -Force adds the inherited entry anyway.
+          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/apdlc-grant.ps1 -Path $env:GITHUB_WORKSPACE -Force
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not ((icacls $env:GITHUB_WORKSPACE) -match 'NT SERVICE\\apdlc')) { throw 'grant -Force left no entry for NT SERVICE\apdlc' }
+          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/apdlc-revoke.ps1 -Path $env:GITHUB_WORKSPACE
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ((icacls $env:GITHUB_WORKSPACE) -match 'NT SERVICE\\apdlc') { throw 'revoke left the entry for NT SERVICE\apdlc' }
+      - name: Upgrade to the same binary, roll back, uninstall (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/apdlc-upgrade.ps1 -Binary "dist/$env:BIN" -Sums dist/SHA256SUMS
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Test-Path "$env:ProgramFiles\apdlc\apdlc.previous.exe")) { throw 'upgrade kept no previous binary' }
+          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/apdlc-rollback.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/apdlc-uninstall.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (Get-Service -Name apdlc -ErrorAction SilentlyContinue) { throw 'the service is still registered' }
+          if ((icacls "$env:USERPROFILE\.claude\projects") -match 'NT SERVICE\\apdlc') { throw 'uninstall left the entry on the transcripts' }
+          if (Test-Path "$env:ProgramFiles\apdlc") { throw 'the binary folder is still there' }
+          if (-not (Test-Path "$env:ProgramData\apdlc\data")) { throw 'uninstall removed the data root without -RemoveData' }
+          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/apdlc-uninstall.ps1 -RemoveData
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (Test-Path "$env:ProgramData\apdlc") { throw 'uninstall -RemoveData left the data root' }
+      - name: Service log (Windows)
+        if: failure() && runner.os == 'Windows'
+        shell: pwsh
+        run: Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'apdlc' } -MaxEvents 50 -ErrorAction SilentlyContinue | Format-List TimeCreated, LevelDisplayName, Message
+
+      # Unit tests that need root (Category=Root: a file handed to another uid), which the test job
+      # is not. Built as the runner, run under sudo; a run that skipped or ran none fails.
+      - name: Root-only tests (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          dotnet build tests/Apdlc.Tests --configuration Release
+          sudo env "PATH=$PATH" "DOTNET_ROOT=${DOTNET_ROOT:-}" dotnet test tests/Apdlc.Tests --configuration Release --no-build --filter "Category=Root" | tee root-tests.txt
+          grep -Eq 'Passed: +[1-9]' root-tests.txt
+          grep -Eq 'Skipped: +0' root-tests.txt
+
+      # Linux. The runner's session started before it joined apdlc-clients, so `sg` gives it the
+      # group, and a call without it must be refused.
+      - name: Install (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          # A transcripts folder where the install looks by default (the --user account's home).
+          mkdir -p "$HOME/.claude/projects"
+          sudo sh dist/apdlc-install.sh --binary "dist/$BIN" --sums dist/SHA256SUMS --user "$USER"
+          getfacl -p "$HOME/.claude/projects" | grep -q '^user:apdlc:r-x'
+          getfacl -p "$HOME/.claude/projects" | grep -q '^default:user:apdlc:r-x'
+      - name: Health, a PreToolUse hook and doctor over the socket (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo stat -c '%n %U:%G %a' /run/apdlc /run/apdlc/apdlc.sock /etc/apdlc/service.json /var/lib/apdlc
+          sg apdlc-clients -c 'curl -sSf --unix-socket /run/apdlc/apdlc.sock http://apdlc/health'
+          echo
+          sg apdlc-clients -c 'bash plugins/apdlc-core/hooks/send.sh PreToolUse < dist/payload.json'
+          echo
+          if curl -sS --unix-socket /run/apdlc/apdlc.sock http://apdlc/health; then
+            echo "::error::the socket answered a session outside apdlc-clients"
+            exit 1
+          fi
+          if ls /var/lib/apdlc 2>/dev/null; then
+            echo "::error::the data root is readable by the user"
+            exit 1
+          fi
+          sg apdlc-clients -c 'apdlc doctor'
+      # The installed unit, the nonce folder and the native binary together: an elevated door call
+      # must open (the service claims and deletes the nonce under ProtectSystem=strict, checks it with
+      # statx and geteuid through LibraryImport, and the client writes it 0600), and an elevated
+      # doctor checks the folder and reads the service's access through the door.
+      - name: The nonce door and doctor, elevated (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo stat -c '%n %U:%G %a' /etc/apdlc/nonce
+          test "$(sudo stat -c '%U:%G %a' /etc/apdlc/nonce)" = "apdlc:root 700"
+          sudo /opt/apdlc/apdlc door control.read
+          echo
+          if [ -n "$(sudo find /etc/apdlc/nonce -mindepth 1 -print -quit)" ]; then
+            echo "::error::the door left a nonce file behind"
+            exit 1
+          fi
+          sudo /opt/apdlc/apdlc doctor
+      - name: Grant and revoke the checkout (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          # The checkout is world-readable on the runner, so a plain grant only registers it: the
+          # grant asks the service through the door, and a working door must say it reads the root ...
+          out=$(sudo sh dist/apdlc-grant.sh --path "$GITHUB_WORKSPACE")
+          printf '%s\n' "$out"
+          grep -q "\"$GITHUB_WORKSPACE\"" /etc/apdlc/service.json
+          if ! printf '%s' "$out" | grep -q 'no entry added'; then
+            echo "::error::the grant walked the tree: the door did not say the service reads the checkout"
+            exit 1
+          fi
+          # ... and --force adds the entries anyway.
+          sudo sh dist/apdlc-grant.sh --path "$GITHUB_WORKSPACE" --force
+          getfacl -p "$GITHUB_WORKSPACE" | grep -q '^user:apdlc:r-x'
+          getfacl -p "$GITHUB_WORKSPACE" | grep -q '^default:user:apdlc:r-x'
+          grep -q "\"$GITHUB_WORKSPACE\"" /etc/apdlc/service.json
+          test "$(stat -c '%U:%G %a' /etc/apdlc/service.json)" = "root:root 644"
+          sudo sh dist/apdlc-revoke.sh --path "$GITHUB_WORKSPACE"
+          if getfacl -p "$GITHUB_WORKSPACE" | grep -q 'user:apdlc:'; then
+            echo "::error::revoke left an entry for apdlc"
+            exit 1
+          fi
+      - name: Upgrade to the same binary, roll back, uninstall (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo sh dist/apdlc-upgrade.sh --binary "dist/$BIN" --sums dist/SHA256SUMS
+          test -f /opt/apdlc/apdlc.previous
+          sudo sh dist/apdlc-rollback.sh
+          sudo sh dist/apdlc-uninstall.sh
+          if systemctl cat apdlc >/dev/null 2>&1; then echo "::error::the unit is still there"; exit 1; fi
+          if getfacl -p "$HOME/.claude/projects" | grep -q 'user:apdlc:'; then
+            echo "::error::uninstall left an entry for apdlc on the transcripts"
+            exit 1
+          fi
+          test ! -e /opt/apdlc
+          sudo test -d /var/lib/apdlc
+          sudo sh dist/apdlc-uninstall.sh --remove-data
+          sudo test ! -e /var/lib/apdlc
+      - name: Service log (Linux)
+        if: failure() && runner.os == 'Linux'
+        run: sudo journalctl -u apdlc --no-pager -n 100
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the image (amd64)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: apdlc:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      # doctor asks the running service, so the image serves first (its own container, its own
+      # tag), and doctor runs inside it once health answers: a bounded poll, never a fixed wait.
+      - name: Smoke test of the image
+        run: |
+          docker run --rm apdlc:ci version
+          cid=$(docker run -d -e APDLC_DATA=/tmp/data apdlc:ci serve)
+          trap 'docker rm -f "$cid" >/dev/null' EXIT
+          ready=
+          for _ in $(seq 1 30); do
+            if docker exec "$cid" apdlc health; then
+              ready=1
+              break
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' "$cid")" != true ]; then
+              break
+            fi
+            sleep 1
+          done
+          if [ -z "$ready" ]; then
+            echo "the service did not answer /health within 30 tries" >&2
+            docker logs "$cid" >&2
+            exit 1
+          fi
+          docker exec "$cid" apdlc doctor
+          docker stop "$cid" >/dev/null
+
+  image-arm64:
+    if: github.event_name == 'workflow_dispatch' && inputs.arm64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the image (arm64, emulated)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/arm64
+          tags: apdlc:ci-arm64
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

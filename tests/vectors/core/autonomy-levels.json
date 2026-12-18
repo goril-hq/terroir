@@ -1,0 +1,734 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "autonomy",
+  "layer": "core",
+  "source": "written 2026-11-29 for spec 3.0 §6.4 item 3: a write the matrix sets to AUTONOMOUS passes (R2, R3, R7, R8), only for the calls that row covers; NOTIFY is held as APPROVAL until notification exists; a value the row does not allow gives the row's default; R7 local at APPROVAL gates commits and new branches",
+  "fixtures": [
+    {
+      "path": "default/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"] }\n"
+    },
+    {
+      "path": "auto/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "auto/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R2_create_board_tasks\": \"AUTONOMOUS\", \"R3_modify_existing_tasks\": { \"default\": \"AUTONOMOUS\", \"fields\": {} }, \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" }, \"R8_merge\": \"AUTONOMOUS\" } }\n"
+    },
+    {
+      "path": "auto/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "notify/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "notify/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"NOTIFY\" } } }\n"
+    },
+    {
+      "path": "notify/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "local/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"] }\n"
+    },
+    {
+      "path": "local/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"APPROVAL\", \"push_and_open_pr\": \"APPROVAL\" } } }\n"
+    },
+    {
+      "path": "fields/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"] }\n"
+    },
+    {
+      "path": "fields/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R3_modify_existing_tasks\": { \"default\": \"AUTONOMOUS\", \"fields\": { \"state\": \"APPROVAL\" } } } }\n"
+    },
+    {
+      "path": "invalid/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"] }\n"
+    },
+    {
+      "path": "invalid/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"FORBIDDEN\" }, \"R8_merge\": \"NOTIFY\" } }\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "al-001",
+      "name": "R7 remote AUTONOMOUS: git push passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-002",
+      "name": "R7 remote AUTONOMOUS: git push -u passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push -u origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-003",
+      "name": "R7 remote AUTONOMOUS: gh pr create passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh pr create --title \"feat: x; y\" --body \"why\""
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-004",
+      "name": "R7 remote AUTONOMOUS: glab mr create passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "glab mr create --title t --description d"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-005",
+      "name": "R7 remote AUTONOMOUS: az repos pr create passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az repos pr create --title t --source-branch feat/x"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-006",
+      "name": "R7 remote AUTONOMOUS: push then pull request passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feat/x && gh pr create --title t --body b"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-007",
+      "name": "R2 AUTONOMOUS: gh issue create passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh issue create --title t --body b"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-008",
+      "name": "R2 AUTONOMOUS: az boards work-item create passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az boards work-item create --type Task --title t"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-009",
+      "name": "R3 AUTONOMOUS: gh issue edit passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh issue edit 4 --add-label bug"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-010",
+      "name": "R3 AUTONOMOUS: az boards work-item update passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az boards work-item update --id 4 --state Done"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-011",
+      "name": "R8 AUTONOMOUS: gh pr merge passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh pr merge 4 --squash"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-012",
+      "name": "R7 AUTONOMOUS does not cover a force push",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push --force origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-013",
+      "name": "R7 AUTONOMOUS does not cover a forced refspec",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin +feat/x"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-014",
+      "name": "R7 AUTONOMOUS does not cover deleting a remote branch",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin --delete feat/x"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-015",
+      "name": "R7 AUTONOMOUS: a release in the same command is still judged",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feat/x && gh release create v1"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-016",
+      "name": "R2 AUTONOMOUS: a repository setting in the same command is still judged",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh issue create --title t && gh repo edit --visibility public"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-017",
+      "name": "R7 AUTONOMOUS: a push with a substitution is not taken as covered",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin \"$(cat branch.txt)\""
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-018",
+      "name": "R3 AUTONOMOUS does not cover a comment (no row): still gated",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh issue comment 4 --body hi"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-019",
+      "name": "R2 AUTONOMOUS: the MCP work item creation passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado__wit_create_work_item",
+        "In": {
+          "project": "p",
+          "workItemType": "Task",
+          "fields": []
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-020",
+      "name": "R3 AUTONOMOUS: the MCP work item update passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado__wit_update_work_item",
+        "In": {
+          "id": 4,
+          "updates": []
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-021",
+      "name": "R7 AUTONOMOUS: the MCP pull request creation passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado__repo_create_pull_request",
+        "In": {
+          "repositoryId": "example",
+          "sourceRefName": "refs/heads/x",
+          "targetRefName": "refs/heads/master",
+          "title": "t"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-022",
+      "name": "no row covers an MCP comment: still gated",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado__wit_add_work_item_comment",
+        "In": {
+          "workItemId": 4,
+          "comment": "c"
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-023",
+      "name": "R7 local AUTONOMOUS: git commit passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git commit -m \"feat: x\""
+        },
+        "Cwd": "{fixture-root}\\auto"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-024",
+      "name": "default R7 remote APPROVAL: git push is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-025",
+      "name": "default R2 APPROVAL: gh issue create is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh issue create --title t --body b"
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-026",
+      "name": "default R8 FORBIDDEN: gh pr merge is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh pr merge 4 --squash"
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-027",
+      "name": "default R2 APPROVAL: the MCP work item creation is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado__wit_create_work_item",
+        "In": {
+          "project": "p",
+          "workItemType": "Task",
+          "fields": []
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-028",
+      "name": "default R7 local AUTONOMOUS: git commit passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git commit -m \"feat: x\""
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-029",
+      "name": "R7 remote NOTIFY: held as APPROVAL until the notification channel exists (I2)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\notify"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-030",
+      "name": "R7 remote NOTIFY: a marked push is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\notify"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "al-031",
+      "name": "R7 local APPROVAL: git commit is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git commit -m \"feat: x\""
+        },
+        "Cwd": "{fixture-root}\\local"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-032",
+      "name": "R7 local APPROVAL: git checkout -b is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git checkout -b feat/x"
+        },
+        "Cwd": "{fixture-root}\\local"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-033",
+      "name": "R7 local APPROVAL: git switch -c is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git switch -c feat/x"
+        },
+        "Cwd": "{fixture-root}\\local"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-034",
+      "name": "R7 local APPROVAL: git branch <name> is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git branch feat/x"
+        },
+        "Cwd": "{fixture-root}\\local"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-035",
+      "name": "R7 local APPROVAL: git merge (a local commit) is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git merge --no-ff feat/x"
+        },
+        "Cwd": "{fixture-root}\\local"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-036",
+      "name": "R7 local APPROVAL: git cherry-pick is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git cherry-pick abc123"
+        },
+        "Cwd": "{fixture-root}\\local"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-037",
+      "name": "R7 local APPROVAL: reads and branch lists pass",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status && git branch && git branch -a && git log --oneline -3"
+        },
+        "Cwd": "{fixture-root}\\local"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-038",
+      "name": "R7 local APPROVAL: deleting a merged branch creates nothing",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git branch -d feat/old"
+        },
+        "Cwd": "{fixture-root}\\local"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-039",
+      "name": "R7 local APPROVAL: git merge --abort creates nothing",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git merge --abort"
+        },
+        "Cwd": "{fixture-root}\\local"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-040",
+      "name": "R7 local APPROVAL: a commit as printed text passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo \"git commit -m x\""
+        },
+        "Cwd": "{fixture-root}\\local"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "al-041",
+      "name": "R7 local APPROVAL: a marked commit is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git commit -m \"feat: x\""
+        },
+        "Cwd": "{fixture-root}\\local"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "al-042",
+      "name": "R3 with one field at APPROVAL: the field cannot be told, the stricter level holds",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh issue edit 4 --add-label bug"
+        },
+        "Cwd": "{fixture-root}\\fields"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-043",
+      "name": "R8 NOTIFY is not allowed: the default FORBIDDEN holds, the marker included",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr merge 4 --squash"
+        },
+        "Cwd": "{fixture-root}\\invalid"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-044",
+      "name": "R7 remote FORBIDDEN is not allowed: the default APPROVAL holds, a marked push is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git push origin feat/x"
+        },
+        "Cwd": "{fixture-root}\\invalid"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "al-045",
+      "name": "final review N2: a marked gh pr create whose --title=\"...\" names a deploy is asked, the quoted title is text",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --title=\"fix: kubectl apply retries\""
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "al-046",
+      "name": "final review N2: the same with a single-quoted title is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --title='fix: kubectl apply retries'"
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "al-047",
+      "name": "final review N2: PowerShell, the same marked gh pr create is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$env:CLAUDE_REMOTE_WRITE_OK=1; gh pr create --title=\"fix: kubectl apply retries\""
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "al-048",
+      "name": "final review N2: the short title option -t=\"...\" is text too, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create -t=\"fix: kubectl apply retries\""
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "al-049",
+      "name": "final review N2: a quote inside a program word still joins, ku\"bectl\" apply is refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "ku\"bectl\" apply -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-050",
+      "name": "final review N2: an option that runs its value keeps the join, script --command=\"kubectl apply\" is refused (a bypass on master)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "script --command=\"kubectl apply -f x.yaml\" /dev/null"
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-051",
+      "name": "final review N2: env --split-string=\"...\" runs its value, refused (a bypass on master)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "env --split-string=\"kubectl apply -f x.yaml\""
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "deny"
+    }
+  ]
+}

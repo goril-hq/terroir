@@ -1,0 +1,130 @@
+using Apdlc.Core.Control;
+using Apdlc.Core.Hooks;
+using Apdlc.Core.Shell;
+
+namespace Apdlc.Core.Rules;
+
+/// <summary>
+/// The kill switch and revoked integrations (SEC-11, FR-029), checked before every other rule
+/// (ADR 0005). While the switch is on, for every session or for the call's Project, a tool call is
+/// refused unless it only reads: the read tools, or a shell command the analysis proves read-only.
+/// A revoked integration (a pack, or an MCP server as <c>mcp:&lt;server&gt;</c>) is refused for the
+/// Project that revoked it. Lifting the switch or restoring an integration is the user's own act,
+/// never a session's: those commands, and any change to the control files, are refused here.
+/// Ending the processes of system-started runs comes with them (I3). A rule error refuses the call.
+/// </summary>
+public sealed class KillSwitchRule(Func<ControlState> control) : IRule, IEnforcedInShadow
+{
+    /// <summary>Tools that only read, allowed while the switch is on.</summary>
+    public static readonly string[] ReadTools = ["Read", "Glob", "Grep", "LS", "NotebookRead", "TodoWrite", "ToolSearch", "AskUserQuestion"];
+
+    /// <summary>What a revoked pack covers in a command or in a script it runs.</summary>
+    public static readonly IReadOnlyDictionary<string, string> PackIntegrations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["azure-devops"] = AzureDevOpsPack.Host + "|" + AzureDevOpsPack.AzCall,
+        ["tfvc"] = @"(?i)\btf(\.exe)?[""']?\s|_apis/tfvc|tfvc-checkin|\btfvc\b",
+        ["github"] = GitHubPack.GhCall + "|" + GitHubPack.Host,
+        ["gitlab"] = GitLabPack.GlabCall + "|" + GitLabPack.Host,
+    };
+
+    // The verb right after the program, as run (a quoted path to apdlc.exe included); text that only
+    // names it (grep, echo, a commit message, a note written by heredoc) is not a lift.
+    private const string LiftCommand = @"(?i)(?<=\bapdlc(\.exe)?[""']?\s+)(resume|restore)\b";
+    private const string ControlFile = @"(?i)[\\/]apdlc[\\/]data[\\/]control(\.json|\.lock|\.kill|-log\.jsonl)\b";
+
+    public string Id => "core.kill-switch";
+
+    public IReadOnlyCollection<string> Events { get; } = ["PreToolUse"];
+
+    public bool FailClosed => true;
+
+    public RuleVerdict Evaluate(HookContext context)
+    {
+        var payload = context.Payload;
+        var command = payload.IsShellTool ? payload.Input("command") : "";
+        var shell = payload.ToolName == "PowerShell" ? "powershell" : "bash";
+        var analyser = new RemoteWriteAnalyzer(path => context.Paths.Resolve(path, payload.Cwd));
+
+        // Lifting is the user's act, in their own terminal or the tower.
+        if (SelfProtectionRule.Commands(command, LiftCommand) ||
+            (Ps.Match(command, ControlFile) && !analyser.IsStrictlyReadOnly(command, shell)) ||
+            (payload.ToolName is "Edit" or "Write" or "MultiEdit" && Ps.Match(payload.Input("file_path"), ControlFile)))
+        {
+            return new RuleVerdict(Id, Decision.Deny,
+                "Lifting the kill switch or restoring an integration is the user's own act: they run apdlc resume or apdlc restore themselves, or use the tower. A session never does, and never edits the control files.");
+        }
+
+        var state = control();
+        var project = context.Project?.Config.Id;
+
+        foreach (var (integration, entry) in state.RevokedFor(project))
+        {
+            if (UsesIntegration(integration, payload, command, shell, analyser, context.Project?.Config.McpServers))
+            {
+                return new RuleVerdict(Id, Decision.Deny,
+                    $"The integration {integration} is revoked for this Project (by {entry.SetBy}, {entry.SetAt:o}: {entry.Reason}). It may not be used until the user restores it.");
+            }
+        }
+
+        if (state.KillFor(project) is { } kill && !OnlyReads(payload, command, shell, analyser))
+        {
+            return new RuleVerdict(Id, Decision.Deny,
+                kill.SetAt == DateTimeOffset.MinValue
+                    ? $"The kill switch is on: {kill.Reason} Only reads are allowed meanwhile. Stop the work in progress and tell the user."
+                    : $"The kill switch is on (by {kill.SetBy}, {kill.SetAt:o}: {kill.Reason}). Only reads are allowed until the user lifts it. Stop the work in progress and tell the user where it stands.");
+        }
+
+        return RuleVerdict.None(Id);
+    }
+
+    private static bool OnlyReads(HookPayload payload, string command, string shell, RemoteWriteAnalyzer analyser) =>
+        ReadTools.Contains(payload.ToolName, StringComparer.Ordinal) ||
+        (payload.IsShellTool && command != "" && analyser.IsStrictlyReadOnly(command, shell));
+
+    private static bool UsesIntegration(string integration, HookPayload payload, string command, string shell, RemoteWriteAnalyzer analyser,
+        IReadOnlyDictionary<string, string>? projectServers)
+    {
+        if (integration.StartsWith("mcp:", StringComparison.OrdinalIgnoreCase))
+        {
+            return payload.ToolName.StartsWith("mcp__" + integration[4..] + "__", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // A revoked pack covers the MCP servers it judges too.
+        if (McpTool.Split(payload.ToolName) is var (server, _) &&
+            RemoteWritePolicy.KnownPacks.TryGetValue(integration, out var pack) &&
+            (Ps.In(server, pack.McpServers) || (projectServers is not null && projectServers.TryGetValue(server, out var mapped) && Ps.Eq(mapped, pack.Name))))
+        {
+            return true;
+        }
+
+        if (!PackIntegrations.TryGetValue(integration, out var pattern) || command == "")
+        {
+            return false;
+        }
+
+        if (Ps.Match(command, pattern))
+        {
+            return true;
+        }
+
+        // A script the command runs counts too.
+        foreach (var script in analyser.ScriptsToScan(command, shell))
+        {
+            if (analyser.ExistingFile(script) is { } local)
+            {
+                try
+                {
+                    if (Ps.Match(File.ReadAllText(local), pattern))
+                    {
+                        return true;
+                    }
+                }
+                catch (IOException)
+                {
+                }
+            }
+        }
+
+        return false;
+    }
+}

@@ -1,0 +1,13 @@
+# Only what the build stage needs: global.json, Directory.Build.*, src/.
+**/bin/
+**/obj/
+artifacts/
+TestResults/
+.git/
+.vs/
+.idea/
+.env
+.env.*
+tests/
+docs/
+templates/

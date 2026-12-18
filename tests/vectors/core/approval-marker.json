@@ -1,0 +1,126 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "remote-writes",
+  "layer": "core",
+  "source": "written 2026-11-28 from the behavioural audit (the marker anywhere approved the whole command); the marker now asks the user",
+  "fixtures": [],
+  "vectors": [
+    {
+      "id": "am-001",
+      "name": "a push with no marker is refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "am-002",
+      "name": "a push with the marker is put to the user",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "am-003",
+      "name": "the marker echoed before a push",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo CLAUDE_REMOTE_WRITE_OK=1; git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "am-004",
+      "name": "the marker in a trailing comment",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin HEAD # CLAUDE_REMOTE_WRITE_OK=1"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "am-005",
+      "name": "the marker in a grep pattern, push after",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git log --grep=CLAUDE_REMOTE_WRITE_OK=1 && git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "am-006",
+      "name": "PowerShell: the marker in a string before a push",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Write-Host 'CLAUDE_REMOTE_WRITE_OK=1'; git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "am-007",
+      "name": "PowerShell: the marker set, then a push",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$env:CLAUDE_REMOTE_WRITE_OK=1; git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "am-008",
+      "name": "the marker on a command that writes nothing remote",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git status --short"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "am-009",
+      "name": "the marker on two pushes: the user sees both",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git push origin a && git push origin b"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    }
+  ]
+}

@@ -1,0 +1,439 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "remote-writes",
+  "layer": "pack:azure-devops",
+  "source": "written 2026-11-28 from the tools and actions the first Project really called (all reads) and the writes the same tools expose; server names generic",
+  "fixtures": [
+    {
+      "path": ".agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"example\" }, \"packs\": [\"azure-devops\"], \"mcp_servers\": { \"ado-main\": \"azure-devops\" } }\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "m-001",
+      "name": "work item get",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__wit_work_item",
+        "In": {
+          "action": "get",
+          "id": 1
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "m-002",
+      "name": "work items get_batch",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__wit_work_item",
+        "In": {
+          "action": "get_batch",
+          "ids": [
+            1,
+            2
+          ]
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "m-003",
+      "name": "work item list_comments",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__wit_work_item",
+        "In": {
+          "action": "list_comments",
+          "workItemId": 1
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "m-004",
+      "name": "work item list_revisions",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__wit_work_item",
+        "In": {
+          "action": "list_revisions",
+          "workItemId": 1
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "m-005",
+      "name": "query wiql",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__wit_query",
+        "In": {
+          "action": "wiql",
+          "wiql": "SELECT [System.Id] FROM WorkItems"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "m-006",
+      "name": "team iterations",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__work",
+        "In": {
+          "action": "list_team_iterations",
+          "team": "t"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "m-007",
+      "name": "team capacity",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__work",
+        "In": {
+          "action": "get_team_capacity",
+          "team": "t",
+          "iterationId": "i"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "m-008",
+      "name": "pull request get",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__repo_pull_request",
+        "In": {
+          "action": "get",
+          "pullRequestId": 4
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "m-009",
+      "name": "pull requests list",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__repo_pull_request",
+        "In": {
+          "action": "list",
+          "repositoryId": "r"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "m-010",
+      "name": "branches list",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__repo_branch",
+        "In": {
+          "action": "list",
+          "repositoryId": "r"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "m-011",
+      "name": "pull request threads list_comments",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__repo_pull_request_thread",
+        "In": {
+          "action": "list_comments",
+          "threadId": 1
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "m-012",
+      "name": "commit search (no action)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__repo_search_commits",
+        "In": {
+          "searchText": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "m-013",
+      "name": "project teams (no action)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__core_list_project_teams",
+        "In": {
+          "project": "p"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "m-014",
+      "name": "identity ids (no action)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__core_get_identity_ids",
+        "In": {
+          "searchFilter": "someone"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "m-015",
+      "name": "work item update",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__wit_work_item",
+        "In": {
+          "action": "update",
+          "id": 1,
+          "updates": []
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "m-016",
+      "name": "work item create",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__wit_work_item",
+        "In": {
+          "action": "create",
+          "fields": {}
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "m-017",
+      "name": "work item add_comment",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__wit_work_item",
+        "In": {
+          "action": "add_comment",
+          "workItemId": 1
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "m-018",
+      "name": "backlog reorder (a write action in a read tool)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__wit_backlog",
+        "In": {
+          "action": "reorder"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "m-019",
+      "name": "pull request create",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__repo_pull_request",
+        "In": {
+          "action": "create",
+          "sourceRefName": "refs/heads/x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "m-020",
+      "name": "pull request update",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__repo_pull_request",
+        "In": {
+          "action": "update",
+          "pullRequestId": 4,
+          "status": "completed"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "m-021",
+      "name": "thread reply",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__repo_pull_request_thread",
+        "In": {
+          "action": "reply",
+          "threadId": 1
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "m-022",
+      "name": "branch create",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__repo_branch",
+        "In": {
+          "action": "create",
+          "branchName": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "m-023",
+      "name": "an action held in an unexpected form",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__wit_work_item",
+        "In": {
+          "action": "GET; update"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "m-024",
+      "name": "older tool name: update work item",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__wit_update_work_item",
+        "In": {
+          "id": 1
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "m-025",
+      "name": "older tool name: create pull request",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__repo_create_pull_request",
+        "In": {},
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "m-026",
+      "name": "older tool name: add comment",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__wit_add_work_item_comment",
+        "In": {},
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "m-027",
+      "name": "older tool name: get work item",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__wit_get_work_item",
+        "In": {
+          "id": 1
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "m-028",
+      "name": "an unknown tool fails closed",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__wit_magic",
+        "In": {},
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "m-029",
+      "name": "attachment download is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado-main__wit_work_item_attachment",
+        "In": {
+          "action": "get",
+          "id": 1
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "m-030",
+      "name": "the pack default server name",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado__wit_work_item",
+        "In": {
+          "action": "update",
+          "id": 1
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "m-031",
+      "name": "a server the Project does not map: not this pack's (core.tools refuses an unmapped server since 2026-12-10)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__other__wit_work_item",
+        "In": {
+          "action": "update",
+          "id": 1
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow",
+      "service": "deny"
+    }
+  ]
+}

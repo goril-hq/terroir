@@ -1,0 +1,28 @@
+# The tests that skip on the ubuntu-latest job (a non-root runner user, bash and pwsh present, no
+# container, no service install). Checked by .github/scripts/expected-skips.sh against the TRX of the run.
+# Written by analysis of the skip attributes on 2026-12-16; confirmed by CI run 49875463796 (2026-12-16).
+
+# Windows only (access lists, owners)
+Apdlc.Tests.NonceDoorTests.Windows_acl_with_exactly_the_three_designed_entries_is_right
+Apdlc.Tests.NonceDoorTests.Windows_acl_without_the_services_modify_entry_is_a_problem
+Apdlc.Tests.NonceDoorTests.Windows_acl_refuses_users_and_the_callers_own_account
+Apdlc.Tests.NonceDoorTests.Windows_facts_a_private_folder_is_neither_readable_nor_writable
+Apdlc.Tests.NonceDoorTests.Windows_facts_a_folder_users_can_list_is_readable
+Apdlc.Tests.NonceDoorTests.Windows_facts_a_file_users_can_read_is_readable
+Apdlc.Tests.NonceDoorTests.Windows_facts_a_folder_users_can_write_is_writable
+Apdlc.Tests.NonceDoorTests.Windows_facts_a_folder_a_user_owns_is_not_trusted
+Apdlc.Tests.NonceDoorTests.Windows_facts_do_not_trust_a_file_the_user_owns
+Apdlc.Tests.ServiceClientTests.An_unelevated_client_cannot_create_an_administrators_nonce_file
+Apdlc.Tests.ServiceClientTests.An_elevated_client_creates_the_nonce_file_for_administrators_and_the_service
+# Windows only (the service config path is redirectable through ProgramData only there)
+Apdlc.Tests.HookScriptTests.A_service_install_without_its_socket_exits_2_and_never_tries_tcp
+Apdlc.Tests.HookScriptTests.Without_programdata_on_windows_the_hook_exits_2_and_never_tries_tcp
+Apdlc.Tests.HookScriptTests.A_socket_file_without_a_service_config_leaves_tcp
+Apdlc.Tests.HookScriptTests.Posts_over_the_default_socket_on_a_service_install
+# no 8.3 names (Windows volumes only)
+Apdlc.Tests.GuardPathsTests.A_short_name_is_expanded_to_the_long_name
+Apdlc.Tests.GuardPathsTests.A_real_short_name_with_a_stream_expands_to_the_guard_file
+# Windows only (NTFS stream suffixes)
+Apdlc.Tests.GuardPathsTests.A_folder_named_with_the_short_shape_and_a_stream_is_not_unsure_when_it_is_its_own_long_name
+# needs root (run in the service-install job as Category=Root)
+Apdlc.Tests.NonceDoorTests.Posix_facts_do_not_trust_a_file_handed_to_another_uid

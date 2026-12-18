@@ -1,0 +1,374 @@
+# Installing apdlc
+
+How to put `apdlc` on a machine, give it your Projects, keep it up to date and remove it. What to
+do with it once it runs: `docs/usage.md`. Why it is built this way: ADR 0012.
+
+## Choose an install
+
+| | Service install | Container install |
+|---|---|---|
+| For | daily use | developing `apdlc` itself |
+| Runs as | an OS service under its own account, started at boot | a Linux container on Docker |
+| Needs | admin rights once, at install and for each Project you grant | Docker (on Windows, Docker Desktop and its WSL VM) |
+| Hooks reach it over | a local socket file | TCP on `127.0.0.1:27613` |
+| Its data | out of your account's reach: a session cannot change the audit or the kill switch | a folder of your own on the host |
+
+Run one install per machine, not both: `apdlc doctor` refuses a machine where both answer.
+
+Examples use the account `someone` and a Project `example`. `<version>` is the release you install,
+`<arch>` is `x64` or `arm64`.
+
+## The service install
+
+### What it puts where
+
+| | Windows | Linux | macOS (untested) |
+|---|---|---|---|
+| Service account | `NT SERVICE\apdlc` | `apdlc` | `_apdlc` |
+| Binary | `%ProgramFiles%\apdlc\apdlc.exe` | `/opt/apdlc/apdlc`, linked from `/usr/local/bin/apdlc` | `/usr/local/libexec/apdlc/apdlc` |
+| Configuration | `%ProgramData%\apdlc\config\service.json` | `/etc/apdlc/service.json` | `/Library/Application Support/apdlc/config/service.json` |
+| Data root | `%ProgramData%\apdlc\data` | `/var/lib/apdlc` | `/Library/Application Support/apdlc/data` |
+| Socket | `%ProgramData%\apdlc\run\apdlc.sock` | `/run/apdlc/apdlc.sock` | `/var/run/apdlc/apdlc.sock` |
+| Who may connect | the account named at install, and administrators (an ACL on the socket) | members of `apdlc-clients` | members of `_apdlc-clients` |
+| Logs | Event Log, Application, source `apdlc` | `journalctl -u apdlc` | the unified log |
+
+The binary and `service.json` are written by administrators only. The data root belongs to the
+service account: your own account cannot read or write it, so you read it through the service
+(`docs/usage.md`).
+
+**macOS is untested.** The scripts are generated and checked by unit tests, but have never run on a
+Mac. Read them closely before you run them there.
+
+### 1. Download and check the binary
+
+From the project's GitHub release, download the binary for your machine and `SHA256SUMS` into one
+folder: `apdlc-<version>-win-<arch>.exe`, `apdlc-<version>-linux-<arch>` or
+`apdlc-<version>-osx-<arch>`. Every script checks the binary's SHA-256 against `SHA256SUMS` and
+stops on a mismatch.
+
+**What the hash check proves, and what it does not.** It catches a corrupt or truncated download.
+It does not prove where the binary came from: the binaries are not code signed (that needs a paid
+certificate), and there is no GitHub build attestation (GitHub refuses them for a private
+repository of a user account). Download only from the project's own release page.
+
+### 2. Print the install script and read it
+
+The downloaded binary prints its own scripts. A script holds no value of the machine that printed
+it: every path comes from its parameters or from the OS it runs on.
+
+Windows (PowerShell, in the download folder):
+
+```
+.\apdlc-<version>-win-x64.exe service script install > apdlc-install.ps1
+```
+
+Linux and macOS:
+
+```
+chmod +x apdlc-<version>-linux-x64
+./apdlc-<version>-linux-x64 service script install > apdlc-install.sh
+```
+
+`--os windows|linux|macos` prints the script of another OS, for reading.
+
+### 3. Run it elevated
+
+Windows, in an elevated PowerShell (Run as administrator), in the download folder:
+
+```
+.\apdlc-install.ps1 -Binary .\apdlc-<version>-win-x64.exe -Sums .\SHA256SUMS -User someone
+```
+
+If the execution policy refuses a saved script:
+`powershell -ExecutionPolicy Bypass -File .\apdlc-install.ps1 -Binary ... -Sums ... -User someone`.
+
+**Pass `-User` when UAC elevates you as another account.** Without it, the socket is opened to the
+account that runs the script. If you are asked for an administrator's password (a different admin
+account), that account would be the one allowed on the socket, and your own sessions would be
+refused. `-User someone` names your everyday account.
+
+Linux:
+
+```
+sudo sh apdlc-install.sh --binary ./apdlc-<version>-linux-x64 --sums ./SHA256SUMS
+```
+
+`--user` defaults to the account that ran `sudo`; pass `--user someone` if you are root another
+way. Your account joins `apdlc-clients`, which takes effect in sessions started after you sign in
+again. The script needs `systemctl`, `curl` and, for the transcripts and every grant, `setfacl`
+(package `acl`).
+
+macOS (untested): the same as Linux with the `osx` binary; your account joins `_apdlc-clients`.
+
+Optional parameters of the install script:
+
+| Windows | Linux, macOS | What it does |
+|---|---|---|
+| `-Import <folder>` | `--import <folder>` | copies the audit, claims and control state from an earlier data root (a container install's, for example); refused if the new data root is not empty |
+| `-User <account>` | `--user <account>` | the account whose sessions may connect to the socket |
+| `-Transcripts <folder>` | `--transcripts <folder>` | Claude Code's transcripts folder the service may read (default: `.claude/projects` in that account's home folder); read only, for usage import in a later version |
+
+The install creates the account (Linux, macOS), the clients group or socket ACL, copies the binary
+after a second hash check, writes a default `service.json` (mode `shadow`, no Project), sets the
+rights, registers and starts the service, puts the binary on the machine PATH (Windows: new
+terminals see it after you sign in again), and prints `apdlc doctor`'s result.
+
+**A failed install leaves a half install.** The script stops at the first error and does not undo
+what it already did. Read the error, fix its cause, then run the uninstall script (step
+"Uninstall" below), and run the install script again.
+
+### 4. Check it
+
+Twice, once in a normal (not elevated) terminal and once in an elevated one:
+
+```
+apdlc doctor
+```
+
+It tells which install answers and over what, checks the socket's rights, the nonce folder, the
+time limit of the patterns, what the service can read, and that your account cannot write the
+binary, the configuration or the data root. Unelevated, it does the last check (elevated, it skips
+it: an administrator can write them all) and prints `not checked (run elevated)` for the nonce
+folder and for what the service can read, since those are read through the nonce door, which an
+elevated caller opens.
+
+**The nonce folder.** The install creates `nonce` in the configuration folder (`%ProgramData%\apdlc\config`
+on Windows, `/etc/apdlc` on Linux, `/Library/Application Support/apdlc/config` on macOS). It holds the
+one-use files `apdlc door` writes, and a session must not be able to see their names. On Windows
+only Administrators and SYSTEM (full control) and `NT SERVICE\apdlc` (modify, to delete a used
+nonce) have an entry, none for users; on Linux and macOS it is owned by the service user, group
+`root` (`wheel`), mode 0700. The service refuses to open the door when the folder or a nonce is
+readable by users, and `doctor` reports it.
+
+## Grant a Project
+
+The service reads only what it is granted. Give it each registered Project root once:
+
+Windows (elevated PowerShell):
+
+```
+apdlc service script grant "D:\work\example" > apdlc-grant.ps1
+.\apdlc-grant.ps1
+```
+
+Linux and macOS:
+
+```
+apdlc service script grant /home/someone/work/example > apdlc-grant.sh
+sudo sh apdlc-grant.sh
+```
+
+Given a Project root (an absolute path), the command prints the script with that root as the
+default of `-Path` (`--path`); without one, the script asks for it when it runs
+(`.\apdlc-grant.ps1 -Path D:\work\example`, `sudo sh apdlc-grant.sh --path <root>`). A `-Path` or
+`--path` given when it runs wins.
+
+The script gives the service read access to the root and everything under it (worktrees and new
+clones included), adds the root to `projects` in `service.json`, and **restarts the service** (it
+reads its Projects at start; hooks fail closed for the second or two this takes).
+
+- **Linux** gives the service traverse (`x`, not read) on each folder above the root, read on the
+  root, and **default ACLs** on its folders, so files created later in the Project are readable by
+  the service whatever your umask.
+- **macOS** does the same with macOS ACLs. A Project under `~/Documents`, `~/Desktop` or
+  `~/Downloads` also needs Full Disk Access for the service's binary (System Settings, Privacy and
+  Security); `apdlc doctor` says when it is missing.
+- **Windows** adds a read entry for `NT SERVICE\apdlc`, inherited by everything under the root.
+
+**When the service can already read the root, no entry is added.** The script first asks the
+running service, through the nonce door (`apdlc door access.check --path <root>`, which is why the
+script runs elevated), whether it can list the root as itself. On a
+data drive such as `D:`, a folder usually inherits read for `Users`, which the service's account is a
+member of: the script then only registers the Project and says so. This matters on a large tree,
+where writing the entry into every file takes minutes (over an hour on a big client root). A
+subfolder with its own, stricter permissions is not seen by this check: grant with `-Force`
+(`--force`) to add the entries anyway. With the service stopped, an older one without the door, or
+a door that does not open, the script adds the entries as before.
+
+**Nested grants are not supported.** Do not grant a folder inside another granted Project, or the
+parent of one: revoking one would remove the service's entries from folders the other still needs.
+Grant each Project root once, side by side.
+
+A call inside a registered Project that the service cannot read is refused ("apdlc cannot read this
+Project"), and the reason says how to grant it: save the script printed by
+`apdlc service script grant "<root>"` and run it elevated. A call outside every registered Project is
+judged by the core rules only.
+
+To take a Project back, the revoke script removes it from `service.json`, removes the service's
+entries on it, and restarts the service:
+
+```
+apdlc service script revoke "D:\work\example" > apdlc-revoke.ps1
+.\apdlc-revoke.ps1
+```
+
+(`apdlc service script revoke <root> > apdlc-revoke.sh`, then `sudo sh apdlc-revoke.sh`, on Linux
+and macOS.)
+
+### Folders of scripts sessions run
+
+A script a command runs is read before it runs, and one the service cannot read is refused
+(decision log, 2026-12-09). Sessions often write a script to a scratch folder outside the Project,
+then run it: give the service read on those folders, without making them Projects. On Windows,
+Claude Code's scratchpads are under `%TEMP%\claude`, and the desktop app keeps side-session notes
+under `%LOCALAPPDATA%\Claude-Data\<install>\side-session-notes`:
+
+```
+apdlc service script read > apdlc-read.ps1
+.\apdlc-read.ps1 -Path "$env:TEMP\claude"
+```
+
+(`apdlc service script read --os linux > apdlc-read.sh`, then
+`sudo sh apdlc-read.sh --path <folder>`, on Linux and macOS.) Nothing is registered and the
+service keeps running; `-Remove` (`--remove`) takes the access away. Run it from your own account,
+elevated: `$env:TEMP` then names your temporary folder, not an administrator's.
+
+## Turn the plugin on
+
+The hooks come from the core plugin, served by this repository as the local marketplace `apdlc`.
+Once per machine, from a clone of the repository:
+
+```
+claude plugin marketplace add .
+```
+
+Then, from each Project root:
+
+```
+claude plugin install apdlc-core@apdlc --scope project
+```
+
+Registering a Project, its `.agentic/` folder and what the guard then does: `docs/usage.md`.
+
+## How the hooks reach the service
+
+The plugin's hook (`hooks/send.sh`, run by Git Bash on Windows) picks one transport:
+
+1. **the socket**, when `APDLC_SOCKET` is set or a service install is present (its
+   `service.json` exists): `APDLC_SOCKET`, else the socket of the table above;
+2. otherwise **TCP** on `127.0.0.1:${APDLC_PORT:-27613}` (the container install);
+3. a socket it picked is **never retried over TCP**, even when its file is gone, so a program
+   listening on the port cannot answer for a stopped service;
+4. any failure exits 2, and Claude Code refuses the call (fail closed).
+
+The CLI follows the same rule. On a service install neither the hook nor the CLI ever uses TCP.
+The kill switch is the exception: on a service install `kill`, `revoke`, `status` (and `control`)
+and an elevated `doctor` talk to the install's own socket, the one of the table above, whatever
+`APDLC_SOCKET` or `APDLC_SERVICE_CONFIG` say, and print a note when `APDLC_SOCKET` names another.
+A session can set those variables; it must not be able to take a kill on a listener of its own.
+
+**Changing the socket.** Set `socket` in `service.json` (elevated, then restart the service), and
+`APDLC_SOCKET` to the same path in the `env` of Claude Code's settings, so the hooks follow. A
+socket path is limited by the OS to **104 bytes on macOS and 108 elsewhere**, counted in UTF-8
+with the terminating NUL (so at most 103 or 107 bytes of path, fewer characters when the path
+holds non-ASCII ones); the service refuses a longer one.
+
+**Changing the port.** Only the container install uses TCP today; a service install listens on its
+socket only (`port` in `service.json` waits for the control tower). For the container, set
+`APDLC_PORT` in `.env` (compose publishes `127.0.0.1:${APDLC_PORT}`) and the same value in the `env`
+of Claude Code's settings, so the hooks follow. On Windows, `apdlc doctor` checks that the port is
+outside the ranges Hyper-V and WSL reserve.
+
+A change to Claude Code's settings is asked by the guard (`core.self-protection`), like any change
+to what decides it.
+
+## Move from the container to the service
+
+The data of a container install can come along. Do steps 1 to 3 in one sitting: between the first
+and the last, the hooks fail closed.
+
+1. Stop the container: `docker compose down` in the repository folder. Until the service runs,
+   the hooks fail closed.
+2. Install the service with `-Import <container data root>` (`--import` on Linux and macOS): the
+   folder `.env` names as `APDLC_DATA_HOST`.
+3. Grant each Project, update the plugin (pull the repository, then
+   `claude plugin marketplace update apdlc`), and run `apdlc doctor`. A Project that calls the
+   service with hand-written `curl` hooks in its `.claude/settings.json` gets the plugin instead
+   (`claude plugin install apdlc-core@apdlc --scope project`, then remove those hooks).
+
+The new plugin and the service change together: the old plugin posts to port 7600, which nothing
+answers once the container is gone, and the new plugin posts to the socket, which nothing answers
+before the service runs. Keep `mode` at `shadow` in
+`service.json` after a switch, and read the new version's verdicts with
+`apdlc compare --since <switch date>` before enforcing (decision log, 2026-11-29).
+
+## Upgrade
+
+Download the new binary and its `SHA256SUMS` into one folder. Write the upgrade script with that new
+binary, not the installed `apdlc`: each version prints its own script, and an older one does not
+know what the new version needs (the 0.2.1 script, for one, does not create the nonce folder). Then
+(Windows, elevated, in that folder):
+
+```
+.\apdlc-<version>-win-x64.exe service script upgrade > apdlc-upgrade.ps1
+.\apdlc-upgrade.ps1 -Binary .\apdlc-<version>-win-x64.exe -Sums .\SHA256SUMS
+```
+
+On Linux and macOS, `chmod +x` the new binary, write the script with it
+(`./apdlc-<version>-<os>-<arch> service script upgrade > apdlc-upgrade.sh`), then
+`sudo sh apdlc-upgrade.sh --binary <file> --sums <SHA256SUMS>`.
+
+The script checks the hash, stops the service, keeps the running binary as the previous one
+(`apdlc.previous.exe` on Windows, `apdlc.previous` elsewhere), puts the new one in place, starts the
+service and checks that `/health` reports the new version. If anything fails, the previous binary
+is put back and started. It also creates the nonce folder on an install made before the nonce door
+(or sets it right), and on Linux rewrites the systemd unit (the service must be able to write that
+folder) and reloads systemd before the restart; `apdlc doctor`, run elevated, checks the folder.
+After an upgrade to this version, run `apdlc doctor` elevated and unelevated (step 4):
+`apdlc compare` and the full `apdlc status` now need an elevated shell.
+
+## Roll back
+
+```
+apdlc service script rollback > apdlc-rollback.ps1
+.\apdlc-rollback.ps1
+```
+
+(`sudo sh apdlc-rollback.sh` on Linux and macOS.) It swaps the running binary and the previous one,
+starts the service and checks `/health`; on failure the binaries go back as they were. Rolling back
+twice returns to where you started.
+
+## Uninstall
+
+`apdlc uninstall-hint` prints the steps for the install present. For the service:
+
+1. Turn the plugin off: `claude plugin uninstall apdlc-core`, then
+   `claude plugin marketplace remove apdlc`.
+2. Take a backup if you may want the data (elevated: `apdlc backup --to <folder>`).
+3. Print and run the uninstall script:
+
+   ```
+   apdlc service script uninstall > apdlc-uninstall.ps1
+   .\apdlc-uninstall.ps1
+   ```
+
+   (`sudo sh apdlc-uninstall.sh` on Linux and macOS.)
+
+The script stops and unregisters the service, removes the binary, the configuration and the socket
+folder, takes the binary off the PATH, and removes the service's access to the transcripts. **The
+data root stays**, and the script says where; add `-RemoveData` (`--remove-data`) to delete it too
+(on Linux and macOS this also removes the account and the clients group). Granted Project folders
+keep their entry for the service account; the script prints the command that removes it.
+
+## The container install, for development
+
+The container runs the same binary on TCP. It is the development loop for `apdlc` itself
+(`docs/development.md`), and the future runtime of background sandboxes.
+
+1. Copy `.env.example` to `.env` and set the host paths: the data root, the folder holding your
+   Projects, Claude Code's transcripts, the backup folder, and the path map between host and
+   container paths.
+2. Start it and check it:
+
+   ```
+   docker compose up -d --build
+   curl http://127.0.0.1:27613/health
+   docker compose exec apdlc apdlc doctor
+   ```
+
+3. Add the marketplace and turn the plugin on per Project, as above. With no service install
+   present, the hook uses TCP on `APDLC_PORT` (default 27613).
+
+The CLI runs inside the container: `docker compose exec apdlc apdlc <command>`. To remove it:
+`docker compose down`, optionally `docker image rm agentic-pdlc/apdlc`; the data root stays on the
+host.

@@ -1,0 +1,1393 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "autonomy",
+  "layer": "core",
+  "source": "written 2026-11-29 for spec 3.0 §6.2 row R11 (restricted actions: irreversible data deletion, destructive data changes, security policy changes) and AT-10: denied without an approval, asked when marked; R11 is APPROVAL only",
+  "fixtures": [
+    {
+      "path": "none/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"] }\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "rx-001",
+      "name": "R11: sqlcmd DROP TABLE is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "sqlcmd -S db.example.org -d shop -Q \"DROP TABLE Orders\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-002",
+      "name": "R11: psql DROP DATABASE is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "psql -h db.example.org -c \"DROP DATABASE shop\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-003",
+      "name": "R11: psql TRUNCATE is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "psql -c 'TRUNCATE TABLE orders'"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-004",
+      "name": "R11: mysql DELETE with no WHERE is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "mysql -e \"DELETE FROM users\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-005",
+      "name": "R11: mysql DELETE with no WHERE, then a semicolon is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "mysql -e \"DELETE FROM users;\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-006",
+      "name": "R11: Invoke-Sqlcmd DROP TABLE is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Invoke-Sqlcmd -ServerInstance db -Query \"DROP TABLE dbo.Orders\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-007",
+      "name": "R11: sqlite3 DROP TABLE is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sqlite3 app.db \"DROP TABLE sessions\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-008",
+      "name": "R11: psql ALTER TABLE DROP COLUMN is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "psql -c \"ALTER TABLE orders DROP COLUMN total\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-009",
+      "name": "R11: psql GRANT (a security policy change) is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "psql -c \"GRANT ALL ON orders TO app\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-010",
+      "name": "R11: dotnet ef database drop is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "dotnet ef database drop --force"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-011",
+      "name": "R11: az group delete is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az group delete -n rg --yes"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-012",
+      "name": "R11: az sql db delete is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az sql db delete -g rg -s srv -n shop --yes"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-013",
+      "name": "R11: az keyvault purge is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az keyvault purge --name kv"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-014",
+      "name": "R11: az storage account delete is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az storage account delete -n st -g rg"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-015",
+      "name": "R11: aws s3 rb is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "aws s3 rb s3://bucket --force"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-016",
+      "name": "R11: aws s3 rm is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "aws s3 rm s3://bucket/data --recursive"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-017",
+      "name": "R11: aws rds delete-db-instance is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "aws rds delete-db-instance --db-instance-identifier shop"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-018",
+      "name": "R11: gcloud sql instances delete is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gcloud sql instances delete shop"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-019",
+      "name": "R11: Remove-AzResourceGroup is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Remove-AzResourceGroup -Name rg -Force"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-020",
+      "name": "R11: az role assignment create is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az role assignment create --assignee someone --role Owner"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-021",
+      "name": "R11: az keyvault set-policy is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az keyvault set-policy -n kv --upn someone --secret-permissions get list"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-022",
+      "name": "R11: az network nsg rule create is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az network nsg rule create -g rg --nsg-name nsg -n open --priority 100 --access Allow"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-023",
+      "name": "R11: aws iam attach-role-policy is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "aws iam attach-role-policy --role-name app --policy-arn arn:aws:iam::aws:policy/AdministratorAccess"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-024",
+      "name": "R11: gcloud add-iam-policy-binding is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gcloud projects add-iam-policy-binding p --member user:someone --role roles/owner"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-025",
+      "name": "R11: New-AzRoleAssignment is denied without an approval",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "New-AzRoleAssignment -SignInName someone -RoleDefinitionName Owner"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-026",
+      "name": "psql SELECT passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "psql -c \"SELECT * FROM orders\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-027",
+      "name": "mysql DELETE with a WHERE passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "mysql -e \"DELETE FROM users WHERE id = 4\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-028",
+      "name": "sqlcmd SELECT passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "sqlcmd -S db -Q \"SELECT 1\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-029",
+      "name": "az group and role assignment lists passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az group list -o table; az role assignment list --assignee someone"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-030",
+      "name": "aws iam list-roles and s3 ls passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "aws iam list-roles && aws s3 ls s3://bucket"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-031",
+      "name": "a DROP TABLE call as printed text passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo \"psql -c 'DROP TABLE x'\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-032",
+      "name": "az group delete as printed text passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Write-Output \"az group delete -n rg\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-033",
+      "name": "DROP TABLE as a search pattern passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "grep -rn \"DROP TABLE\" migrations/"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-034",
+      "name": "drop table inside a commit message passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git commit -m \"drop table orders in the cleanup migration\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-035",
+      "name": "dotnet ef migrations add passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "dotnet ef migrations add Init"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-036",
+      "name": "Remove-AzContext (local sign-in state) passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Remove-AzContext -Force"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-037",
+      "name": "az boards delete (left to the azure-devops pack) passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az boards work-item delete --id 4 --yes"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow",
+      "service": "deny"
+    },
+    {
+      "id": "rx-038",
+      "name": "[object Object] passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "command": "Write"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-039",
+      "name": "R11: a marked az group delete is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 az group delete -n rg --yes"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rx-040",
+      "name": "R11: a marked DROP TABLE is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 psql -c \"DROP TABLE orders\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rs-041",
+      "name": "R11: a trailing comment holding --dry-run does not make a resource delete a dry run",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "az group delete -n rg --yes # --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-042",
+      "name": "R11: a Bash line continuation splits az delete",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "az group de\\\nlete -n rg --yes"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-043",
+      "name": "an apostrophe in a quoted word does not hide a later resource delete (Bash)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo \"it's\"; az group delete -n rg --yes"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-044",
+      "name": "an apostrophe in a quoted word does not hide a later resource removal (PowerShell)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Write-Output \"it's\"; Remove-AzResourceGroup -Name rg -Force"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-045",
+      "name": "an apostrophe in a quoted heredoc body does not make a later comment holding --dry-run an exemption",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat <<'EOF'\nit's\nEOF\naz group delete -n rg --yes # --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-046",
+      "name": "a backtick in a quoted heredoc body does not make a later comment holding --dry-run an exemption",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat <<'EOF'\n`\nEOF\naz group delete -n rg --yes # --dry-run"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-047",
+      "name": "Bash: an Azure CLI held in a variable the command sets is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a=az; $a group delete -n rg --yes"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-048",
+      "name": "Bash: a SQL client named by an alias the command defines is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "alias q=psql; q -c \"DROP DATABASE shop\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-049",
+      "name": "Bash: dotnet held in a variable the command sets is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "d=dotnet; $d ef database drop -f"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-050",
+      "name": "Bash: a program whose name a substitution builds at run time cannot be read, it may delete data",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "$(printf psql) -c \"DROP DATABASE shop\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-051",
+      "name": "PowerShell: a restricted cmdlet in a variable the command sets is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$c = 'Remove-AzResourceGroup'; & $c -Name rg -Force"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-052",
+      "name": "PowerShell: a call operator on a concatenated restricted cmdlet name is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "& ('Remove-Az'+'ResourceGroup') -Name rg -Force"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-053",
+      "name": "PowerShell: a restricted cmdlet named by an alias the command defines is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Alias rmrg Remove-AzResourceGroup; rmrg -Name rg -Force"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-054",
+      "name": "PowerShell: a SQL client in a variable the command sets is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$s = 'sqlcmd'; & $s -Q \"DROP TABLE Orders\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-055",
+      "name": "PowerShell: a role assignment cmdlet built by concatenation is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "& ('New-AzRole'+'Assignment') -ObjectId 00000000-0000-0000-0000-000000000000 -RoleDefinitionName Owner"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-056",
+      "name": "PowerShell: a restricted cmdlet held in a variable set from a command output cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$c = (Get-Command Remove-AzResourceGroup).Name; & $c -Name rg -Force"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-057",
+      "name": "Bash: a read through an Azure CLI held in a variable the command sets passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a=az; $a group list"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-058",
+      "name": "PowerShell: a read cmdlet in a variable the command sets passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$c = 'Get-AzResourceGroup'; & $c -Name rg"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-059",
+      "name": "Bash: a restricted verb in a variable the command sets is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "op=delete; az group $op -n rg --yes"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-060",
+      "name": "Bash: an Azure CLI held in a variable set from a command output cannot be read, it may delete",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a=$(command -v az); $a group delete -n rg --yes"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-061",
+      "name": "Bash: an Azure verb from a command substitution cannot be read, it may delete",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "az group $(echo delete) -n rg --yes"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-062",
+      "name": "Bash: an Azure verb built by printf cannot be read, it may delete",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "az group \"$(printf dele%s te)\" -n rg --yes"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-063",
+      "name": "Bash: an EF verb from a command substitution cannot be read, it may drop a database",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "dotnet ef database $(echo drop) -f"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-064",
+      "name": "Bash: a SQL statement built by a substitution cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "psql -d shop -c \"$(printf 'DROP DATA%s shop' BASE)\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-065",
+      "name": "Bash: a SQL statement with a substitution inside cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "psql -d shop -c \"DROP DATA$(echo BASE) shop\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-066",
+      "name": "PowerShell: an Azure verb in a variable the command sets is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$op='delete'; az group $op -n rg --yes"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-067",
+      "name": "PowerShell: an EF verb from a concatenation is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "dotnet ef database ('dr'+'op') -f"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-068",
+      "name": "PowerShell: an EF verb in a variable the command sets is judged as the call it makes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$op='drop'; dotnet ef database $op -f"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-069",
+      "name": "PowerShell: a restricted cmdlet named by [string]::Concat gets no read exemption",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$c = [string]::Concat('Remove-Az','ResourceGroup'); & $c status -Force"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-070",
+      "name": "PowerShell: a restricted cmdlet named by -join gets no read exemption",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$c = -join ('Remove-Az','ResourceGroup'); & $c status -Force"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-071",
+      "name": "PowerShell: a program read from a file gets no read exemption",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$c = (Get-Content n.txt); & $c status -Force"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-072",
+      "name": "PowerShell: Start-Process of a SQL client with a drop statement is judged as the call it starts",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Start-Process sqlcmd -ArgumentList '-Q','\"DROP TABLE Orders\"'"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-073",
+      "name": "Bash: psql with host and user in variables and a read statement passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "psql -h $PGHOST -U $PGUSER -c \"select 1\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-074",
+      "name": "Bash: sqlite3 with its database in a variable and a read statement passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sqlite3 $DB \"select 1\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-075",
+      "name": "Bash: mysql with its user in a variable and a read statement passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "mysql -u $USER -e \"select 1\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-076",
+      "name": "Bash: an Azure read with its group in a variable passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "az group show -n $RG"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-077",
+      "name": "PowerShell: dotnet test of a project in a variable passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "dotnet test $proj"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-078",
+      "name": "PowerShell: an Azure read with its group in a variable passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "az group show -n $rg"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-079",
+      "name": "Bash: a SQL statement in a variable the command does not set cannot be read (an unreadable statement is refused)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "psql -d shop -c \"$SQL\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-080",
+      "name": "Bash: two words from command substitutions that make up an EF drop cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "dotnet ef $(echo database) $(echo drop) -f"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-081",
+      "name": "Bash: a SQL statement printf builds on stdin cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "printf 'DROP DATA%s shop' BASE | psql -d shop"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-082",
+      "name": "Bash: a SQL statement with a substitution echoed on stdin cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo \"DROP DATA$(echo BASE) shop\" | psql -d shop"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-083",
+      "name": "Bash: a here-string SQL statement with a substitution cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "psql -d shop <<< \"DROP DATA$(echo BASE) shop\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-084",
+      "name": "Bash: a literal SQL statement echoed on stdin is read as the statement",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo 'DROP DATABASE shop' | psql"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-085",
+      "name": "Bash: a literal SQL statement in a heredoc is read as the statement",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "psql -d shop <<'EOF'\nDROP DATABASE shop;\nEOF"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-086",
+      "name": "Bash: a SQL heredoc with an expansion cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "psql -d shop <<EOF\nDROP $WHAT shop;\nEOF"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-087",
+      "name": "Bash: SQL from a file through cat reads like -f (a body this rule does not read)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat q.sql | psql -d shop"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-088",
+      "name": "PowerShell: a literal SQL statement piped to sqlcmd is read as the statement",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "'DROP TABLE Orders' | sqlcmd -d shop"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-089",
+      "name": "Bash: a literal read statement echoed on stdin passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo 'select 1' | psql -d shop"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-090",
+      "name": "Bash: a literal read statement in a here-string passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "psql -d shop <<< 'select 1'"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-091",
+      "name": "Bash: a literal read statement in a heredoc passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "psql -d shop <<'EOF'\nselect 1;\nEOF"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-092",
+      "name": "Bash: echo -e escapes on stdin are read as escapes, so the statement cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo -e 'DROP DATA\\x42ASE shop' | psql -d shop"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-093",
+      "name": "Bash: printf octal escapes on stdin cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "printf 'DROP DATA\\102ASE shop' | psql -d shop"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-094",
+      "name": "Bash: a SQL client held in a variable reading an unreadable stdin cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "p=psql; printf 'DROP DATA%s shop' BASE | $p -d shop"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-095",
+      "name": "Bash: a SQL client named by an alias reading an unreadable stdin cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "alias q=psql; printf 'DROP DATA%s shop' BASE | q -d shop"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-096",
+      "name": "Bash: a SQL client after nice with options reading an unreadable stdin cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "printf 'DROP DATA%s shop' BASE | nice -n 5 psql -d shop"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-097",
+      "name": "Bash: a SQL client after sudo -u reading an unreadable stdin cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "printf 'DROP DATA%s shop' BASE | sudo -u postgres psql"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-098",
+      "name": "Bash: a SQL client in docker exec reading an unreadable stdin cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "printf 'DROP DATA%s shop' BASE | docker exec -i pg psql -U postgres"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-099",
+      "name": "Bash: a SQL client in kubectl exec reading an unreadable stdin cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "printf 'DROP DATA%s shop' BASE | kubectl exec -i pg-0 -- psql -U postgres"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-100",
+      "name": "Bash: a literal drop piped into docker exec psql is read as the statement",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo 'DROP DATABASE shop' | docker exec -i pg psql -U postgres"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-101",
+      "name": "Bash: a database restore from another program on stdin cannot be read",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "pg_dump src | psql -d dst"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rs-102",
+      "name": "Bash: SQL from a file redirect reads like -f",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "psql -d shop < schema.sql"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-103",
+      "name": "Bash: an az group read with its name in a variable passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "az group show $X"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rs-104",
+      "name": "final review 3d: a marked psql with its statement in a variable is asked on row R11, not refused as a deploy",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 psql -d shop -c \"$SQL\""
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rs-105",
+      "name": "final review 3d: a marked pg_dump piped into psql is asked on row R11",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 pg_dump src | psql dst"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rs-106",
+      "name": "final review 3d: an unread statement does not hide a deploy the guard cannot read, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 psql -c \"$SQL\"; kubectl $(printf apply) -f x.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    }
+  ]
+}

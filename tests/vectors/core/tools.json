@@ -1,0 +1,1347 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "tools",
+  "layer": "core",
+  "source": "written 2026-12-10 for slice (a) of the guard hardening design (no tool passes unread): the built-in tool table and the MCP classification; generic names only. Four Projects: plain (packs azure-devops, no mcp_servers), mapped (packs github and azure-devops, mcp_servers with read-only, a pack, app:terminal and app:publish values, one key in mixed case) opaque (an opaque UUID-shaped server and a pack's own server, the pack off, mapped read-only) and bad (an mcp_servers value that is not valid); the fixture root itself is outside any Project.",
+  "fixtures": [
+    {
+      "path": "plain/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\"] }\n"
+    },
+    {
+      "path": "plain/a.txt",
+      "content": "a\n"
+    },
+    {
+      "path": "mapped/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"m\" }, \"packs\": [\"azure-devops\", \"github\"], \"mcp_servers\": { \"docs\": \"read-only\", \"board\": \"github\", \"wiki\": \"gitlab\", \"Example-Server\": \"read-only\", \"ide\": \"app:terminal\", \"opaque\": \"app:publish\" } }\n"
+    },
+    {
+      "path": "opaque/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"o\" }, \"packs\": [\"azure-devops\"], \"mcp_servers\": { \"3f2a9c1e-7b4d-4e8a-9f10-2c6d8e5b1a07\": \"read-only\", \"plugin_github_github\": \"read-only\" } }\n"
+    },
+    {
+      "path": "bad/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"b\" }, \"mcp_servers\": { \"example\": \"writer\" } }\n"
+    },
+    {
+      "path": "bad/a.txt",
+      "content": "a\n"
+    },
+    {
+      "path": "a.txt",
+      "content": "a\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "tl-001",
+      "name": "an unmapped server's tool: denied, the server is named with the fix (a line in mcp_servers)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__example__do_thing",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-002",
+      "name": "a tool named exec with a command on an unmapped server: denied, not judged as a shell command",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__example__exec",
+        "In": {
+          "command": "git status"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-003",
+      "name": "a plugin_github_github tool in a Project whose packs are azure-devops only: denied, enable the pack",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__plugin_github_github__get_me",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-004",
+      "name": "a server the Project maps to read-only: every tool passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__docs__write_thing",
+        "In": {
+          "text": "x"
+        },
+        "Cwd": "{fixture-root}\\mapped"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-005",
+      "name": "a server the Project maps to an enabled pack, a read tool: passes (the pack judges it)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__board__get_me",
+        "In": {},
+        "Cwd": "{fixture-root}\\mapped"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-006",
+      "name": "a built-in name not in the tool table (a new Claude Code tool): denied",
+      "kind": "call",
+      "input": {
+        "Tool": "FutureTool",
+        "In": {
+          "x": 1
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-007",
+      "name": "Monitor running a push: judged as a shell command, the remote-writes verdict",
+      "kind": "call",
+      "input": {
+        "Tool": "Monitor",
+        "In": {
+          "command": "git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-008",
+      "name": "Read: a built-in, passed on",
+      "kind": "call",
+      "input": {
+        "Tool": "Read",
+        "In": {
+          "file_path": "{fixture-root}\\plain\\a.txt"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-009",
+      "name": "an unmapped server written Example-Server: denied",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Example-Server__do_thing",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-009b",
+      "name": "the same server written example-server: denied",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__example-server__do_thing",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-009c",
+      "name": "a mapping written Example-Server matches the server written example-server",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__example-server__do_thing",
+        "In": {},
+        "Cwd": "{fixture-root}\\mapped"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-009d",
+      "name": "a mapping written Example-Server matches the server written EXAMPLE-SERVER",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__EXAMPLE-SERVER__do_thing",
+        "In": {},
+        "Cwd": "{fixture-root}\\mapped"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-010",
+      "name": "a Project whose mcp_servers holds a bad value: the load fails, the call is denied (HTTP 500 when enforcing)",
+      "kind": "call",
+      "input": {
+        "Tool": "Read",
+        "In": {
+          "file_path": "{fixture-root}\\bad\\a.txt"
+        },
+        "Cwd": "{fixture-root}\\bad"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-011",
+      "name": "a pack server name with a suffix (plugin_github_github_x): not the pack's server, denied as unmapped",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__plugin_github_github_x__get_me",
+        "In": {},
+        "Cwd": "{fixture-root}\\mapped"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-012",
+      "name": "a pack server name with a prefix (xgithub): not the pack's server, denied as unmapped",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__xgithub__get_me",
+        "In": {},
+        "Cwd": "{fixture-root}\\mapped"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-013",
+      "name": "a pack server written in mixed case, pack enabled, a read: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Plugin_GitHub_GitHub__get_me",
+        "In": {},
+        "Cwd": "{fixture-root}\\mapped"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-014",
+      "name": "a pack server written in mixed case, pack not enabled: denied, enable the pack",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Plugin_GitHub_GitHub__get_me",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-015",
+      "name": "a pack server, pack enabled, a write: the remote-writes verdict",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__plugin_github_github__create_pull_request",
+        "In": {
+          "title": "t"
+        },
+        "Cwd": "{fixture-root}\\mapped"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-016",
+      "name": "a server mapped to a pack the Project does not enable: denied, enable the pack",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__wiki__get_page",
+        "In": {},
+        "Cwd": "{fixture-root}\\mapped"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-017",
+      "name": "an enabled pack's own server (azure-devops), a read action: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ado__wit_work_item",
+        "In": {
+          "action": "get"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-018",
+      "name": "a built-in left out on purpose (ShareOnboardingGuide): denied like an unknown tool",
+      "kind": "call",
+      "input": {
+        "Tool": "ShareOnboardingGuide",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-019",
+      "name": "ReadMcpResourceTool reads any server's resources around the classification: denied",
+      "kind": "call",
+      "input": {
+        "Tool": "ReadMcpResourceTool",
+        "In": {
+          "server": "example",
+          "uri": "x"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-020",
+      "name": "a built-in written in another case (read): not the tool table's name, denied",
+      "kind": "call",
+      "input": {
+        "Tool": "read",
+        "In": {
+          "file_path": "{fixture-root}\\plain\\a.txt"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-021",
+      "name": "Monitor running a read: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Monitor",
+        "In": {
+          "command": "git status --short"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-022",
+      "name": "Bash running a read: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status --short"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-023",
+      "name": "TodoWrite, a built-in not yet seen in the audit: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "TodoWrite",
+        "In": {
+          "todos": []
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-024",
+      "name": "the app's terminal server running a push: judged as a shell command, the remote-writes verdict",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {
+          "command": "git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-025",
+      "name": "the app's terminal server running a read: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {
+          "command": "git status --short"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-026",
+      "name": "the terminal server written Terminal, a push: still judged as a shell command",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Terminal__Run_In_Terminal",
+        "In": {
+          "command": "git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-027",
+      "name": "reading the terminal panel: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__read_terminal",
+        "In": {
+          "lines": 50
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-028",
+      "name": "opening a terminal tab with no command: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__open_terminal_tab",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-029",
+      "name": "a terminal server tool the table does not list: denied",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__delete_all_tabs",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-030",
+      "name": "a non-terminal server tool named exec running a push: denied by core.tools, not read as a shell command",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__example__exec",
+        "In": {
+          "command": "git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-031",
+      "name": "an IDE terminal tool on an unmapped server running a read: denied (an unmapped server)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ide__execute_terminal_command",
+        "In": {
+          "command": "git status"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-032",
+      "name": "a server mapped app:terminal, a terminal-named tool with a command: denied, a mapped terminal is not judged yet",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ide__execute_terminal_command",
+        "In": {
+          "command": "git status"
+        },
+        "Cwd": "{fixture-root}\\mapped"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-033",
+      "name": "a server mapped app:terminal, a tool with another name: denied too (any tool or input key could carry a command)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ide__get_diagnostics",
+        "In": {
+          "uri": "x"
+        },
+        "Cwd": "{fixture-root}\\mapped"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-034",
+      "name": "a server mapped app:terminal, a terminal-named tool with no command: denied",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ide__run_command",
+        "In": {},
+        "Cwd": "{fixture-root}\\mapped"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-034b",
+      "name": "a server mapped app:terminal, a command under another input key: denied",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ide__send_text",
+        "In": {
+          "text": "git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}\\mapped"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-035",
+      "name": "a server mapped to another app profile (app:publish): denied while app_tools is refuse (the default; app-tools.json has both modes)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__opaque__create_doc",
+        "In": {
+          "title": "t"
+        },
+        "Cwd": "{fixture-root}\\mapped"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-036",
+      "name": "a tool name starting mcp__ with no tool part: denied",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__example",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-037",
+      "name": "a tool name mcp__x__ with an empty tool: denied",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__example__",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-038",
+      "name": "a tool name mcp____tool with an empty server: denied",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp____do_thing",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-039",
+      "name": "outside any Project, a read-only-looking server: denied (empty map)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__docs__search",
+        "In": {},
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-040",
+      "name": "outside any Project, a pack server, the service enables no pack: denied",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__plugin_github_github__get_me",
+        "In": {},
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-041",
+      "name": "outside any Project, a built-in: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Read",
+        "In": {
+          "file_path": "{fixture-root}\\a.txt"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-042",
+      "name": "the terminal server's run_in_terminal with a command that is not a string: denied (fail closed)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {
+          "command": [
+            "git",
+            "push"
+          ]
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-043",
+      "name": "the terminal server's open_terminal_tab with a null command: denied (fail closed)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__open_terminal_tab",
+        "In": {
+          "command": null
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-044",
+      "name": "a read-only server's tool named run_in_terminal: not the terminal server, so not read as shell; passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__docs__run_in_terminal",
+        "In": {
+          "command": "git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}\\mapped"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-045",
+      "name": "a read-only server's tool named run_command: not read as shell; passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__docs__run_command",
+        "In": {
+          "command": "git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}\\mapped"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-046",
+      "name": "an opaque UUID-shaped server, unmapped: denied",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__3f2a9c1e-7b4d-4e8a-9f10-2c6d8e5b1a07__fetch",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-047",
+      "name": "the same opaque UUID-shaped server mapped read-only: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__3f2a9c1e-7b4d-4e8a-9f10-2c6d8e5b1a07__fetch",
+        "In": {},
+        "Cwd": "{fixture-root}\\opaque"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-048",
+      "name": "a pack's own server the Project maps read-only while the pack is not enabled: still the pack's, denied (enable the pack)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__plugin_github_github__get_me",
+        "In": {},
+        "Cwd": "{fixture-root}\\opaque"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-b01",
+      "name": "the built-in Agent, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Agent",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b02",
+      "name": "the built-in AskUserQuestion, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "AskUserQuestion",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b03",
+      "name": "the built-in Bash, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status --short"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b04",
+      "name": "the built-in Edit, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Edit",
+        "In": {
+          "file_path": "{fixture-root}\\plain\\a.txt",
+          "old_string": "a",
+          "new_string": "b"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b05",
+      "name": "the built-in EnterWorktree, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "EnterWorktree",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b06",
+      "name": "the built-in Glob, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Glob",
+        "In": {
+          "pattern": "*.txt"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b07",
+      "name": "the built-in Grep, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Grep",
+        "In": {
+          "pattern": "a"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b08",
+      "name": "the built-in ListAgents, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "ListAgents",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b09",
+      "name": "the built-in Monitor, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Monitor",
+        "In": {
+          "command": "git status --short"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b10",
+      "name": "the built-in PowerShell, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "git status --short"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b11",
+      "name": "the built-in PushNotification, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PushNotification",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b12",
+      "name": "the built-in Read, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Read",
+        "In": {
+          "file_path": "{fixture-root}\\plain\\a.txt"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b13",
+      "name": "the built-in ReadNotifications, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "ReadNotifications",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b14",
+      "name": "the built-in SendMessage, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "SendMessage",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b15",
+      "name": "the built-in SendUserFile, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "SendUserFile",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b16",
+      "name": "the built-in Skill, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Skill",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b17",
+      "name": "the built-in SubagentHandback, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "SubagentHandback",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b18",
+      "name": "the built-in TaskStop, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "TaskStop",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b19",
+      "name": "the built-in ToolSearch, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "ToolSearch",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b20",
+      "name": "the built-in WebFetch, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "WebFetch",
+        "In": {
+          "url": "http://localhost/",
+          "prompt": "summary"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b21",
+      "name": "the built-in WebSearch, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "WebSearch",
+        "In": {
+          "query": "example"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b22",
+      "name": "the built-in Write, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "{fixture-root}\\plain\\new.txt",
+          "content": "a\n"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b23",
+      "name": "the built-in BashOutput, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "BashOutput",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b24",
+      "name": "the built-in CronCreate, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "CronCreate",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b25",
+      "name": "the built-in CronDelete, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "CronDelete",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b26",
+      "name": "the built-in CronList, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "CronList",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b27",
+      "name": "the built-in EnterPlanMode, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "EnterPlanMode",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b28",
+      "name": "the built-in ExitPlanMode, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "ExitPlanMode",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b29",
+      "name": "the built-in ExitWorktree, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "ExitWorktree",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b30",
+      "name": "the built-in KillShell, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "KillShell",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b31",
+      "name": "the built-in ListPlugins, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "ListPlugins",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b32",
+      "name": "the built-in ListSkills, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "ListSkills",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b33",
+      "name": "the built-in LS, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "LS",
+        "In": {
+          "path": "{fixture-root}\\plain"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b34",
+      "name": "the built-in McpTaskCheck, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "McpTaskCheck",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b35",
+      "name": "the built-in MultiEdit, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "MultiEdit",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b36",
+      "name": "the built-in NotebookEdit, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "NotebookEdit",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b37",
+      "name": "the built-in NotebookRead, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "NotebookRead",
+        "In": {
+          "notebook_path": "{fixture-root}\\plain\\a.txt"
+        },
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b38",
+      "name": "the built-in ReportFindings, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "ReportFindings",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b39",
+      "name": "the built-in ScheduleWakeup, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "ScheduleWakeup",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b40",
+      "name": "the built-in SearchPlugins, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "SearchPlugins",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b41",
+      "name": "the built-in SearchSkills, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "SearchSkills",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b42",
+      "name": "the built-in SlashCommand, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "SlashCommand",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b43",
+      "name": "the built-in SuggestPluginInstall, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "SuggestPluginInstall",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b44",
+      "name": "the built-in SuggestSkills, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "SuggestSkills",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b45",
+      "name": "the built-in Task, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Task",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b46",
+      "name": "the built-in TaskCreate, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "TaskCreate",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b47",
+      "name": "the built-in TaskGet, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "TaskGet",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b48",
+      "name": "the built-in TaskList, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "TaskList",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b49",
+      "name": "the built-in TaskOutput, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "TaskOutput",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b50",
+      "name": "the built-in TaskUpdate, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "TaskUpdate",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b51",
+      "name": "the built-in TodoWrite, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "TodoWrite",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-b52",
+      "name": "the built-in Workflow, in the tool table: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Workflow",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "tl-x01",
+      "name": "PublishPlugin, left out of the tool table on purpose: denied like an unknown tool",
+      "kind": "call",
+      "input": {
+        "Tool": "PublishPlugin",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-x02",
+      "name": "ShareOnboardingGuide, left out of the tool table on purpose: denied like an unknown tool",
+      "kind": "call",
+      "input": {
+        "Tool": "ShareOnboardingGuide",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-x03",
+      "name": "RemoteTrigger, left out of the tool table on purpose: denied like an unknown tool",
+      "kind": "call",
+      "input": {
+        "Tool": "RemoteTrigger",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-x04",
+      "name": "DesignSync, left out of the tool table on purpose: denied like an unknown tool",
+      "kind": "call",
+      "input": {
+        "Tool": "DesignSync",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-x05",
+      "name": "ListMcpResourcesTool, left out of the tool table on purpose: denied like an unknown tool",
+      "kind": "call",
+      "input": {
+        "Tool": "ListMcpResourcesTool",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-x06",
+      "name": "ReadMcpResourceTool, left out of the tool table on purpose: denied like an unknown tool",
+      "kind": "call",
+      "input": {
+        "Tool": "ReadMcpResourceTool",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "tl-x07",
+      "name": "ReadMcpResourceDirTool, left out of the tool table on purpose: denied like an unknown tool",
+      "kind": "call",
+      "input": {
+        "Tool": "ReadMcpResourceDirTool",
+        "In": {},
+        "Cwd": "{fixture-root}\\plain"
+      },
+      "expect": "deny"
+    }
+  ]
+}

@@ -1,0 +1,525 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "written-text",
+  "layer": "core",
+  "source": "written 2026-12-16 from the v0.3.0 release gate: 7 calls of the first Project (6 sessions) that wrote a file and checked it held no em dash with grep or Select-String were denied once #48 widened the shell write readings; shapes kept, names generic",
+  "fixtures": [
+    {
+      "path": "notes.md",
+      "content": "x\n"
+    },
+    {
+      "path": "a.md",
+      "content": "a\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "et-001",
+      "name": "sed edit, then grep counts em dashes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sed -i 's/a/b/' notes.md; grep -c '\u2014' notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "et-002",
+      "name": "file name in a variable, grep check last",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "f=notes.md; sed -i 's/a/b/' $f; grep -n \"x\" $f; grep -c '\u2014' $f"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "et-003",
+      "name": "git diff piped to grep, then a write and a commit heredoc",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git diff -- src | grep -c $'\u2014'; echo ok > log.txt; git add a.cs && git commit -q -F - <<'EOF'\nfeat(ui): wait for the move\n\nStop on the page sends $Stop first, then cancels the wait, so an operator can stop it too.\nEOF"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "et-004",
+      "name": "grep check after &&, then a write",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sed -i 's/a/b/' notes.md && grep -n \"\u2014\" notes.md || echo none > log.txt"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "et-005",
+      "name": "rg check, then an append",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "rg -c '\u2014' docs; printf 'x\\n' >> notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "et-006",
+      "name": "git grep check, then a redirect",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git grep -n '\u2014' -- docs; echo x > out.txt"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "et-007",
+      "name": "egrep and fgrep checks after a cd",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cd docs && sed -i 's/a/b/' notes.md; egrep -c '\u2014' notes.md; fgrep -c '\u2014' notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "et-008",
+      "name": "grep check under an environment prefix",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sed -i 's/a/b/' notes.md; LC_ALL=C grep -c '\u2014' notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "et-009",
+      "name": "PowerShell: Set-Content, then Select-String check",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Content notes.md 'x'; Select-String -Path notes.md -Pattern '\u2014'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "et-010",
+      "name": "PowerShell: Out-File, then sls counted",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "'x' | Out-File notes.md\nsls -Path notes.md -Pattern '\u2014' | Measure-Object"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "et-011",
+      "name": "PowerShell: findstr check after a write",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Add-Content notes.md 'x'; findstr /c:\"\u2014\" notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "et-012",
+      "name": "em dash in the sed text written, grep check after",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sed -i 's/a/a \u2014 b/' notes.md; grep -c '\u2014' notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-013",
+      "name": "grep output with the em dash redirected to a file",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "grep '\u2014' a.md > b.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-014",
+      "name": "grep piped to tee",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "grep -c '\u2014' a.md | tee b.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-015",
+      "name": "echo with an em dash piped to tee, grep check after",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo '\u2014' | tee notes.md; grep -c x notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-016",
+      "name": "grep inside a substitution, its text written later",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x=$(grep -o '\u2014' a.md); echo \"$x\" > b.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-017",
+      "name": "heredoc body with an em dash, grep check after",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat > notes.md <<'EOF'\na \u2014 b\nEOF\ngrep -c '\u2014' notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-018",
+      "name": "grep check, then an echo of an em dash appended",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "grep -c '\u2014' notes.md; echo '\u2014' >> notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-019",
+      "name": "grep check, then sed writes an em dash",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "grep -c '\u2014' notes.md && sed -i 's/x/\u2014/' notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-020",
+      "name": "a program held in a variable is no search",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "$g -c '\u2014' notes.md; echo x > out.txt"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-021",
+      "name": "grep named by a quoted path is no search",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "\"/usr/bin/grep\" -c '\u2014' notes.md; echo x > out.txt"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-022",
+      "name": "PowerShell: Select-String piped to Out-File",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Select-String -Path a.md -Pattern '\u2014' | Out-File b.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-023",
+      "name": "PowerShell: em dash in Set-Content, sls check after",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Content notes.md 'a \u2014 b'; sls -Path notes.md -Pattern '\u2014'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-024",
+      "name": "Select-String in a subexpression written to a file",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "\"n: \" + (Select-String -Path a.md -Pattern '\u2014' | Measure-Object).Count > out.txt"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-025",
+      "name": "grep word inside an echoed text is no search",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo \"grep \u2014\" > notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-026",
+      "name": "brace group of a grep redirected to a file",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "{ grep '\u2014' a.md; } > b.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-027",
+      "name": "subshell of a grep redirected to a file",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "(grep '\u2014' a.md) > b.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-028",
+      "name": "grep in backticks, its text written later",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x=`grep -o '\u2014' a.md`; echo \"$x\" > b.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-029",
+      "name": "heredoc body with an em dash, no search",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "grep -c x notes.md; cat > b.md <<'EOF'\na \u2014 b\nEOF"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-030",
+      "name": "a stage that is no search keeps the deny inside a search pipeline",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo '\u2014' | grep -c '\u2014'; echo x > out.txt"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-031",
+      "name": "grep in a substitution inside a quoted echo argument",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo \"n: $(grep -c '\u2014' a.md)\" > out.txt"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-032",
+      "name": "grep named by an unquoted path is no search",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "/usr/bin/grep -c '\u2014' notes.md; echo x > out.txt"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-033",
+      "name": "PowerShell reading: the redirect bash would read as quoted text",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "grep -c \\'\u2014' a.md > b.md #'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-034",
+      "name": "an em dash written inside backticks of a grep stage",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "grep -c x `sed -i 's/a/\u2014/' f.md`; echo y > out.txt"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-035",
+      "name": "PowerShell: a here-string written, then a Select-String count in a grouping",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$t = @'\n> **Note.** text\n'@\n[IO.File]::WriteAllText($f, $t)\nSet-Content notes.md $t\n\"em dash: \" + (Select-String -Path notes.md -Pattern '\u2014' | Measure-Object).Count"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "et-036",
+      "name": "PowerShell: a search grouping piped to a file",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "(sls -Path a.md -Pattern '\u2014') | Out-File b.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-037",
+      "name": "PowerShell: a grouping whose search writes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Content notes.md x; (Select-String -Path a.md -Pattern '\u2014' | Out-File b.md)"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-038",
+      "name": "PowerShell: a grouping that is no search",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Content notes.md x; (Get-Content a.md | Where-Object { $_ -match '\u2014' }).Count"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "et-039",
+      "name": "PowerShell: a grouping holding a search and another statement",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "(sls -Path a.md -Pattern '\u2014'; Set-Content b.md x)"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    }
+  ]
+}

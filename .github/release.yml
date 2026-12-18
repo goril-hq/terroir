@@ -1,0 +1,8 @@
+# Groups the automatic list of pull requests under the hand-written notes of a release
+# (.github/workflows/release.yml takes those from CHANGELOG.md).
+changelog:
+  categories:
+    - title: Dependencies
+      labels: [dependencies]
+    - title: Changes
+      labels: ["*"]

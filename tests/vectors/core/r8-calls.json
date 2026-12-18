@@ -1,0 +1,836 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "remote-writes",
+  "layer": "core",
+  "source": "written 2026-12-09 for row R8 (spec 3.0 \u00a76.4 item 2): R8 is judged from the verb of the call, read word by word, never from words in the text of another call (a title, a body, a description); a verb that cannot be read before it runs is refused; the real merge forms still deny at FORBIDDEN and ask at APPROVAL",
+  "fixtures": [
+    {
+      "path": "forbidden/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"] }\n"
+    },
+    {
+      "path": "forbidden/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"APPROVAL\" }, \"R8_merge\": \"FORBIDDEN\" } }\n"
+    },
+    {
+      "path": "approval/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"azure-devops\", \"tfvc\", \"github\", \"gitlab\"] }\n"
+    },
+    {
+      "path": "approval/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"APPROVAL\" }, \"R8_merge\": \"APPROVAL\" } }\n"
+    },
+    {
+      "path": "default/.agentic/project.json",
+      "content": "{\"project\":{\"id\":\"p\"},\"packs\":[\"github\"]}\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "r8p-001",
+      "name": "no policy file, so R8 is FORBIDDEN by default: a marked pull request whose body says merge is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --base master --title \"docs: x\" --body \"Why: the merge is the user's.\""
+        },
+        "Cwd": "{fixture-root}\\default"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-002",
+      "name": "R8 FORBIDDEN: the same marked pull request creation is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --base master --title \"docs: x\" --body \"Why: the merge is the user's.\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-003",
+      "name": "R8 APPROVAL: the same marked pull request creation is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --base master --title \"docs: x\" --body \"Why: the merge is the user's.\""
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-004",
+      "name": "a body in single quotes that says merge is text",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --base master --title \"docs: x\" --body 'the merge is the answer'"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-005",
+      "name": "a title that is the word completed in quotes is text",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --title \"completed\" --body \"x\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-006",
+      "name": "a body that quotes the word completed is text",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --title \"x\" --body 'the status is \"completed\"'"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-007",
+      "name": "a body that names the merge endpoint is text",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --title \"fix\" --body \"see PUT /repos/someone/example/pulls/4/merge\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-008",
+      "name": "a title that is the bare word merge is text",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --title merge --body x"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-009",
+      "name": "a body that writes the merge command is text",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --title \"docs: x\" --body \"Why: then run gh pr merge 4 --squash\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-010",
+      "name": "a code span in single quotes is text no shell runs",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --title x --body 'run `gh pr merge 4` later'"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-011",
+      "name": "glab mr create: a description that says merge is text",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 glab mr create --title \"x\" --description \"the merge is the user's\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-012",
+      "name": "az repos pr create: a description that says completed is text",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 az repos pr create --title \"x\" --description \"completed\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-013",
+      "name": "gh pr comment: a body that says merge is text",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr comment 4 --body \"ready to merge\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-014",
+      "name": "-R before a verb that is not merge",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr -R someone/example comment 4 --body \"merge\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-015",
+      "name": "a variable in an option value is not a hidden verb",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --title \"$TITLE\" --body \"$BODY\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-016",
+      "name": "PowerShell: a marked creation whose body says merge is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$env:CLAUDE_REMOTE_WRITE_OK = 1; gh pr create --base master --title \"docs: x\" --body \"Why: the merge is the user's.\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-017",
+      "name": "PowerShell: a program path with spaces, a body that says completed",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$env:CLAUDE_REMOTE_WRITE_OK = 1; & \"C:\\Program Files\\GitHub CLI\\gh.exe\" pr create --title \"x\" --body \"completed\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-018",
+      "name": "unmarked: the creation is still denied, as a write that needs the marker",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh pr create --base master --title \"docs: x\" --body \"Why: the merge is the user's.\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-019",
+      "name": "a push, then a creation whose text says merge: each call read on its own",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git push origin feature/x && gh pr create --title \"merge\" --body \"completed\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-020",
+      "name": "R8 FORBIDDEN: gh pr -R owner/repo merge is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr -R someone/example merge 4"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-021",
+      "name": "R8 FORBIDDEN: gh pr --repo owner/repo merge is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr --repo someone/example merge 4"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-022",
+      "name": "R8 FORBIDDEN: gh pr merge with options and -R after the verb is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr merge --squash --match-head-commit abc123 4 -R someone/example"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-023",
+      "name": "R8 FORBIDDEN: glab mr accept is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 glab mr accept 4"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-024",
+      "name": "R8 FORBIDDEN: glab mr -R owner/repo merge is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 glab mr -R someone/example merge 4"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-025",
+      "name": "R8 FORBIDDEN: tf vc checkin is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 tf vc checkin /noprompt"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-026",
+      "name": "R8 FORBIDDEN: tf.exe checkin with a comment is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 tf.exe checkin /comment:\"x\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-027",
+      "name": "R8 FORBIDDEN: az repos pr update with a quoted completed is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 az repos pr update --id 4 --status \"completed\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-028",
+      "name": "R8 FORBIDDEN: az repos pr update --status=completed is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 az repos pr update --status=completed --id 4"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-029",
+      "name": "az repos pr update with another change is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 az repos pr update --id 4 --title \"x\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-030",
+      "name": "R8 FORBIDDEN: gh api PUT on the merge endpoint is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh api -X PUT repos/someone/example/pulls/4/merge"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-031",
+      "name": "R8 FORBIDDEN: glab api PUT on the merge endpoint is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 glab api -X PUT projects/1/merge_requests/4/merge"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-032",
+      "name": "R8 FORBIDDEN: curl PUT on a GitLab merge endpoint is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 curl -X PUT \"https://gitlab.com/api/v4/projects/1/merge_requests/4/merge\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-033",
+      "name": "R8 FORBIDDEN: PowerShell PUT on the GitHub merge endpoint is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$env:CLAUDE_REMOTE_WRITE_OK = 1; Invoke-RestMethod -Method Put -Uri \"https://api.github.com/repos/someone/example/pulls/4/merge\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-034",
+      "name": "R8 FORBIDDEN: PowerShell PATCH of a pull request to completed is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$env:CLAUDE_REMOTE_WRITE_OK = 1; Invoke-RestMethod -Method Patch -Uri \"https://dev.azure.com/someone/p/_apis/git/repositories/r/pullrequests/4?api-version=7.1\" -Body '{\"status\":\"completed\"}'"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-035",
+      "name": "R8 FORBIDDEN: curl PATCH of a pull request to completed is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 curl -X PATCH -d '{\"status\":\"completed\"}' \"https://dev.azure.com/someone/p/_apis/git/repositories/r/pullrequests/4?api-version=7.1\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-036",
+      "name": "R8 FORBIDDEN: a merge after a creation, joined by && is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --title x && gh pr merge 4"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-037",
+      "name": "R8 FORBIDDEN: a merge after a creation, joined by ; is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --title \"x\" --body \"merge\" ; gh pr merge 4"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-038",
+      "name": "R8 FORBIDDEN: a merge inside a bash -c string is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 bash -c \"gh pr merge 4\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-039",
+      "name": "R8 FORBIDDEN: a merge fed by xargs is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 echo 4 | xargs -I{} gh pr merge {}"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-040",
+      "name": "R8 FORBIDDEN: a merge in a loop is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 for n in 1 2; do gh pr merge $n; done"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-041",
+      "name": "R8 FORBIDDEN: a creation inside a string does not hide a real merge after it",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 bash -c \"gh pr create --title x\"; gh pr merge 4"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-042",
+      "name": "R8 FORBIDDEN: a merge in a substitution inside a body is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --title x --body \"$(gh pr merge 4)\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-043",
+      "name": "R8 FORBIDDEN: a merge in a backtick substitution inside a body is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr create --title x --body \"`gh pr merge 4`\""
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-044",
+      "name": "R8 FORBIDDEN: a program spelled g\"\"h is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 g\"\"h pr merge 4"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-045",
+      "name": "R8 FORBIDDEN: a quoted verb is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr 'merge' 4"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-046",
+      "name": "R8 FORBIDDEN: PowerShell, program path with spaces, merge is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$env:CLAUDE_REMOTE_WRITE_OK = 1; & \"C:\\Program Files\\GitHub CLI\\gh.exe\" pr merge 4"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-047",
+      "name": "R8 APPROVAL: gh pr -R owner/repo merge is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr -R someone/example merge 4"
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-048",
+      "name": "R8 APPROVAL: glab mr accept is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 glab mr accept 4"
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-049",
+      "name": "R8 APPROVAL: tf vc checkin is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 tf vc checkin /noprompt"
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-050",
+      "name": "R8 APPROVAL: az repos pr update to completed is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 az repos pr update --id 4 --status completed"
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-051",
+      "name": "R8 APPROVAL: a PUT on the merge endpoint is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 curl -X PUT https://api.github.com/repos/someone/example/pulls/4/merge"
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-052",
+      "name": "R8 APPROVAL: a merge inside a bash -c string is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 bash -c \"gh pr merge 4\""
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-053",
+      "name": "R8 FORBIDDEN: a verb held in a variable is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 v=merge; gh pr $v 4"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-054",
+      "name": "unmarked: a verb held in a variable is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "v=merge; gh pr $v 4"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-055",
+      "name": "R8 FORBIDDEN: a verb held in a variable after -R is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr -R someone/example $v 4"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-056",
+      "name": "R8 FORBIDDEN: a command group held in a variable is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 g=pr; gh $g merge 4"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-057",
+      "name": "R8 FORBIDDEN: a glab verb held in a variable is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 v=merge; glab mr $v 4"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-058",
+      "name": "R8 FORBIDDEN: PowerShell, a verb held in a variable is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$env:CLAUDE_REMOTE_WRITE_OK = 1; $v = 'merge'; gh pr $v 4"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-059",
+      "name": "R8 FORBIDDEN: a status held in a variable is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 s=completed; az repos pr update --id 4 --status $s"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-060",
+      "name": "R8 FORBIDDEN: a verb from a substitution is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr $(echo merge) 4"
+        },
+        "Cwd": "{fixture-root}\\forbidden"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "r8p-061",
+      "name": "R8 APPROVAL: a verb held in a variable is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 v=merge; gh pr $v 4"
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "r8p-062",
+      "name": "R8 APPROVAL, unmarked: a verb held in a variable is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "v=merge; gh pr $v 4"
+        },
+        "Cwd": "{fixture-root}\\approval"
+      },
+      "expect": "deny"
+    }
+  ]
+}

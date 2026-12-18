@@ -1,0 +1,4983 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "tools",
+  "layer": "core",
+  "source": "written 2026-12-10 for slice (a) of the guard hardening design (point 2: the app's own tools by profile, the two browsers by target), from the tables of 2026-12-10; generic names only. Projects: refuse (app_tools unset), refuse-set (app_tools \"refuse\"), bytarget (app_tools \"by-target\"), both mapping opaque servers to every app profile, and override (by-target, app servers mapped read-only, app:ui and to a pack); the fixture root itself is outside any Project.",
+  "fixtures": [
+    {
+      "path": "refuse/.agentic/project.json",
+      "content": "{\"project\":{\"id\":\"r\"},\"packs\":[\"azure-devops\"],\"mcp_servers\":{\"opaque\":\"app:publish\",\"Pub-Mixed\":\"APP:Publish\",\"ui-x\":\"app:ui\",\"sess-x\":\"app:sessions\",\"out-x\":\"app:sessions-out\",\"loose-x\":\"app:guard-loosening\",\"sched-x\":\"app:schedule\",\"pane-x\":\"app:browser-pane\",\"chrome-x\":\"app:chrome\",\"desk-x\":\"app:desktop\",\"ide\":\"app:terminal\"}}\n"
+    },
+    {
+      "path": "refuse-set/.agentic/project.json",
+      "content": "{\"project\":{\"id\":\"s\"},\"app_tools\":\"refuse\"}\n"
+    },
+    {
+      "path": "bytarget/.agentic/project.json",
+      "content": "{\"project\":{\"id\":\"b\"},\"packs\":[\"azure-devops\"],\"mcp_servers\":{\"opaque\":\"app:publish\",\"Pub-Mixed\":\"APP:Publish\",\"ui-x\":\"app:ui\",\"sess-x\":\"app:sessions\",\"out-x\":\"app:sessions-out\",\"loose-x\":\"app:guard-loosening\",\"sched-x\":\"app:schedule\",\"pane-x\":\"app:browser-pane\",\"chrome-x\":\"app:chrome\",\"desk-x\":\"app:desktop\",\"ide\":\"app:terminal\"},\"app_tools\":\"by-target\"}\n"
+    },
+    {
+      "path": "override/.agentic/project.json",
+      "content": "{\"project\":{\"id\":\"o\"},\"app_tools\":\"by-target\",\"mcp_servers\":{\"ccd_settings\":\"read-only\",\"Claude_Browser\":\"app:ui\",\"ccd_session_mgmt\":\"github\"}}\n"
+    },
+    {
+      "path": "a.txt",
+      "content": "a\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "at-001",
+      "name": "app_tools unset (refuse): ccd_turn.update_plan (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_turn__update_plan",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-002",
+      "name": "by-target: ccd_turn.update_plan (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_turn__update_plan",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-003",
+      "name": "app_tools unset (refuse): ccd_turn.wrap_up (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_turn__wrap_up",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-004",
+      "name": "by-target: ccd_turn.wrap_up (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_turn__wrap_up",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-005",
+      "name": "app_tools unset (refuse): ccd_view.show_pane (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_view__show_pane",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-006",
+      "name": "by-target: ccd_view.show_pane (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_view__show_pane",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-007",
+      "name": "app_tools unset (refuse): ccd_window.get_window_layout (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_window__get_window_layout",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-008",
+      "name": "by-target: ccd_window.get_window_layout (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_window__get_window_layout",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-009",
+      "name": "app_tools unset (refuse): ccd_sidebar.list_groups (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_sidebar__list_groups",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-010",
+      "name": "by-target: ccd_sidebar.list_groups (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_sidebar__list_groups",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-011",
+      "name": "app_tools unset (refuse): ccd_sidebar.set_pinned (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_sidebar__set_pinned",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-012",
+      "name": "by-target: ccd_sidebar.set_pinned (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_sidebar__set_pinned",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-013",
+      "name": "app_tools unset (refuse): ccd_session.mark_chapter (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__mark_chapter",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-014",
+      "name": "by-target: ccd_session.mark_chapter (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__mark_chapter",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-015",
+      "name": "app_tools unset (refuse): ccd_session.read_widget_context (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__read_widget_context",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-016",
+      "name": "by-target: ccd_session.read_widget_context (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__read_widget_context",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-017",
+      "name": "app_tools unset (refuse): ccd_pr.get_status (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_pr__get_status",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-018",
+      "name": "by-target: ccd_pr.get_status (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_pr__get_status",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-019",
+      "name": "app_tools unset (refuse): ccd_pr.bind_pr (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_pr__bind_pr",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-020",
+      "name": "by-target: ccd_pr.bind_pr (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_pr__bind_pr",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-021",
+      "name": "app_tools unset (refuse): ccd_settings.get_settings (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_settings__get_settings",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-022",
+      "name": "by-target: ccd_settings.get_settings (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_settings__get_settings",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-023",
+      "name": "app_tools unset (refuse): ccd_connectors.session_connectors_status (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_connectors__session_connectors_status",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-024",
+      "name": "by-target: ccd_connectors.session_connectors_status (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_connectors__session_connectors_status",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-025",
+      "name": "app_tools unset (refuse): visualize.show_widget (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__visualize__show_widget",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-026",
+      "name": "by-target: visualize.show_widget (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__visualize__show_widget",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-027",
+      "name": "app_tools unset (refuse): visualize.read_me (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__visualize__read_me",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-028",
+      "name": "by-target: visualize.read_me (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__visualize__read_me",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-029",
+      "name": "outside any Project: ccd_turn.update_plan (ui): passes, the default mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_turn__update_plan",
+        "In": {},
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-030",
+      "name": "app_tools \"refuse\" set: ccd_view.close_pane (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_view__close_pane",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse-set"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-031",
+      "name": "app_tools unset (refuse): an app server and tool written in another case: matched ignoring case (ui), passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__CCD_Turn__Update_Plan",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-032",
+      "name": "app_tools unset (refuse): ccd_session.dismiss_task (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__dismiss_task",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-033",
+      "name": "by-target: ccd_session.dismiss_task (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__dismiss_task",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-034",
+      "name": "app_tools unset (refuse): ccd_session.list_start_targets (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__list_start_targets",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-035",
+      "name": "by-target: ccd_session.list_start_targets (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__list_start_targets",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-036",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.list_sessions (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__list_sessions",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-037",
+      "name": "by-target: ccd_session_mgmt.list_sessions (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__list_sessions",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-038",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.send_message (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__send_message",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-039",
+      "name": "by-target: ccd_session_mgmt.send_message (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__send_message",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-040",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.stop_session (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__stop_session",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-041",
+      "name": "by-target: ccd_session_mgmt.stop_session (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__stop_session",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-042",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.set_session_model (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__set_session_model",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-043",
+      "name": "by-target: ccd_session_mgmt.set_session_model (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__set_session_model",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-044",
+      "name": "app_tools unset (refuse): ccd_session.hand_off_to_session (sessions-out): refused by default, asked when opted in",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__hand_off_to_session",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-045",
+      "name": "by-target: ccd_session.hand_off_to_session (sessions-out): refused by default, asked when opted in",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__hand_off_to_session",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-046",
+      "name": "app_tools unset (refuse): ccd_session.move_to_cloud (sessions-out): refused by default, asked when opted in",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__move_to_cloud",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-047",
+      "name": "by-target: ccd_session.move_to_cloud (sessions-out): refused by default, asked when opted in",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__move_to_cloud",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-048",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.clear_session (sessions-out): refused by default, asked when opted in",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__clear_session",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-049",
+      "name": "by-target: ccd_session_mgmt.clear_session (sessions-out): refused by default, asked when opted in",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__clear_session",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-050",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.delete_session (sessions-out): refused by default, asked when opted in",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__delete_session",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-051",
+      "name": "by-target: ccd_session_mgmt.delete_session (sessions-out): refused by default, asked when opted in",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__delete_session",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-052",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.detach_session (sessions-out): refused by default, asked when opted in",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__detach_session",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-053",
+      "name": "by-target: ccd_session_mgmt.detach_session (sessions-out): refused by default, asked when opted in",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__detach_session",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-054",
+      "name": "app_tools \"refuse\" set: ccd_session.move_to_cloud (sessions-out): refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__move_to_cloud",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse-set"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-055",
+      "name": "outside any Project: ccd_session.hand_off_to_session (sessions-out): refused, the default mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__hand_off_to_session",
+        "In": {},
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-056",
+      "name": "app_tools unset (refuse): start_session in this folder (no place named): sessions, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-057",
+      "name": "by-target: start_session in this folder (no place named): sessions, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-058",
+      "name": "app_tools unset (refuse): start_session with target local: sessions, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "target": "local"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-059",
+      "name": "by-target: start_session with target local: sessions, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "target": "local"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-060",
+      "name": "app_tools unset (refuse): start_session with an empty target and cwd: sessions, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "target": "",
+          "cwd": ""
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-061",
+      "name": "by-target: start_session with an empty target and cwd: sessions, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "target": "",
+          "cwd": ""
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-062",
+      "name": "app_tools unset (refuse): start_session in the cloud: sessions-out",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "target": "cloud"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-063",
+      "name": "by-target: start_session in the cloud: sessions-out",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "target": "cloud"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-064",
+      "name": "app_tools unset (refuse): start_session on an SSH host: sessions-out",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "target": "ssh",
+          "host": "example"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-065",
+      "name": "by-target: start_session on an SSH host: sessions-out",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "target": "ssh",
+          "host": "example"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-066",
+      "name": "app_tools unset (refuse): start_session in another folder (cwd): sessions-out",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "cwd": "C:\\work\\example"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-067",
+      "name": "by-target: start_session in another folder (cwd): sessions-out",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "cwd": "C:\\work\\example"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-068",
+      "name": "app_tools unset (refuse): start_session with a preset: sessions-out",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "preset": "example"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-069",
+      "name": "by-target: start_session with a preset: sessions-out",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "preset": "example"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-070",
+      "name": "app_tools unset (refuse): start_session with an environment: sessions-out",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "target": "cloud",
+          "environment": "example"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-071",
+      "name": "by-target: start_session with an environment: sessions-out",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "target": "cloud",
+          "environment": "example"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-072",
+      "name": "by-target: start_session with a repository: sessions-out, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "repository": "someone/example"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-073",
+      "name": "by-target: start_session with target LOCAL: the local target ignoring case, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "target": "LOCAL"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-074",
+      "name": "by-target: start_session with a Cwd key in another case: read as cwd (fail closed), asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "Cwd": "C:\\work\\example"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-075",
+      "name": "by-target: start_session with a target that is not a string: sessions-out (fail closed), asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "target": 5
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-076",
+      "name": "by-target: start_session with an input that is not an object: sessions-out (fail closed), asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": "x",
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-077",
+      "name": "app_tools unset (refuse): start_session with a host and no target: sessions-out, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "host": "example"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-078",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.set_session_permission_mode (guard-loosening): refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__set_session_permission_mode",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-079",
+      "name": "by-target: ccd_session_mgmt.set_session_permission_mode (guard-loosening): refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__set_session_permission_mode",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-080",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.set_remote_control (guard-loosening): refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__set_remote_control",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-081",
+      "name": "by-target: ccd_session_mgmt.set_remote_control (guard-loosening): refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__set_remote_control",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-082",
+      "name": "app_tools unset (refuse): ccd_pr.set_auto_merge (guard-loosening): refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_pr__set_auto_merge",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-083",
+      "name": "by-target: ccd_pr.set_auto_merge (guard-loosening): refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_pr__set_auto_merge",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-084",
+      "name": "app_tools unset (refuse): ccd_settings.set_setting (guard-loosening): refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_settings__set_setting",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-085",
+      "name": "by-target: ccd_settings.set_setting (guard-loosening): refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_settings__set_setting",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-086",
+      "name": "app_tools unset (refuse): ccd_connectors.set_session_connector_enabled (guard-loosening): refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_connectors__set_session_connector_enabled",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-087",
+      "name": "by-target: ccd_connectors.set_session_connector_enabled (guard-loosening): refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_connectors__set_session_connector_enabled",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-088",
+      "name": "app_tools unset (refuse): ccd_directory.change_directory (guard-loosening): refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_directory__change_directory",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-089",
+      "name": "by-target: ccd_directory.change_directory (guard-loosening): refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_directory__change_directory",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-090",
+      "name": "app_tools unset (refuse): ccd_directory.request_directory (guard-loosening): refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_directory__request_directory",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-091",
+      "name": "by-target: ccd_directory.request_directory (guard-loosening): refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_directory__request_directory",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-092",
+      "name": "app_tools unset (refuse): ccd_host.reveal_path (desktop): refused by default, asked when opted in",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_host__reveal_path",
+        "In": {
+          "path": "C:\\x"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-093",
+      "name": "by-target: ccd_host.reveal_path (desktop): refused by default, asked when opted in",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_host__reveal_path",
+        "In": {
+          "path": "C:\\x"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-094",
+      "name": "app_tools unset (refuse): ccd_host.clean_up_worktrees (desktop)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_host__clean_up_worktrees",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-095",
+      "name": "by-target: ccd_host.clean_up_worktrees (desktop)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_host__clean_up_worktrees",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-096",
+      "name": "app_tools unset (refuse): computer-use, any tool (desktop)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__computer-use__screenshot",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-097",
+      "name": "by-target: computer-use, any tool (desktop)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__computer-use__screenshot",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-098",
+      "name": "by-target: computer-use, another tool (every tool, desktop): asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__computer-use__left_click",
+        "In": {
+          "coordinate": [
+            1,
+            2
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-099",
+      "name": "app_tools unset (refuse): claude-artifacts.publish_version (publish)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-artifacts__publish_version",
+        "In": {
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-100",
+      "name": "by-target: claude-artifacts.publish_version (publish)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-artifacts__publish_version",
+        "In": {
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-101",
+      "name": "app_tools unset (refuse): claude-artifacts.read_artifact (publish: reads a remote service too)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-artifacts__read_artifact",
+        "In": {
+          "slug": "x"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-102",
+      "name": "by-target: claude-artifacts.read_artifact (publish: reads a remote service too)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-artifacts__read_artifact",
+        "In": {
+          "slug": "x"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-103",
+      "name": "by-target: claude-artifacts, a tool not yet known (every tool, publish): asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-artifacts__a_future_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-104",
+      "name": "app_tools unset (refuse): mcp-registry (publish)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__mcp-registry__search_mcp_registry",
+        "In": {
+          "keywords": [
+            "x"
+          ]
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-105",
+      "name": "by-target: mcp-registry (publish)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__mcp-registry__search_mcp_registry",
+        "In": {
+          "keywords": [
+            "x"
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-106",
+      "name": "app_tools unset (refuse): scheduled-tasks.list_scheduled_tasks (schedule, read)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__scheduled-tasks__list_scheduled_tasks",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-107",
+      "name": "by-target: scheduled-tasks.list_scheduled_tasks (schedule, read)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__scheduled-tasks__list_scheduled_tasks",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-108",
+      "name": "app_tools unset (refuse): scheduled-tasks.list_task_runs (schedule, read)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__scheduled-tasks__list_task_runs",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-109",
+      "name": "by-target: scheduled-tasks.list_task_runs (schedule, read)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__scheduled-tasks__list_task_runs",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-110",
+      "name": "app_tools unset (refuse): scheduled-tasks.create_scheduled_task (schedule, change)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__scheduled-tasks__create_scheduled_task",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-111",
+      "name": "by-target: scheduled-tasks.create_scheduled_task (schedule, change)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__scheduled-tasks__create_scheduled_task",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-112",
+      "name": "app_tools unset (refuse): scheduled-tasks.update_scheduled_task (schedule, change)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__scheduled-tasks__update_scheduled_task",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-113",
+      "name": "by-target: scheduled-tasks.update_scheduled_task (schedule, change)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__scheduled-tasks__update_scheduled_task",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-114",
+      "name": "app_tools unset (refuse): scheduled-tasks.delete_scheduled_task (schedule, change)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__scheduled-tasks__delete_scheduled_task",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-115",
+      "name": "by-target: scheduled-tasks.delete_scheduled_task (schedule, change)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__scheduled-tasks__delete_scheduled_task",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-116",
+      "name": "app_tools unset (refuse): scheduled-tasks.run_scheduled_task (schedule, change)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__scheduled-tasks__run_scheduled_task",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-117",
+      "name": "by-target: scheduled-tasks.run_scheduled_task (schedule, change)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__scheduled-tasks__run_scheduled_task",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-118",
+      "name": "app_tools unset (refuse): ccd_settings.reset_everything: an app tool the table does not list, refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_settings__reset_everything",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-119",
+      "name": "by-target: ccd_settings.reset_everything: an app tool the table does not list, refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_settings__reset_everything",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-120",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.share_session: an app tool the table does not list, refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__share_session",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-121",
+      "name": "by-target: ccd_session_mgmt.share_session: an app tool the table does not list, refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__share_session",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-122",
+      "name": "app_tools unset (refuse): ccd_session.start_session_x: an app tool the table does not list, refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session_x",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-123",
+      "name": "by-target: ccd_session.start_session_x: an app tool the table does not list, refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session_x",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-124",
+      "name": "app_tools unset (refuse): visualize.publish_widget: an app tool the table does not list, refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__visualize__publish_widget",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-125",
+      "name": "by-target: visualize.publish_widget: an app tool the table does not list, refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__visualize__publish_widget",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-126",
+      "name": "app_tools unset (refuse): scheduled-tasks.pause_all: an app tool the table does not list, refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__scheduled-tasks__pause_all",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-127",
+      "name": "by-target: scheduled-tasks.pause_all: an app tool the table does not list, refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__scheduled-tasks__pause_all",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-128",
+      "name": "app_tools unset (refuse): ccd_host.run_program: an app tool the table does not list, refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_host__run_program",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-129",
+      "name": "by-target: ccd_host.run_program: an app tool the table does not list, refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_host__run_program",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-130",
+      "name": "app_tools unset (refuse): Claude_Browser.frobnicate: an app tool the table does not list, refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__frobnicate",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-131",
+      "name": "by-target: Claude_Browser.frobnicate: an app tool the table does not list, refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__frobnicate",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-132",
+      "name": "app_tools unset (refuse): claude-in-chrome.frobnicate: an app tool the table does not list, refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__frobnicate",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-133",
+      "name": "by-target: claude-in-chrome.frobnicate: an app tool the table does not list, refused in every mode",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__frobnicate",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-134",
+      "name": "by-target: the pane's tabs_create on Chrome: not a Chrome tool, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__tabs_create",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-135",
+      "name": "by-target: Chrome's tabs_create_mcp on the pane: not a pane tool, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__tabs_create_mcp",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-136",
+      "name": "by-target: preview_start_x on the pane: matched exactly, never by prefix, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__preview_start_x",
+        "In": {
+          "name": "web"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-137",
+      "name": "app_tools unset (refuse): run_in_terminal with a read: judged as a shell command, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {
+          "command": "git status --short"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-138",
+      "name": "app_tools unset (refuse): run_in_terminal with a push: judged as a shell command, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {
+          "command": "git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-139",
+      "name": "app_tools unset (refuse): run_in_terminal with no command: the command is unread, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-140",
+      "name": "app_tools unset (refuse): open_terminal_tab with no command: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__open_terminal_tab",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-141",
+      "name": "app_tools unset (refuse): read_terminal: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__read_terminal",
+        "In": {
+          "lines": 20
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-142",
+      "name": "by-target: run_in_terminal with a read: judged as a shell command, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {
+          "command": "git status --short"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-143",
+      "name": "by-target: run_in_terminal with a push: judged as a shell command, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {
+          "command": "git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-144",
+      "name": "by-target: run_in_terminal with no command: the command is unread, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-145",
+      "name": "by-target: open_terminal_tab with no command: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__open_terminal_tab",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-146",
+      "name": "by-target: read_terminal: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__read_terminal",
+        "In": {
+          "lines": 20
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-147",
+      "name": "by-target: run_in_terminal with the key Command: not read as the command, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {
+          "Command": "git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-148",
+      "name": "by-target: run_in_terminal with an empty command: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {
+          "command": ""
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-149",
+      "name": "by-target: run_in_terminal with a number command: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {
+          "command": 5
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-150",
+      "name": "by-target: run_in_terminal with an input that is not an object: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": "git push",
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-151",
+      "name": "by-target: open_terminal_tab with a command that is not a string: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__open_terminal_tab",
+        "In": {
+          "command": 5
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-152",
+      "name": "by-target: open_terminal_tab with a push command: judged as a shell command, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__open_terminal_tab",
+        "In": {
+          "command": "git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-153",
+      "name": "by-target: list_terminal_tabs: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__list_terminal_tabs",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-154",
+      "name": "by-target: stop_terminal_tab: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__stop_terminal_tab",
+        "In": {
+          "tab_id": "1"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-155",
+      "name": "outside any Project: run_in_terminal with a read: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {
+          "command": "git status --short"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-156",
+      "name": "app_tools unset (refuse): Claude_Browser.navigate: a browser is refused whatever the tool",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://localhost:5173/"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-157",
+      "name": "app_tools unset (refuse): Claude_Browser.get_page_text: a browser is refused whatever the tool",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__get_page_text",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-158",
+      "name": "app_tools unset (refuse): Claude_Browser.preview_start: a browser is refused whatever the tool",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__preview_start",
+        "In": {
+          "name": "web"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-159",
+      "name": "app_tools unset (refuse): claude-in-chrome.read_page: a browser is refused whatever the tool",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__read_page",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-160",
+      "name": "app_tools unset (refuse): claude-in-chrome.navigate: a browser is refused whatever the tool",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__navigate",
+        "In": {
+          "url": "http://localhost/"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-161",
+      "name": "app_tools \"refuse\" set: the pane's read_page: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__read_page",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse-set"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-162",
+      "name": "outside any Project: Chrome's get_page_text: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__get_page_text",
+        "In": {},
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-163",
+      "name": "by-target: navigate to http://LOCALHOST:5173/: a local host, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://LOCALHOST:5173/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-164",
+      "name": "by-target: navigate to http://localhost./: a local host, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://localhost./"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-165",
+      "name": "by-target: navigate to http://[::1]:8080/: a local host, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://[::1]:8080/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-166",
+      "name": "by-target: navigate to http://127.1/: a local host, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://127.1/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-167",
+      "name": "by-target: navigate to http://[::ffff:127.0.0.1]/: a local host, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://[::ffff:127.0.0.1]/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-168",
+      "name": "by-target: navigate to https://localhost/: a local host, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "https://localhost/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-169",
+      "name": "by-target: navigate to http://foo.localhost/: a local host, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://foo.localhost/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-170",
+      "name": "by-target: navigate to http://app.test/: a local host, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://app.test/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-171",
+      "name": "by-target: navigate to http://127.0.0.2:3000/x?y=1: a local host, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://127.0.0.2:3000/x?y=1"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-172",
+      "name": "by-target: navigate to http://APP.TEST./: a local host, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://APP.TEST./"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-173",
+      "name": "by-target: navigate to \"http://someone@localhost/\": not a local http(s) target, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://someone@localhost/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-174",
+      "name": "by-target: navigate to \"file:///C:/x\": not a local http(s) target, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "file:///C:/x"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-175",
+      "name": "by-target: navigate to \"https://example.com/\": not a local http(s) target, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "https://example.com/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-176",
+      "name": "by-target: navigate to \"not a url\": not a local http(s) target, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "not a url"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-177",
+      "name": "by-target: navigate to \"localhost:5173\": not a local http(s) target, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "localhost:5173"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-178",
+      "name": "by-target: navigate to \"http://localhost.evil.example/\": not a local http(s) target, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://localhost.evil.example/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-179",
+      "name": "by-target: navigate to \"http://example.test.evil.com/\": not a local http(s) target, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://example.test.evil.com/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-180",
+      "name": "by-target: navigate to \"http://xlocalhost/\": not a local http(s) target, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://xlocalhost/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-181",
+      "name": "by-target: navigate to \"http://test/\": not a local http(s) target, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://test/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-182",
+      "name": "by-target: navigate to \"ftp://localhost/\": not a local http(s) target, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "ftp://localhost/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-183",
+      "name": "by-target: navigate to \"http://10.0.0.1/\": not a local http(s) target, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://10.0.0.1/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-184",
+      "name": "by-target: navigate to \"http://[::2]/\": not a local http(s) target, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://[::2]/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-185",
+      "name": "by-target: navigate to \"http://localhost../\": not a local http(s) target, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://localhost../"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-186",
+      "name": "by-target: navigate to \"\": not a local http(s) target, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": ""
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-187",
+      "name": "by-target: navigate to \"//localhost/\": not a local http(s) target, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "//localhost/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-188",
+      "name": "by-target: navigate back: target unknown, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "back"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-189",
+      "name": "by-target: navigate forward: target unknown, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "forward"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-190",
+      "name": "by-target: navigate with no url: target unread, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-191",
+      "name": "by-target: navigate with a url that is not a string: asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": 5
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-192",
+      "name": "by-target: navigate with the key URL only: url unread, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "URL": "https://example.com/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-193",
+      "name": "by-target: Chrome navigate to a local host: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__navigate",
+        "In": {
+          "url": "http://localhost:5173/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-194",
+      "name": "by-target: Chrome navigate to a remote host: asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__navigate",
+        "In": {
+          "url": "https://example.com/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-195",
+      "name": "by-target: Chrome navigate back: asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__navigate",
+        "In": {
+          "url": "back"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-196",
+      "name": "by-target: preview_start by name: passes (launch.json is a guard file)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__preview_start",
+        "In": {
+          "name": "web"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-197",
+      "name": "by-target: preview_start with a local url: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__preview_start",
+        "In": {
+          "url": "http://localhost:3000"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-198",
+      "name": "by-target: preview_start with a remote url: asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__preview_start",
+        "In": {
+          "url": "https://example.com/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-199",
+      "name": "by-target: preview_start with a name and a remote url: the url is judged, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__preview_start",
+        "In": {
+          "name": "web",
+          "url": "https://example.com/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-200",
+      "name": "by-target: preview_start with neither name nor url: asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__preview_start",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-201",
+      "name": "by-target: the pane's tabs_create with no url (a blank tab): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__tabs_create",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-202",
+      "name": "by-target: the pane's tabs_create with a remote url: asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__tabs_create",
+        "In": {
+          "url": "https://example.com/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-203",
+      "name": "by-target: Chrome's tabs_create_mcp with no url: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__tabs_create_mcp",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-204",
+      "name": "by-target: Chrome's tabs_create_mcp with a remote url: asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__tabs_create_mcp",
+        "In": {
+          "url": "https://example.com/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-205",
+      "name": "by-target: Chrome's tabs_create_mcp with a url that is not a string: asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__tabs_create_mcp",
+        "In": {
+          "url": 5
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-206",
+      "name": "by-target: the pane's javascript_tool: asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__javascript_tool",
+        "In": {
+          "action": "javascript_exec",
+          "text": "1"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-207",
+      "name": "by-target: Chrome's javascript_tool: asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__javascript_tool",
+        "In": {
+          "action": "javascript_exec",
+          "text": "1"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-208",
+      "name": "by-target: the pane's get_page_text (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__get_page_text",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-209",
+      "name": "by-target: the pane's read_page (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__read_page",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-210",
+      "name": "by-target: the pane's find (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__find",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-211",
+      "name": "by-target: the pane's read_console_messages (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__read_console_messages",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-212",
+      "name": "by-target: the pane's read_network_requests (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__read_network_requests",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-213",
+      "name": "by-target: the pane's tabs_context (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__tabs_context",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-214",
+      "name": "by-target: the pane's preview_list (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__preview_list",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-215",
+      "name": "by-target: the pane's preview_logs (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__preview_logs",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-216",
+      "name": "by-target: the pane's tabs_close (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__tabs_close",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-217",
+      "name": "by-target: the pane's tabs_select (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__tabs_select",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-218",
+      "name": "by-target: the pane's preview_stop (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__preview_stop",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-219",
+      "name": "by-target: Chrome's get_page_text (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__get_page_text",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-220",
+      "name": "by-target: Chrome's read_page (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__read_page",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-221",
+      "name": "by-target: Chrome's find (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__find",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-222",
+      "name": "by-target: Chrome's read_console_messages (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__read_console_messages",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-223",
+      "name": "by-target: Chrome's read_network_requests (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__read_network_requests",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-224",
+      "name": "by-target: Chrome's tabs_context_mcp (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__tabs_context_mcp",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-225",
+      "name": "by-target: Chrome's list_connected_browsers (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__list_connected_browsers",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-226",
+      "name": "by-target: Chrome's tabs_close_mcp (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__tabs_close_mcp",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-227",
+      "name": "by-target: Chrome's select_browser (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__select_browser",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-228",
+      "name": "by-target: Chrome's switch_browser (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__switch_browser",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-229",
+      "name": "by-target: Chrome's computer screenshot (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__computer",
+        "In": {
+          "action": "screenshot",
+          "tabId": 1
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-230",
+      "name": "by-target: Chrome's computer zoom (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__computer",
+        "In": {
+          "action": "zoom",
+          "tabId": 1
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-231",
+      "name": "by-target: Chrome's computer scroll (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__computer",
+        "In": {
+          "action": "scroll",
+          "tabId": 1
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-232",
+      "name": "by-target: Chrome's computer scroll_to (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__computer",
+        "In": {
+          "action": "scroll_to",
+          "tabId": 1
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-233",
+      "name": "by-target: Chrome's computer hover (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__computer",
+        "In": {
+          "action": "hover",
+          "tabId": 1
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-234",
+      "name": "by-target: Chrome's computer wait (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__computer",
+        "In": {
+          "action": "wait",
+          "tabId": 1
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-235",
+      "name": "by-target: the pane's computer screenshot (read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__computer",
+        "In": {
+          "action": "screenshot"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-236",
+      "name": "by-target: the pane's computer left_click (act): passes in the pane",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__computer",
+        "In": {
+          "action": "left_click"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-237",
+      "name": "by-target: Chrome's computer left_click (act): asked in Chrome",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__computer",
+        "In": {
+          "action": "left_click",
+          "tabId": 1
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-238",
+      "name": "by-target: the pane's computer type (act): passes in the pane",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__computer",
+        "In": {
+          "action": "type"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-239",
+      "name": "by-target: Chrome's computer type (act): asked in Chrome",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__computer",
+        "In": {
+          "action": "type",
+          "tabId": 1
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-240",
+      "name": "by-target: the pane's computer key (act): passes in the pane",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__computer",
+        "In": {
+          "action": "key"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-241",
+      "name": "by-target: Chrome's computer key (act): asked in Chrome",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__computer",
+        "In": {
+          "action": "key",
+          "tabId": 1
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-242",
+      "name": "by-target: the pane's computer left_click_drag (act): passes in the pane",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__computer",
+        "In": {
+          "action": "left_click_drag"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-243",
+      "name": "by-target: Chrome's computer left_click_drag (act): asked in Chrome",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__computer",
+        "In": {
+          "action": "left_click_drag",
+          "tabId": 1
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-244",
+      "name": "by-target: the pane's computer double_click (act): passes in the pane",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__computer",
+        "In": {
+          "action": "double_click"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-245",
+      "name": "by-target: Chrome's computer double_click (act): asked in Chrome",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__computer",
+        "In": {
+          "action": "double_click",
+          "tabId": 1
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-246",
+      "name": "by-target: Chrome's computer with no action: an act, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__computer",
+        "In": {
+          "tabId": 1
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-247",
+      "name": "by-target: Chrome's computer SCREENSHOT: an action in another case is not a known read, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__computer",
+        "In": {
+          "action": "SCREENSHOT",
+          "tabId": 1
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-248",
+      "name": "by-target: the pane's form_input (act): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__form_input",
+        "In": {
+          "ref": "ref_1",
+          "value": "x"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-249",
+      "name": "by-target: the pane's resize_window (act): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__resize_window",
+        "In": {
+          "preset": "mobile"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-250",
+      "name": "by-target: Chrome's form_input (act): asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__form_input",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-251",
+      "name": "by-target: Chrome's resize_window (act): asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__resize_window",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-252",
+      "name": "by-target: Chrome's gif_creator (act): asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__gif_creator",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-253",
+      "name": "by-target: Chrome's upload_image (act): asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__upload_image",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-254",
+      "name": "by-target: Chrome's file_upload (act): asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__file_upload",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-255",
+      "name": "by-target: a batch with a local and a remote navigate: the strictest, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {
+          "actions": [
+            {
+              "name": "navigate",
+              "input": {
+                "url": "http://localhost:5173/"
+              }
+            },
+            {
+              "name": "navigate",
+              "input": {
+                "url": "https://example.com/"
+              }
+            }
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-256",
+      "name": "by-target: a pane batch: local navigate, click, read: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {
+          "actions": [
+            {
+              "name": "navigate",
+              "input": {
+                "url": "http://localhost:5173/"
+              }
+            },
+            {
+              "name": "computer",
+              "input": {
+                "action": "left_click"
+              }
+            },
+            {
+              "name": "read_page",
+              "input": {}
+            }
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-257",
+      "name": "by-target: a Chrome batch with a click: asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__browser_batch",
+        "In": {
+          "actions": [
+            {
+              "name": "computer",
+              "input": {
+                "action": "screenshot",
+                "tabId": 1
+              }
+            },
+            {
+              "name": "computer",
+              "input": {
+                "action": "left_click",
+                "tabId": 1
+              }
+            }
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-258",
+      "name": "by-target: a Chrome batch of reads: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__browser_batch",
+        "In": {
+          "actions": [
+            {
+              "name": "computer",
+              "input": {
+                "action": "screenshot",
+                "tabId": 1
+              }
+            },
+            {
+              "name": "get_page_text",
+              "input": {
+                "tabId": 1
+              }
+            }
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-259",
+      "name": "by-target: a batch with javascript_tool: asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {
+          "actions": [
+            {
+              "name": "javascript_tool",
+              "input": {
+                "text": "1"
+              }
+            }
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-260",
+      "name": "by-target: a batch with navigate back: asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {
+          "actions": [
+            {
+              "name": "navigate",
+              "input": {
+                "url": "back"
+              }
+            }
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-261",
+      "name": "by-target: a batch with an unknown tool: refused, deny wins over ask",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {
+          "actions": [
+            {
+              "name": "navigate",
+              "input": {
+                "url": "https://example.com/"
+              }
+            },
+            {
+              "name": "frobnicate",
+              "input": {}
+            }
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-262",
+      "name": "by-target: a pane batch naming a Chrome tool: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {
+          "actions": [
+            {
+              "name": "tabs_create_mcp",
+              "input": {}
+            }
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-263",
+      "name": "by-target: a Chrome batch naming a pane tool: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__claude-in-chrome__browser_batch",
+        "In": {
+          "actions": [
+            {
+              "name": "preview_start",
+              "input": {
+                "name": "web"
+              }
+            }
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-264",
+      "name": "by-target: a batch item named with its full MCP name: not a tool name, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {
+          "actions": [
+            {
+              "name": "mcp__Claude_Browser__navigate",
+              "input": {
+                "url": "http://localhost/"
+              }
+            }
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-265",
+      "name": "by-target: a batch item naming another app server's tool: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {
+          "actions": [
+            {
+              "name": "set_setting",
+              "input": {}
+            }
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-266",
+      "name": "by-target: a batch item whose input is not an object: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {
+          "actions": [
+            {
+              "name": "navigate",
+              "input": "http://localhost/"
+            }
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-267",
+      "name": "by-target: a batch item with no name: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {
+          "actions": [
+            {
+              "input": {
+                "url": "http://localhost/"
+              }
+            }
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-268",
+      "name": "by-target: a batch item with no input (a read): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {
+          "actions": [
+            {
+              "name": "read_page"
+            }
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-269",
+      "name": "by-target: a batch item that is not an object: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {
+          "actions": [
+            "navigate"
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-270",
+      "name": "by-target: a batch with no actions: unread, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-271",
+      "name": "by-target: a batch whose actions is not an array: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {
+          "actions": "navigate"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-272",
+      "name": "by-target: an empty batch: nothing done, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {
+          "actions": []
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-273",
+      "name": "by-target: a nested batch with a remote navigate: read recursively, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {
+          "actions": [
+            {
+              "name": "browser_batch",
+              "input": {
+                "actions": [
+                  {
+                    "name": "navigate",
+                    "input": {
+                      "url": "https://example.com/"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-274",
+      "name": "by-target: batches nested four deep, a local navigate: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {
+          "actions": [
+            {
+              "name": "browser_batch",
+              "input": {
+                "actions": [
+                  {
+                    "name": "browser_batch",
+                    "input": {
+                      "actions": [
+                        {
+                          "name": "browser_batch",
+                          "input": {
+                            "actions": [
+                              {
+                                "name": "navigate",
+                                "input": {
+                                  "url": "http://localhost/"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-275",
+      "name": "by-target: batches nested five deep: beyond the bound, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {
+          "actions": [
+            {
+              "name": "browser_batch",
+              "input": {
+                "actions": [
+                  {
+                    "name": "browser_batch",
+                    "input": {
+                      "actions": [
+                        {
+                          "name": "browser_batch",
+                          "input": {
+                            "actions": [
+                              {
+                                "name": "browser_batch",
+                                "input": {
+                                  "actions": [
+                                    {
+                                      "name": "navigate",
+                                      "input": {
+                                        "url": "http://localhost/"
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-276",
+      "name": "by-target: batch item names in another case: matched ignoring case, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {
+          "actions": [
+            {
+              "name": "BROWSER_BATCH",
+              "input": {
+                "actions": [
+                  {
+                    "name": "Navigate",
+                    "input": {
+                      "url": "https://example.com/"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-277",
+      "name": "app_tools unset (refuse): a server mapped app:ui",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ui-x__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-278",
+      "name": "by-target: a server mapped app:ui",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ui-x__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-279",
+      "name": "app_tools unset (refuse): a server mapped app:sessions",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__sess-x__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-280",
+      "name": "by-target: a server mapped app:sessions",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__sess-x__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-281",
+      "name": "app_tools unset (refuse): a server mapped app:sessions-out",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__out-x__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-282",
+      "name": "by-target: a server mapped app:sessions-out",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__out-x__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-283",
+      "name": "app_tools unset (refuse): a server mapped app:guard-loosening",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__loose-x__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-284",
+      "name": "by-target: a server mapped app:guard-loosening",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__loose-x__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-285",
+      "name": "app_tools unset (refuse): a server mapped app:publish",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__opaque__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-286",
+      "name": "by-target: a server mapped app:publish",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__opaque__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-287",
+      "name": "app_tools unset (refuse): a server mapped APP:Publish (mixed case)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Pub-Mixed__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-288",
+      "name": "by-target: a server mapped APP:Publish (mixed case)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Pub-Mixed__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-289",
+      "name": "app_tools unset (refuse): a server mapped app:desktop",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__desk-x__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-290",
+      "name": "by-target: a server mapped app:desktop",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__desk-x__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-291",
+      "name": "app_tools unset (refuse): a server mapped app:schedule (every tool a change)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__sched-x__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-292",
+      "name": "by-target: a server mapped app:schedule (every tool a change)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__sched-x__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-293",
+      "name": "app_tools unset (refuse): a server mapped app:browser-pane (the browser rules need the known tool names)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__pane-x__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-294",
+      "name": "by-target: a server mapped app:browser-pane (the browser rules need the known tool names)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__pane-x__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-295",
+      "name": "app_tools unset (refuse): a server mapped app:chrome",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__chrome-x__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-296",
+      "name": "by-target: a server mapped app:chrome",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__chrome-x__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-297",
+      "name": "app_tools unset (refuse): a server mapped app:terminal (refused whole)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ide__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-298",
+      "name": "by-target: a server mapped app:terminal (refused whole)",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ide__any_tool",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-299",
+      "name": "by-target: a server mapped app:schedule, a read-named tool: still a change, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__sched-x__list_things",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-300",
+      "name": "by-target: a server mapped app:browser-pane, a read-named tool: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__pane-x__get_page_text",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-301",
+      "name": "by-target: a server mapped app:chrome, a local navigate: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__chrome-x__navigate",
+        "In": {
+          "url": "http://localhost/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-302",
+      "name": "by-target: a server mapped app:terminal, run_in_terminal: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ide__run_in_terminal",
+        "In": {
+          "command": "git status"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-303",
+      "name": "by-target, app servers mapped by the Project: ccd_settings mapped read-only: the app table still judges it, set_setting refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_settings__set_setting",
+        "In": {},
+        "Cwd": "{fixture-root}\\override"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-304",
+      "name": "by-target, app servers mapped by the Project: ccd_settings mapped read-only: get_settings (ui) passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_settings__get_settings",
+        "In": {},
+        "Cwd": "{fixture-root}\\override"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-305",
+      "name": "by-target, app servers mapped by the Project: Claude_Browser mapped app:ui: still judged as the pane, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "https://example.com/"
+        },
+        "Cwd": "{fixture-root}\\override"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-306",
+      "name": "by-target, app servers mapped by the Project: ccd_session_mgmt mapped to a pack: the app table still judges it, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__set_session_permission_mode",
+        "In": {},
+        "Cwd": "{fixture-root}\\override"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-307",
+      "name": "by-target, app servers mapped by the Project: ccd_session_mgmt mapped to a pack not enabled: the app table judges it, list_sessions passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__list_sessions",
+        "In": {},
+        "Cwd": "{fixture-root}\\override"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-308",
+      "name": "by-target: navigate to \"http://0.0.0.0/\": 0.0.0.0 is not loopback, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://0.0.0.0/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-309",
+      "name": "by-target: navigate to \"http://[::]/\": [::] is not loopback, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://[::]/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-310",
+      "name": "by-target: navigate to \"http://2130706433/\": decimal 127.0.0.1, loopback once Uri normalises it, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://2130706433/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-311",
+      "name": "by-target: navigate to \"http:/\\\\someone@localhost/\": a backslash and user information, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http:/\\someone@localhost/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-312",
+      "name": "by-target: navigate to \"http://local\\thost/\": a tab inside the authority, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__navigate",
+        "In": {
+          "url": "http://local\thost/"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-313",
+      "name": "by-target: a pane batch with an unlisted item then a remote navigate: the strictest, denied",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__Claude_Browser__browser_batch",
+        "In": {
+          "actions": [
+            {
+              "name": "frobnicate",
+              "input": {}
+            },
+            {
+              "name": "navigate",
+              "input": {
+                "url": "https://example.com/"
+              }
+            }
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-314",
+      "name": "app_tools unset (refuse): start_session with an environment: sessions-out, denied",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "environment": "staging"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-315",
+      "name": "app_tools unset (refuse): ccd_view.get_layout (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_view__get_layout",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-316",
+      "name": "app_tools unset (refuse): ccd_view.set_transcript_view (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_view__set_transcript_view",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-317",
+      "name": "app_tools unset (refuse): ccd_window.open_session_in (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_window__open_session_in",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-318",
+      "name": "app_tools unset (refuse): ccd_window.close_split (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_window__close_split",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-319",
+      "name": "app_tools unset (refuse): ccd_window.set_sidebar_collapsed (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_window__set_sidebar_collapsed",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-320",
+      "name": "app_tools unset (refuse): ccd_sidebar.create_group (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_sidebar__create_group",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-321",
+      "name": "app_tools unset (refuse): ccd_sidebar.create_section (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_sidebar__create_section",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-322",
+      "name": "app_tools unset (refuse): ccd_sidebar.delete_group (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_sidebar__delete_group",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-323",
+      "name": "app_tools unset (refuse): ccd_sidebar.delete_section (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_sidebar__delete_section",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-324",
+      "name": "app_tools unset (refuse): ccd_sidebar.list_sections (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_sidebar__list_sections",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-325",
+      "name": "app_tools unset (refuse): ccd_sidebar.mark_completed (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_sidebar__mark_completed",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-326",
+      "name": "app_tools unset (refuse): ccd_sidebar.move_sessions (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_sidebar__move_sessions",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-327",
+      "name": "app_tools unset (refuse): ccd_sidebar.rename_group (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_sidebar__rename_group",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-328",
+      "name": "app_tools unset (refuse): ccd_sidebar.rename_section (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_sidebar__rename_section",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-329",
+      "name": "app_tools unset (refuse): ccd_sidebar.set_unread (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_sidebar__set_unread",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-330",
+      "name": "app_tools unset (refuse): ccd_sidebar.set_view (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_sidebar__set_view",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-331",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.get_session (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__get_session",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-332",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.list_events (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__list_events",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-333",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.search_session_transcripts (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__search_session_transcripts",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-334",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.get_usage (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__get_usage",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-335",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.archive_session (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__archive_session",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-336",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.unarchive_session (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__unarchive_session",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-337",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.set_session_title (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__set_session_title",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-338",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.export_transcript (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__export_transcript",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-339",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.set_session_effort (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__set_session_effort",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-340",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.set_session_fast_mode (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__set_session_fast_mode",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-341",
+      "name": "app_tools unset (refuse): ccd_session_mgmt.set_session_output_style (sessions): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session_mgmt__set_session_output_style",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-342",
+      "name": "app_tools unset (refuse): ccd_pr.unbind_pr (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_pr__unbind_pr",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-343",
+      "name": "app_tools unset (refuse): ccd_pr.set_monitor (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_pr__set_monitor",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-344",
+      "name": "app_tools unset (refuse): ccd_connectors.reconnect_session_connector (ui): passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_connectors__reconnect_session_connector",
+        "In": {},
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-345",
+      "name": "by-target: ccd_host.open_in_editor (desktop): asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_host__open_in_editor",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-346",
+      "name": "by-target: ccd_host.get_storage_usage (desktop): asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_host__get_storage_usage",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-347",
+      "name": "by-target: ccd_host.request_keep_awake (desktop): asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_host__request_keep_awake",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-348",
+      "name": "by-target: ccd_host.discard_kept_worktree (desktop): asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_host__discard_kept_worktree",
+        "In": {},
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-349",
+      "name": "app_tools unset (refuse): Agent with no isolation: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Agent",
+        "In": {
+          "description": "d",
+          "prompt": "p",
+          "subagent_type": "general-purpose"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-350",
+      "name": "app_tools unset (refuse): Agent with isolation worktree: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Agent",
+        "In": {
+          "description": "d",
+          "prompt": "p",
+          "subagent_type": "general-purpose",
+          "isolation": "worktree"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-351",
+      "name": "by-target: Agent with isolation worktree: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Agent",
+        "In": {
+          "description": "d",
+          "prompt": "p",
+          "subagent_type": "general-purpose",
+          "isolation": "worktree"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-352",
+      "name": "app_tools unset (refuse): Agent with isolation null: passes like an absent one",
+      "kind": "call",
+      "input": {
+        "Tool": "Agent",
+        "In": {
+          "description": "d",
+          "prompt": "p",
+          "subagent_type": "general-purpose",
+          "isolation": null
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-353",
+      "name": "app_tools unset (refuse): Agent with isolation remote: sessions-out, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Agent",
+        "In": {
+          "description": "d",
+          "prompt": "p",
+          "subagent_type": "general-purpose",
+          "isolation": "remote"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-354",
+      "name": "by-target: Agent with isolation remote: sessions-out, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Agent",
+        "In": {
+          "description": "d",
+          "prompt": "p",
+          "subagent_type": "general-purpose",
+          "isolation": "remote"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-355",
+      "name": "app_tools unset (refuse): Agent with an isolation that is a number: sessions-out (fail closed), refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Agent",
+        "In": {
+          "description": "d",
+          "prompt": "p",
+          "subagent_type": "general-purpose",
+          "isolation": 1
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-356",
+      "name": "by-target: Agent with isolation REMOTE: sessions-out, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Agent",
+        "In": {
+          "description": "d",
+          "prompt": "p",
+          "subagent_type": "general-purpose",
+          "isolation": "REMOTE"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-357",
+      "name": "app_tools unset (refuse): Agent with isolation WORKTREE: only the exact value passes, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Agent",
+        "In": {
+          "description": "d",
+          "prompt": "p",
+          "subagent_type": "general-purpose",
+          "isolation": "WORKTREE"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-358",
+      "name": "app_tools unset (refuse): Agent with the key Isolation in another case set to remote: read as isolation (fail closed), refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Agent",
+        "In": {
+          "description": "d",
+          "prompt": "p",
+          "subagent_type": "general-purpose",
+          "Isolation": "remote"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-359",
+      "name": "app_tools unset (refuse): Task (the old name) with isolation remote: sessions-out, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Task",
+        "In": {
+          "description": "d",
+          "prompt": "p",
+          "subagent_type": "general-purpose",
+          "isolation": "remote"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-360",
+      "name": "by-target: Task (the old name) with isolation remote: sessions-out, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Task",
+        "In": {
+          "description": "d",
+          "prompt": "p",
+          "subagent_type": "general-purpose",
+          "isolation": "remote"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-361",
+      "name": "outside any Project: Agent with isolation remote: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Agent",
+        "In": {
+          "description": "d",
+          "prompt": "p",
+          "subagent_type": "general-purpose",
+          "isolation": "remote"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-362",
+      "name": "app_tools unset (refuse): run_in_terminal with cwd the session folder in forward slashes and a trailing one: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {
+          "command": "git status --short",
+          "cwd": "{fixture-root}/refuse/"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-363",
+      "name": "by-target: open_terminal_tab with cwd the session folder in another case and a trailing separator: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__open_terminal_tab",
+        "In": {
+          "cwd": "{fixture-root}\\BYTARGET\\"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-364",
+      "name": "app_tools unset (refuse): run_in_terminal with an empty cwd: passes as before",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {
+          "command": "git status --short",
+          "cwd": ""
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-365",
+      "name": "app_tools unset (refuse): run_in_terminal with no cwd: passes as before",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {
+          "command": "git status --short"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-366",
+      "name": "app_tools unset (refuse): run_in_terminal with cwd another Project: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {
+          "command": "git status --short",
+          "cwd": "{fixture-root}\\bytarget"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-367",
+      "name": "by-target: open_terminal_tab with cwd the parent folder: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__open_terminal_tab",
+        "In": {
+          "cwd": "{fixture-root}"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-368",
+      "name": "app_tools unset (refuse): run_in_terminal with cwd ..: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {
+          "command": "git status --short",
+          "cwd": ".."
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-369",
+      "name": "by-target: open_terminal_tab with a relative cwd .. inside the folder path: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__open_terminal_tab",
+        "In": {
+          "cwd": "{fixture-root}\\bytarget\\..\\refuse"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-370",
+      "name": "app_tools unset (refuse): run_in_terminal with a cwd that is a number: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {
+          "command": "git status --short",
+          "cwd": 1
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-371",
+      "name": "by-target: open_terminal_tab with a cwd that is an array: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__open_terminal_tab",
+        "In": {
+          "cwd": [
+            "{fixture-root}\\bytarget"
+          ]
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-372",
+      "name": "by-target: open_terminal_tab with a null cwd: not a string, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__open_terminal_tab",
+        "In": {
+          "cwd": null
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-373",
+      "name": "outside any Project: run_in_terminal with cwd a Project folder: refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {
+          "command": "git status --short",
+          "cwd": "{fixture-root}\\refuse"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-374",
+      "name": "app_tools unset (refuse): start_session with every harmless key: sessions, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "background": true,
+          "context": "c",
+          "initiation": "user_asked",
+          "name": "n",
+          "model": "m",
+          "effort": "high",
+          "use_worktree": true,
+          "branch_name": "b",
+          "source_branch": "master",
+          "permission_mode": "default",
+          "proposal_id": "x1",
+          "wake_when_done": true,
+          "target": "local"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-375",
+      "name": "app_tools unset (refuse): start_session with a harmless key in another case (Title): sessions, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "Title": "t",
+          "prompt": "p"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-376",
+      "name": "app_tools unset (refuse): start_session with an unknown key: sessions-out, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "workspace": "w"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-377",
+      "name": "by-target: start_session with an unknown key: sessions-out, asked",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "workspace": "w"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "at-378",
+      "name": "app_tools unset (refuse): start_session with an unknown key set to null: sessions-out, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__ccd_session__start_session",
+        "In": {
+          "title": "t",
+          "prompt": "p",
+          "initiation": "user_asked",
+          "region": null
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-379",
+      "name": "app_tools unset (refuse): run_in_terminal with the key CWD naming another folder: read as cwd (fail closed), refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__run_in_terminal",
+        "In": {
+          "command": "git status --short",
+          "CWD": "{fixture-root}\\bytarget"
+        },
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-380",
+      "name": "by-target: open_terminal_tab with cwd the session folder and Cwd another folder: every variant read, refused",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__open_terminal_tab",
+        "In": {
+          "cwd": "{fixture-root}\\bytarget",
+          "Cwd": "{fixture-root}"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-381",
+      "name": "by-target: open_terminal_tab with the key Cwd naming the session folder: passes",
+      "kind": "call",
+      "input": {
+        "Tool": "mcp__terminal__open_terminal_tab",
+        "In": {
+          "Cwd": "{fixture-root}\\bytarget"
+        },
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "at-382",
+      "name": "app_tools unset (refuse): Agent with an input that is not an object: sessions-out (fail closed), refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Agent",
+        "In": "x",
+        "Cwd": "{fixture-root}\\refuse"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "at-383",
+      "name": "by-target: Task with an input that is not an object: sessions-out (fail closed), asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Task",
+        "In": [
+          "x"
+        ],
+        "Cwd": "{fixture-root}\\bytarget"
+      },
+      "expect": "ask"
+    }
+  ]
+}

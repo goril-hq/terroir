@@ -1,0 +1,58 @@
+using System.Text.Json;
+
+namespace Apdlc.Core.Hooks;
+
+/// <summary>A Claude Code hook payload, as the curl shim posts it (ADR 0005, 0011).</summary>
+public sealed class HookPayload
+{
+    private HookPayload(JsonElement root, string hookEvent)
+    {
+        Root = root;
+        HookEvent = hookEvent;
+        SessionId = Text(root, "session_id");
+        ToolName = Text(root, "tool_name");
+        Cwd = Text(root, "cwd");
+        ToolInput = root.TryGetProperty("tool_input", out var input) && input.ValueKind == JsonValueKind.Object ? input : default;
+    }
+
+    public JsonElement Root { get; }
+
+    /// <summary>The event the hook was registered for (taken from the URL, the payload may omit it).</summary>
+    public string HookEvent { get; }
+
+    public string SessionId { get; }
+
+    public string ToolName { get; }
+
+    public string Cwd { get; }
+
+    public JsonElement ToolInput { get; }
+
+    /// <summary>The raw payload text; secret-leak rules search all of it (input and response).</summary>
+    public string RawText { get; private init; } = "";
+
+    /// <summary>
+    /// A tool that runs a shell command: Bash, PowerShell, Monitor (it runs its <c>command</c> input and
+    /// watches the output), or a tool of the app's terminal server that runs its <c>command</c> input
+    /// (ToolTables). Judged as a shell command, so a push sent through it is seen like any other. Every
+    /// rule picks the shell as PowerShell for the PowerShell tool and bash for the rest, so Monitor and
+    /// the terminal tools are read as bash, as the terminal tools were before.
+    /// </summary>
+    public bool IsShellTool => ToolName is "Bash" or "PowerShell" or "Monitor" || IsTerminalTool;
+
+    // Only the servers the table lists as terminal servers: a tool named like a terminal on another
+    // server is not a shell tool (core.tools refuses an unmapped server).
+    private bool IsTerminalTool =>
+        Rules.McpTool.Split(ToolName) is var (server, tool) && Rules.ToolTables.IsTerminal(server, tool) && Input("command") != "";
+
+    public static HookPayload Parse(string json, string hookEvent)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return new HookPayload(doc.RootElement.Clone(), hookEvent) { RawText = json };
+    }
+
+    public string Input(string name) => ToolInput.ValueKind == JsonValueKind.Object ? Text(ToolInput, name) : "";
+
+    private static string Text(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+}

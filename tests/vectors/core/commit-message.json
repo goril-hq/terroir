@@ -1,0 +1,254 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "commit-message",
+  "layer": "core",
+  "source": "origin project harness test-guard-mock-switches.ps1, extracted 2026-11-28, anonymised",
+  "fixtures": [
+    {
+      "path": "{temp}\\commit-msg.txt",
+      "content": "fix(x): a message from a file \u2014 with a dash\n\nRefs: #5432\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "cm-001",
+      "name": "HMI commit with an inline card",
+      "kind": "message",
+      "input": {
+        "Kind": "card",
+        "Cmd": "git commit -m \"feat(production): #4605 resolve the recipe per jig\""
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-002",
+      "name": "HMI commit with a Refs trailer in a heredoc",
+      "kind": "message",
+      "input": {
+        "Kind": "card",
+        "Cmd": "git commit -m \"$(cat <<'EOF'\nfix(pads): reset the views at each jig\n\nRefs: #5432\nEOF\n)\""
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-003",
+      "name": "HMI commit without a card",
+      "kind": "message",
+      "input": {
+        "Kind": "card",
+        "Cmd": "git commit -m \"fix(pads): reset the views at each jig\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-004",
+      "name": "two -m, the card in the second",
+      "kind": "message",
+      "input": {
+        "Kind": "card",
+        "Cmd": "git commit -m \"fix(pads): reset the views\" -m \"Refs: #5432\""
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-005",
+      "name": ".claude commit without a card",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "git add -- README.md && git commit -q -m \"Parallel guard: docs commits name their paths\""
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-006",
+      "name": "em dash in a -m, any repository",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "git commit -m \"Guard \u2014 docs commits\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-007",
+      "name": "em dash in a heredoc message",
+      "kind": "message",
+      "input": {
+        "Kind": "card",
+        "Cmd": "git commit -F - <<'EOF'\nfix(x): #5432 a \u2014 b\nEOF"
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-008",
+      "name": "em dash in a PowerShell here-string",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "git commit -m @'\nGuard \u2014 docs\n'@"
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-009",
+      "name": "em dash in a -F file",
+      "kind": "message",
+      "input": {
+        "Kind": "card",
+        "Cmd": "git commit -F \"{temp}\\commit-msg.txt\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-010",
+      "name": "Co-Authored-By trailer",
+      "kind": "message",
+      "input": {
+        "Kind": "card",
+        "Cmd": "git commit -m \"$(cat <<'EOF'\nfeat(x): #4605 y\n\nCo-Authored-By: Claude <noreply@anthropic.com>\nEOF\n)\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-011",
+      "name": "Generated with Claude line",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "git commit -m \"x\" -m \"Generated with [Claude Code](https://claude.com/claude-code)\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-012",
+      "name": "--no-edit carries no message",
+      "kind": "message",
+      "input": {
+        "Kind": "card",
+        "Cmd": "git commit --amend --no-edit"
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-013",
+      "name": "a fixup carries no message",
+      "kind": "message",
+      "input": {
+        "Kind": "card",
+        "Cmd": "git commit --fixup=abc1234"
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-014",
+      "name": "an en dash is fine",
+      "kind": "message",
+      "input": {
+        "Kind": "card",
+        "Cmd": "git commit -m \"fix(x): #4605 pages 1\u20133\""
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-015",
+      "name": "a heredoc note in the same command is not the message",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "cat >> notes.md <<'EOF'\na \u2014 b\nEOF\ngit commit -m \"notes\""
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-016",
+      "name": "stage: plain commit",
+      "kind": "stage",
+      "input": {
+        "Cmd": "git commit -m x"
+      },
+      "expect": 1
+    },
+    {
+      "id": "cm-017",
+      "name": "stage: after cd and &&",
+      "kind": "stage",
+      "input": {
+        "Cmd": "cd /d/x && git -C docs commit -m x -- a"
+      },
+      "expect": 1
+    },
+    {
+      "id": "cm-018",
+      "name": "stage: a quoted string that only mentions a commit",
+      "kind": "stage",
+      "input": {
+        "Cmd": "foreach ($c in 'git commit -m x && git commit -m y') { $c }"
+      },
+      "expect": 0
+    },
+    {
+      "id": "cm-019",
+      "name": "stage: a heredoc that only mentions a commit",
+      "kind": "stage",
+      "input": {
+        "Cmd": "cat > n.md <<'EOF'\nthen git commit -m x\nEOF"
+      },
+      "expect": 0
+    },
+    {
+      "id": "cm-020",
+      "name": "stage: a grep for commit",
+      "kind": "stage",
+      "input": {
+        "Cmd": "grep -n 'git commit' README.md"
+      },
+      "expect": 0
+    },
+    {
+      "id": "cm-021",
+      "name": "stage: a pwsh -Command body",
+      "kind": "stage",
+      "input": {
+        "Cmd": "pwsh -Command \"git commit -m x\""
+      },
+      "expect": 1
+    },
+    {
+      "id": "cm-022",
+      "name": "e2e: em dash in a -m",
+      "kind": "e2e",
+      "input": {
+        "Cmd": "git commit -m \"Guard \u2014 docs\""
+      },
+      "expect": 2
+    },
+    {
+      "id": "cm-023",
+      "name": "e2e: accented message, no em dash",
+      "kind": "e2e",
+      "input": {
+        "Cmd": "git commit -m \"Crit\u00e8res appliqu\u00e9s\""
+      },
+      "expect": 0
+    },
+    {
+      "id": "cm-024",
+      "name": "e2e: Co-Authored-By",
+      "kind": "e2e",
+      "input": {
+        "Cmd": "git commit -m x -m \"Co-Authored-By: Claude <noreply@anthropic.com>\""
+      },
+      "expect": 2
+    },
+    {
+      "id": "cm-025",
+      "name": "e2e: not a commit",
+      "kind": "e2e",
+      "input": {
+        "Cmd": "git status --short"
+      },
+      "expect": 0
+    }
+  ]
+}

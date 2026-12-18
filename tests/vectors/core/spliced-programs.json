@@ -1,0 +1,295 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "remote-writes, self-protection",
+  "layer": "core",
+  "source": "written 2026-12-10 for guard hardening slice (b): a PowerShell backtick inside the program name. PowerShell drops a backtick before a letter that is not an escape letter, so g`it, `git, g`it.exe and &(\"g`it\") run git, and both core.remote-writes and core.self-protection judge them as the plain spelling. A backtick before t makes a tab (gi`t is gi<TAB>, not git): checked on PowerShell 7.5 and Windows PowerShell 5.1. A backtick before e is ESC on PowerShell 7 but e on 5.1, so git.`exe counts as git (fail closed). Generic remote and paths only.",
+  "fixtures": [],
+  "vectors": [
+    {
+      "id": "spp-001",
+      "name": "plain git push (control)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "spp-002",
+      "name": "backtick before i in the program name",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "g`it push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "spp-003",
+      "name": "backtick before the program name",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "`git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "spp-004",
+      "name": "backtick before i, with .exe",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "g`it.exe push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "spp-005",
+      "name": "backtick before .exe",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "g`it`.exe push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "spp-006",
+      "name": "backtick before e of .exe (Windows PowerShell 5.1 runs git)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "git.`exe push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "spp-007",
+      "name": "two backticks before g and i",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "`g`it push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "spp-008",
+      "name": "call operator on a double-quoted spliced name",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "& \"g`it\" push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "spp-009",
+      "name": "call operator on a parenthesised spliced name",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "&(\"g`it\") push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "spp-010",
+      "name": "call operator on a parenthesised plain name (control)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "&(\"git\") push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "spp-011",
+      "name": "backtick before t makes a tab: gi<TAB> is not git",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "gi`t push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "spp-012",
+      "name": "backticks before i and t: gi<TAB> is not git",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "g`i`t push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "spp-013",
+      "name": "single-quoted spliced name keeps its backtick: not git, a program the guard does not know, so judged at the call site as git with the arguments of a push (ruling D-a, 2026-12-16)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "& 'g`it' push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "spp-014",
+      "name": "spliced git config sets core.sshCommand",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "g`it config core.sshCommand evil"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "spp-015",
+      "name": "spliced git -c sets core.sshCommand",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "g`it -c core.sshCommand=x log"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "spp-016",
+      "name": "parenthesised spliced git -c sets core.sshCommand",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "&(\"g`it\") -c core.sshCommand=x log"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "spp-017",
+      "name": "backtick before the program name, git config core.hooksPath",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "`git config core.hooksPath x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "spp-018",
+      "name": "gi<TAB> clone -c is not git",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "g`i`t clone -c core.sshCommand=x https://example.com/someone/example"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "spp-019",
+      "name": "spliced git status passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "g`it status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "spp-020",
+      "name": "spliced git push in printed text passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Write-Output \"g`it push origin HEAD\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "spp-021",
+      "name": "backtick before an upper-case T is no tab",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "gi`T push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "spp-022",
+      "name": "backticks before upper-case I and T",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "g`I`T push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    }
+  ]
+}

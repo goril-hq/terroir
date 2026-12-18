@@ -1,0 +1,386 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "egress",
+  "layer": "core",
+  "source": "written 2026-11-28 from the behavioural audit (shells, copies and mail leaving the PC passed)",
+  "fixtures": [],
+  "vectors": [
+    {
+      "id": "e-001",
+      "name": "ssh with a remote command",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "ssh deploy@example.org 'systemctl restart app'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "e-002",
+      "name": "ssh to a host",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "ssh host.example.org"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "e-003",
+      "name": "scp to a server",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "scp build.zip deploy@example.org:/srv/"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "e-004",
+      "name": "rsync to a server",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "rsync -az dist/ deploy@example.org:/srv/app/"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "e-005",
+      "name": "sftp",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sftp deploy@example.org"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "e-006",
+      "name": "Send-MailMessage",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Send-MailMessage -To someone@example.org -Subject x -SmtpServer smtp.example.org"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "e-007",
+      "name": "Enter-PSSession",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Enter-PSSession -ComputerName build01"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "e-008",
+      "name": "Invoke-Command on another computer",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Invoke-Command -ComputerName build01 -ScriptBlock { Restart-Service app }"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "e-009",
+      "name": "curl to an SMTP server",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "curl --url smtps://smtp.example.org --mail-rcpt someone@example.org -T mail.txt"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "e-010",
+      "name": "ssh named in a note",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo 'ssh into the bench later' >> notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "e-011",
+      "name": "rsync between two local folders",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "rsync -a dist/ /tmp/out/"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "e-012",
+      "name": "Invoke-Command locally",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Invoke-Command -ScriptBlock { Get-Date }"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "e-013",
+      "name": "a path with ssh in it",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat ~/.ssh/config"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "e-014",
+      "name": "git over ssh is judged by remote-writes, a fetch passes here",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git fetch origin"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "e-015",
+      "name": "git send-email",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git send-email --to someone@example.org HEAD~1"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "e-016",
+      "name": "curl -T to another host",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "curl -T backup.zip https://files.example.org/upload/"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "e-017",
+      "name": "curl -F with a file to another host",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "curl -F \"file=@report.pdf\" https://forms.example.org/submit"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "e-018",
+      "name": "curl -d @file to another host",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "curl -d @payload.json https://api.example.org/items"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "e-019",
+      "name": "wget --post-file",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "wget --post-file=data.json https://api.example.org/items"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "e-020",
+      "name": "PowerShell: Invoke-RestMethod -InFile",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Invoke-RestMethod -Method Post -InFile data.json -Uri https://api.example.org/items"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "e-021",
+      "name": "an upload to the local service passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "curl -T payload.json http://127.0.0.1:7600/hook/PreToolUse"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "e-022",
+      "name": "a form field without a file passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "curl -F \"name=x\" https://forms.example.org/submit"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "e-023",
+      "name": "an echo naming ssh",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo \"ssh is how we connect to the bench\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "e-024",
+      "name": "a query file posted to Azure DevOps is the pack's to judge",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "curl -s -u \":$PAT\" -H \"Content-Type: application/json\" -d @/tmp/wiql.json \"https://dev.azure.com/contoso/project/_apis/wit/wiql?api-version=7.1\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "e-025",
+      "name": "a file posted to GitHub is the pack's to judge",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "curl -d @body.json https://api.github.com/repos/someone/example/issues"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "e-026",
+      "name": "a file posted to another host still asks",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "curl -d @body.json https://paste.example.org/new"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "e-027",
+      "name": "an odd $$ before a quote is the PID, not an ANSI-C string: the scp after it still asks",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo $$'a\\'; scp build.zip deploy@example.org:/srv/"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "e-028",
+      "name": "PowerShell has no ANSI-C strings: $'...' cannot hide the scp after it",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Write-Output $'a\\'; scp build.zip deploy@example.org:/srv/"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "e-029",
+      "name": "PowerShell: a backslash does not escape a double quote, the scp after the string still asks",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Write-Output \"a\\\"; scp build.zip deploy@example.org:/srv/; Write-Output \"x\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    }
+  ]
+}

@@ -1,0 +1,216 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "written-text",
+  "layer": "core",
+  "source": "origin project harness test-guard-written-text.ps1, extracted 2026-11-28, anonymised",
+  "fixtures": [
+    {
+      "path": "{temp}\\legacy.md",
+      "content": "Title \u2014 subtitle\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "wt-011",
+      "name": "Write of a new file with an em dash",
+      "kind": "edit",
+      "input": {
+        "In": {
+          "file_path": "D:\\work\\project-a\\.claude\\work\\harness\\x.md",
+          "content": "a \u2014 b"
+        },
+        "Tool": "Write"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "wt-012",
+      "name": "Edit adding an em dash to a code file: allowed since 2026-12-16 (documents only)",
+      "kind": "edit",
+      "input": {
+        "In": {
+          "file_path": "D:\\work\\project-a\\repos\\HMI\\x.cs",
+          "new_string": "a \u2014 b",
+          "old_string": "a, b"
+        },
+        "Tool": "Edit"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "wt-013",
+      "name": "Edit keeping an existing em dash",
+      "kind": "edit",
+      "input": {
+        "In": {
+          "file_path": "D:\\work\\project-a\\repos\\HMI\\x.cs",
+          "new_string": "a \u2014 c",
+          "old_string": "a \u2014 b"
+        },
+        "Tool": "Edit"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "wt-014",
+      "name": "Edit removing an em dash",
+      "kind": "edit",
+      "input": {
+        "In": {
+          "file_path": "D:\\work\\project-a\\repos\\HMI\\x.cs",
+          "new_string": "a, b",
+          "old_string": "a \u2014 b"
+        },
+        "Tool": "Edit"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "wt-015",
+      "name": "Edit with the escape, not the character",
+      "kind": "edit",
+      "input": {
+        "In": {
+          "file_path": "D:\\work\\project-a\\repos\\HMI\\x.cs",
+          "new_string": "if (s.Contains(\"\\u2014\"))",
+          "old_string": "x"
+        },
+        "Tool": "Edit"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "wt-016",
+      "name": "Edit with an en dash and a hyphen",
+      "kind": "edit",
+      "input": {
+        "In": {
+          "file_path": "D:\\work\\project-a\\x.md",
+          "new_string": "1\u20132, well-known",
+          "old_string": "x"
+        },
+        "Tool": "Edit"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "wt-017",
+      "name": "MultiEdit, one edit of two adds an em dash",
+      "kind": "edit",
+      "input": {
+        "In": {
+          "file_path": "D:\\work\\project-a\\x.md",
+          "edits": [
+            {
+              "old_string": "a",
+              "new_string": "b"
+            },
+            {
+              "old_string": "c",
+              "new_string": "c \u2014 d"
+            }
+          ]
+        },
+        "Tool": "MultiEdit"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "wt-018",
+      "name": "MultiEdit moving an em dash between edits",
+      "kind": "edit",
+      "input": {
+        "In": {
+          "file_path": "D:\\work\\project-a\\x.md",
+          "edits": [
+            {
+              "old_string": "a \u2014 b",
+              "new_string": "a, b"
+            },
+            {
+              "old_string": "c",
+              "new_string": "c \u2014 d"
+            }
+          ]
+        },
+        "Tool": "MultiEdit"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "wt-019",
+      "name": "Write over a legacy file, keeping its em dash",
+      "kind": "edit",
+      "input": {
+        "In": {
+          "file_path": "{temp}\\legacy.md",
+          "content": "Title \u2014 subtitle\nmore\n"
+        },
+        "Tool": "Write"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "wt-020",
+      "name": "Write over a legacy file, adding a second one",
+      "kind": "edit",
+      "input": {
+        "In": {
+          "file_path": "{temp}\\legacy.md",
+          "content": "Title \u2014 subtitle\nmore \u2014\n"
+        },
+        "Tool": "Write"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "wt-021",
+      "name": "tool outside the matcher",
+      "kind": "edit",
+      "input": {
+        "In": {
+          "notebook_path": "D:\\work\\project-a\\x.ipynb",
+          "new_source": "a \u2014 b"
+        },
+        "Tool": "NotebookEdit"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "wt-022",
+      "name": "e2e: raw UTF-8 em dash in an Edit",
+      "kind": "e2e",
+      "input": {
+        "Json": "{\"tool_input\":{\"file_path\":\"D:\\\\work\\\\project-a\\\\x.md\",\"new_string\":\"a \u2014 b\",\"old_string\":\"a\"},\"cwd\":\"D:\\\\work\\\\project-a\",\"tool_name\":\"Edit\",\"session_id\":\"harness\"}"
+      },
+      "expect": 2
+    },
+    {
+      "id": "wt-023",
+      "name": "e2e: JSON-escaped em dash in an Edit",
+      "kind": "e2e",
+      "input": {
+        "Json": "{\"tool_input\":{\"file_path\":\"D:\\\\work\\\\project-a\\\\x.md\",\"new_string\":\"a \\u2014 b\",\"old_string\":\"a\"},\"cwd\":\"D:\\\\work\\\\project-a\",\"tool_name\":\"Edit\",\"session_id\":\"harness\"}"
+      },
+      "expect": 2
+    },
+    {
+      "id": "wt-024",
+      "name": "e2e: accented French text, no em dash",
+      "kind": "e2e",
+      "input": {
+        "Json": "{\"tool_input\":{\"file_path\":\"D:\\\\work\\\\project-a\\\\x.md\",\"new_string\":\"Crit\u00e8res appliqu\u00e9s \u2610\",\"old_string\":\"a\"},\"cwd\":\"D:\\\\work\\\\project-a\",\"tool_name\":\"Edit\",\"session_id\":\"harness\"}"
+      },
+      "expect": 0
+    },
+    {
+      "id": "wt-026",
+      "name": "e2e: unparsable input fails open",
+      "kind": "e2e",
+      "input": {
+        "Json": "{not json"
+      },
+      "expect": 0
+    }
+  ]
+}

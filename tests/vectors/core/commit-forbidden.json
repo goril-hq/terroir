@@ -1,0 +1,155 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "commit-forbidden",
+  "layer": "core",
+  "source": "written 2026-11-28 to port the first Project's mock-switch commit check as configuration; generic names",
+  "fixtures": [
+    {
+      "path": ".agentic/project.json",
+      "content": "{\n  \"project\": {\n    \"id\": \"example\"\n  },\n  \"packs\": [],\n  \"rules\": {\n    \"commit_forbidden\": [\n      {\n        \"repositories\": \"^repos/app(-[^/]+)?$\",\n        \"files\": [\n          \"src/Settings/MockSettings.cs\"\n        ],\n        \"pattern\": \"const\\\\s+bool\\\\s+(USE_MOCK\\\\w*)\\\\s*=\\\\s*true\",\n        \"reason\": \"A mock that reaches a machine build silently fakes a real signal.\"\n      }\n    ]\n  }\n}\n"
+    },
+    {
+      "path": "repos/app/.git/HEAD",
+      "content": "ref: refs/heads/main\n"
+    },
+    {
+      "path": "repos/app/src/Settings/MockSettings.cs",
+      "content": "class MockSettings {\n    public const bool USE_MOCK_RACK_SENSORS = true;\n    public const bool USE_MOCK_DOOR = false;\n}\n"
+    },
+    {
+      "path": "repos/app-2/.git",
+      "content": "gitdir: ../app/.git/worktrees/app-2\n"
+    },
+    {
+      "path": "repos/app-2/src/Settings/MockSettings.cs",
+      "content": "class MockSettings {\n    public const bool USE_MOCK_RACK_SENSORS = false;\n}\n"
+    },
+    {
+      "path": "repos/lib/.git/HEAD",
+      "content": "ref: refs/heads/main\n"
+    },
+    {
+      "path": "repos/lib/src/Settings/MockSettings.cs",
+      "content": "public const bool USE_MOCK_RACK_SENSORS = true;\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "cf-001",
+      "name": "commit with -C in a repository with a switch on",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C repos/app commit -m \"fix: #4605 x\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "cf-002",
+      "name": "commit from the repository folder",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git commit -m \"fix: #4605 x\""
+        },
+        "Cwd": "{fixture-root}\\repos\\app"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "cf-003",
+      "name": "commit after cd",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cd repos/app && git commit -m \"fix: #4605 x\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "cf-004",
+      "name": "commit from a subfolder",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git commit -am \"fix: #4605 x\""
+        },
+        "Cwd": "{fixture-root}\\repos\\app\\src"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "cf-005",
+      "name": "PowerShell commit with -C",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "git -C repos\\app commit -m \"fix: #4605 x\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "cf-006",
+      "name": "commit in a worktree whose switches are off",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C repos/app-2 commit -m \"fix: #4605 x\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "cf-007",
+      "name": "commit in a repository the rule does not cover",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C repos/lib commit -m \"fix: x\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "cf-008",
+      "name": "status is not a commit",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C repos/app status --short"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "cf-009",
+      "name": "a commit only named in a note",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo 'git commit when the switch is off' >> notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    }
+  ]
+}

@@ -1,0 +1,685 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "shell-writes",
+  "layer": "core",
+  "source": "written 2026-11-28 from the behavioural audit: write-once and the em dash also hold for files the shell writes",
+  "fixtures": [
+    {
+      "path": ".agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"example\" }, \"packs\": [], \"rules\": { \"write_once\": [\"^docs/[^/]+/sheets/[^/]+\\\\.md$\"] } }\n"
+    },
+    {
+      "path": "docs/a/sheets/s1.md",
+      "content": "applied sheet\n"
+    },
+    {
+      "path": "docs/a/sheets/my sheet.md",
+      "content": "applied sheet\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "sw-001",
+      "name": "redirect over an existing sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x > docs/a/sheets/s1.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-002",
+      "name": "append to an existing sheet (an edit, like Edit)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat note.md >> docs/a/sheets/s1.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sw-003",
+      "name": "tee over an existing sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x | tee docs/a/sheets/s1.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-004",
+      "name": "cp onto an existing sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cp draft.md docs/a/sheets/s1.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-005",
+      "name": "sed -i on an existing sheet (an edit, like Edit)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sed -i 's/a/b/' docs/a/sheets/s1.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sw-006",
+      "name": "PowerShell: Set-Content over an existing sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Content docs\\a\\sheets\\s1.md x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-007",
+      "name": "a new sheet from the shell",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x > docs/a/sheets/s2.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sw-008",
+      "name": "reading a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat docs/a/sheets/s1.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sw-009",
+      "name": "copying a sheet elsewhere",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cp docs/a/sheets/s1.md /tmp/s1.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sw-010",
+      "name": "an em dash written by printf",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "printf 'a \u2014 b\\n' >> notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-011",
+      "name": "an em dash written by a heredoc",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat > notes.md <<'EOF'\na \u2014 b\nEOF"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-012",
+      "name": "an em dash only echoed to the terminal",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo 'a \u2014 b'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sw-013",
+      "name": "the em dash built from its code",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "printf 'a %s b\\n' $'\\u2014' >> notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sw-014",
+      "name": "a quoted redirect over an existing sheet whose name holds a space",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x > \"docs/a/sheets/my sheet.md\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-015",
+      "name": "tee -a onto an existing sheet (an edit)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x | tee -a docs/a/sheets/s1.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sw-016",
+      "name": "PowerShell: Add-Content onto an existing sheet (an edit)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Add-Content docs\\a\\sheets\\s1.md x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sw-017",
+      "name": "PowerShell: Out-File over an existing sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Get-Date | Out-File docs\\a\\sheets\\s1.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-018",
+      "name": "a heredoc body naming a copy onto a sheet is text",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat > notes.md <<'EOF'\nthen cp draft.md docs/a/sheets/s1.md\nEOF"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sw-019",
+      "name": "an em dash written by perl -0pi",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "perl -0pi -e 's{ready}{ready \u2014 done}' notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-020",
+      "name": "perl -pi on an existing sheet is an edit",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "perl -pi -e 's/a/b/' docs/a/sheets/s1.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sw-021",
+      "name": "an escaped double quote does not hide a later redirect over a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x > a\\\"b > docs/a/sheets/s1.md; echo \""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-022",
+      "name": "an escaped single quote does not hide a later redirect over a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x > a\\'b > docs/a/sheets/s1.md; echo '"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-023",
+      "name": "an escaped quote does not hide a later cp over a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cp z a\\\"b; cp z docs/a/sheets/s1.md; echo \""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-024",
+      "name": "a PowerShell escaped quote does not hide a later redirect over a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "echo x > a`\"b > docs/a/sheets/s1.md; echo \""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-025",
+      "name": "a PowerShell escaped quote does not hide a later Set-Content over a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "echo x > a`'b; Set-Content docs/a/sheets/s1.md x; echo '"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-026",
+      "name": "a quoted string with escaped quotes then a new file passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo \"say \\\"hi\\\"\" > notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sw-027",
+      "name": "a here-string with an odd quote does not hide a later redirect over a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$s = @\"\nx \" ; y\n\"@; echo y > docs/a/sheets/s1.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-028",
+      "name": "a literal here-string with an apostrophe does not hide a later redirect over a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$s = @'\ndon't\n'@; echo y > docs/a/sheets/s1.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-029",
+      "name": "an escaped quote before @\" in PowerShell does not hide Set-Content over a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "echo \\'a @\"\n'; Set-Content docs/a/sheets/s1.md y1\n\"@\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-030",
+      "name": "a bash comment with an apostrophe does not hide a redirect over a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "# it's\necho y > docs/a/sheets/s1.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-031",
+      "name": "a PowerShell comment holding @\" does not hide a redirect over a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "# @\"\necho y > docs/a/sheets/s1.md\n\"@\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-032",
+      "name": "a quoted heredoc marker does not hide a redirect over a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo '<<EOF'\necho y > docs/a/sheets/s1.md\nEOF"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-033",
+      "name": "a PowerShell block comment with an apostrophe does not hide Set-Content over a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "<# it's #>\nSet-Content docs/a/sheets/s1.md y"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-034",
+      "name": "a bash comment with an apostrophe then a new file passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "# it's fine\necho y > notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sw-035",
+      "name": "a commit message in a heredoc that names a sheet passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git commit -m \"$(cat <<'EOF'\ndocs: never `echo y > docs/a/sheets/s1.md`\n\nit's done\nEOF\n)\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sw-036",
+      "name": "a heredoc marker after a closed $( ) inside an open string does not hide a redirect over a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo \"$(true) <<EOF\n\"; echo y > docs/a/sheets/s1.md\nEOF"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-037",
+      "name": "a heredoc marker in a parameter expansion does not hide a redirect over a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo ${x:-<<EOF}\necho y > docs/a/sheets/s1.md\nEOF"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-038",
+      "name": "a heredoc marker after --% does not hide Set-Content over a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "cmd /c echo --% <<EOF\nSet-Content docs/a/sheets/s1.md y\nEOF"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-039",
+      "name": "a commit message from a heredoc on stdin that names a sheet passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git commit -F - <<'EOF'\ndocs: never echo y > docs/a/sheets/s1.md\nEOF"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sw-040",
+      "name": "a heredoc redirected to a new file after its marker passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat <<EOF > notes.md\n# Title\necho y > docs/a/sheets/s1.md\nEOF"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sw-041",
+      "name": "a heredoc marker inside a PowerShell string opened on the line before does not hide Set-Content over a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "echo \\\"\ncat <<EOF\n\"; Set-Content docs/a/sheets/s1.md y\nEOF"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-042",
+      "name": "a heredoc marker joined to the line before by a backslash does not hide a redirect over a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat <\\\n<<EOF\necho y > docs/a/sheets/s1.md\nEOF"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-043",
+      "name": "a heredoc delimiter with an escaped letter does not hide a redirect over a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat <<E\\OF\nEOF\necho y > docs/a/sheets/s1.md\nE"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-044",
+      "name": "a heredoc marker inside a PowerShell here-string does not hide Set-Content over a sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$a = @\"\n\" \ncat <<EOF\n\"@\nSet-Content docs/a/sheets/s1.md y\nEOF"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-045",
+      "name": "an empty heredoc does not hide a redirect over a sheet on the line after its delimiter",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat <<'EOF'\nEOF\necho y > docs/a/sheets/s1.md\nEOF"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-046",
+      "name": "an em dash written after an empty heredoc is seen",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat <<'EOF'\nEOF\nprintf 'a \u2014 b\\n' >> notes.md\nEOF"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-047",
+      "name": "an em dash written through &> is seen",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "printf 'a \u2014 b\\n' &> notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-048",
+      "name": "a plain write through &> passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x &> build.log"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sw-049",
+      "name": "a plain write through a quoted bash path passes",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "& \"C:\\Program Files\\Git\\bin\\bash.exe\" -c \"echo hi > out.txt\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sw-050",
+      "name": "ln over an existing sheet, with no other write keyword in the command",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "ln -sf draft.md docs/a/sheets/s1.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sw-051",
+      "name": "PowerShell: Copy-Item with -Destination before the source, onto an existing sheet",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Copy-Item -Destination docs\\a\\sheets\\s1.md draft.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    }
+  ]
+}
