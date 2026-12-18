@@ -13,6 +13,19 @@ public sealed class ScriptFactAttribute : FactAttribute
     }
 }
 
+/// <summary>A theory that needs bash and nothing else (a repository script run on fixtures).</summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class ScriptTheoryAttribute : TheoryAttribute
+{
+    public ScriptTheoryAttribute()
+    {
+        if (BashFactAttribute.Bash is null)
+        {
+            Skip = "bash not found";
+        }
+    }
+}
+
 /// <summary>A fact about Windows access lists: skipped elsewhere.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class WindowsFactAttribute : FactAttribute

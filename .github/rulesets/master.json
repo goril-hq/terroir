@@ -30,6 +30,11 @@
         "strict_required_status_checks_policy": true,
         "required_status_checks": [
           { "context": "hygiene" },
+          { "context": "test (windows-latest)" },
+          { "context": "test (ubuntu-latest)" },
+          { "context": "image" },
+          { "context": "service install (windows-latest)" },
+          { "context": "service install (ubuntu-latest)" },
           { "context": "doc tests" }
         ]
       }

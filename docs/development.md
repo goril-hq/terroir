@@ -156,18 +156,22 @@ commit.
 
 ## Continuous integration
 
-Each push to `master` and each pull request runs only what its change can break:
+Each push to `master` and each pull request runs every workflow below; what a change cannot break is skipped inside the jobs:
 
 - **hygiene** (`.github/workflows/hygiene.yml`, always): no em dash, no real user's home folder, no
   personal e-mail in a tracked file, every Markdown table row as wide as its header, every plan with
   a status line under its title, every action pinned by commit SHA (`.github/scripts/hygiene.sh`).
   The private-name check stays local: its name lists never leave the PC. Job **doc tests** runs the test classes that read documents
   (`UsageDocTests`, `SkipHonestyTests`, `CiScriptTests`, `DocTestsJobTests`, `HereStringWriteTests`), since a change made
-  only of documents skips `ci`; `DocTestsJobTests` fails when a class that reads a document is
+  only of documents skips the steps of `ci`; `DocTestsJobTests` fails when a class that reads a document is
   missing from the job's filter.
-- **ci** (`.github/workflows/ci.yml`), skipped when the change holds only documents (`*.md` at the
-  root, `docs/`, the templates' `.md`) or GitHub settings (Dependabot, release categories,
-  rulesets) or the Claude Code tooling (`.claude/`, `.mcp.json`):
+- **ci** (`.github/workflows/ci.yml`). Its first job, **changes**, lists the changed files and asks
+  `.github/scripts/code-changed.sh` whether any needs ci. When the change holds only documents
+  (`*.md` at the root, `docs/`, the templates' `.md`), GitHub settings (Dependabot, release
+  categories, rulesets) or the Claude Code tooling (`.claude/`, `.mcp.json`), the jobs below
+  still start but skip every step and pass: a job skipped as a whole, or a workflow skipped by a
+  path filter, never reports its check, and a required check that never reports blocks the merge.
+  A manual run, or a base commit the checkout does not hold, runs everything.
   - **test** on Windows and Linux: the full suite, then the native AOT build and a smoke run of
     the binary. On Linux the path-based tests see Windows host paths through a path map, as the
     container does (`tests/Apdlc.Tests/HostFixture.cs`). Skipped tests are pinned per job in
@@ -217,8 +221,9 @@ To release: in one pull request, raise `<Version>` and turn `[Unreleased]` in `C
 `git push origin vX.Y.Z`). The release waits for a green `ci` run on the tagged commit (job `gate`,
 `.github/scripts/require-green-ci.sh`: it waits up to 90 minutes for a run in progress, fails after
 five minutes with the command to start one when there is none, and fails after five minutes of
-listing errors with the last error): a commit of documents only has none, because `ci` skips it, so
-start one on the tag (`gh workflow run ci.yml --ref vX.Y.Z`) and re-run the release. A pull
+listing errors with the last error). Every commit to `master` gets a `ci` run, documents only
+included; when one has none (a run cancelled or lost), start one on the tag
+(`gh workflow run ci.yml --ref vX.Y.Z`) and re-run the release. A pull
 request that changes the `Dockerfile` runs it as a dry run that
 builds the image only; one that changes the workflow builds everything. Neither publishes.
 
@@ -230,19 +235,18 @@ digest is in the release notes). The releases up to v0.3.x stay in the earlier p
 
 ## Pull requests into a protected master
 
-`master` changes only through a pull request whose required checks passed (`hygiene` and
-`doc tests`) on a branch up to date with `master`. No force push, no deletion, linear history
+`master` changes only through a pull request whose seven required checks passed (`hygiene`,
+`doc tests`, `test (windows-latest)`, `test (ubuntu-latest)`, `image`,
+`service install (windows-latest)`, `service install (ubuntu-latest)`) on a branch up to date
+with `master`. No force push, no deletion, linear history
 (squash merges only), conversations resolved. No approval is required while there is one
 maintainer. The rule set is kept in `.github/rulesets/master.json` and **enforced by GitHub since
 2026-12-18** (decision log). A change to it is made in the file first, then applied in the
 repository settings (Rules, Rulesets, `master`, or Import a ruleset).
 
-Only `hygiene` and `doc tests` are required because they run on every pull request. `test`,
-`service install (...)` and `image` still run, and the flow waits for them (merged once CI is
-green), but they are not required yet: `ci` skips a change made only of documents through
-`paths-ignore`, and a required check whose workflow is skipped by a path filter stays pending
-forever and blocks the merge. Once those jobs skip inside the job instead, they join the required
-checks.
+Every required check reports on every pull request: `ci` has no path filter and skips the steps,
+not the jobs, of a change made only of documents (Continuous integration). A new job that must be
+required follows the same pattern, or a documents-only pull request waits forever.
 
 The flow: a branch named `type/subject` (for example `ci/dependabot`), commits in Conventional
 Commits, a pushed branch, a pull request titled like a commit (a squash merge makes the title the
