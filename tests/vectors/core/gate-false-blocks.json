@@ -1411,6 +1411,19 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "deny"
+    },
+    {
+      "id": "gf-069",
+      "name": "a PowerShell escape in a double-quoted string opens no bash substitution",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$h = @{ Authorization = 'Basic x' }; $o = 'https://example.invalid/org'\nforeach ($id in 1, 2) { $w = Invoke-RestMethod -Headers $h -Uri \"$o/items/$id`?api-version=7.1\"; $f = $w.fields; \"=== #$id [$($f.'System.State')] $($f.'System.Title') | by $($f.'System.CreatedBy'.displayName)\"; \"DESC: \" + (($f.'System.Description' -replace '<[^>]+>', ' ' -replace '\\s+', ' '))\n\"AC: \" + (($f.'Example.Criteria' -replace '<[^>]+>', ' ' -replace '\\s+', ' ')) }"
+        },
+        "Cwd": "{fixture-root}\\.claude\\hooks"
+      },
+      "expect": "allow"
     }
   ]
 }
