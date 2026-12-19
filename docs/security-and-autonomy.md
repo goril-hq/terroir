@@ -123,7 +123,19 @@ user's presence (SEC-16): once per plan under `plan`, once per write under `per-
   apply step after an approval. This is the user's change to make (a token is issued in the board's
   settings); until then the deny rules and the dispatcher stay the control, recorded as a known
   limitation.
-- The leak detector (PostToolUse) reports any User-scope secret found in a tool's input or output.
+- The leak detector (PostToolUse) reports any secret registered in the secret store found in a
+  tool's input or output, by name, never by value. The store is machine-wide, in the data root
+  (`secrets.json`), and keeps only lengths and hashes of each form a value takes in a transcript;
+  the user registers each secret with `apdlc secret set NAME` (elevated on a service install).
+  User-scope variables are no longer read: the service account cannot see them (audit CTRL-01).
+  Both the raw payload and its decoded strings are scanned, so a value holding a quote, a backslash
+  or a tab, or written with JSON `\u` escapes, is caught; a store it cannot read is reported on each
+  call. Matching covers exact forms only, so these are not caught: a percent-encoded value, the
+  base64 of the value followed by a newline, URL-safe or line-wrapped base64, hex, and doubly
+  escaped JSON. In shadow mode a SECRET LEAK report, and the report of a store it cannot read, go
+  to the audit only (the leak rule does not act in shadow mode); `apdlc doctor` is what tells the
+  user the store is empty or unreadable. A session's `apdlc secret set` or `remove` is asked
+  (`core.self-protection`), and the store's files in the data root are refused like the rest of it.
 
 ## 5. Kill switch and revocation (SEC-11, FR-029)
 
@@ -218,7 +230,9 @@ As built (I1, 2026-11-28):
   elevated: `/audit`, the full `/control` and any other `/access` path, through the nonce door: an elevated `apdlc door <operation>` writes a one-use
   file (valid 60 s) in `config/nonce/`, which sessions can neither list nor write, and the service
   checks its owner, that it is no link, its expiry, operation, arguments and body hash, and deletes
-  it before it acts. The operations are `audit.read`, `access.check` and `control.read`. Tier 2
+  it before it acts. The operations are `audit.read`, `access.check`, `control.read`, and `secret.set`,
+  `secret.remove` and `secret.list` (`POST`, `DELETE` and `GET /secrets`; the value travels only in
+  the body, list answers names only). Tier 2
   (presence) has no route yet (I2). The door exists only on a service install; the container and a
   hand-run `serve` have no tier-3 routes, and there `apdlc compare` reads the audit files directly.
   Every pattern the process builds has a 200 ms match timeout, so a crafted command cannot hold a

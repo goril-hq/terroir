@@ -21,7 +21,7 @@ namespace Apdlc.Core.Hooks;
 /// under <c>secrets.lock</c> with a temp file and a rename. A value never reaches a log, an answer,
 /// an exception message or the audit.
 /// </summary>
-public sealed class SecretStore(string dataRoot)
+public sealed class SecretStore(string dataRoot) : ISecretSource
 {
     public const string Schema = "apdlc-secrets/1";
 
@@ -37,7 +37,9 @@ public sealed class SecretStore(string dataRoot)
 
     private sealed record Entry(DateTimeOffset SetAt, Form[] Forms);
 
-    private sealed record CacheEntry((long Length, DateTime Written) Stamp, Snapshot State);
+    // A file read once per stamp: its snapshot, or why it cannot be read (a corrupt file is not
+    // parsed again on every call, only once it changes).
+    private sealed record CacheEntry((long Length, DateTime Written) Stamp, Snapshot? State, string? Error);
 
     private CacheEntry? _cache;
 
@@ -54,6 +56,9 @@ public sealed class SecretStore(string dataRoot)
 
     /// <summary>The names whose value appears in <paramref name="text"/> in any form, sorted ordinal.</summary>
     public IReadOnlyList<string> Find(string text) => Load().Find(text);
+
+    /// <summary>The store as read now (one look at the file), frozen for the rest of a call.</summary>
+    public ISecretSource Current() => Load();
 
     /// <summary>Null when <paramref name="name"/> reads <c>^[A-Z][A-Z0-9_]{1,63}$</c>; otherwise why not, never quoting it.</summary>
     public static string? NameProblem(string? name)
@@ -163,11 +168,21 @@ public sealed class SecretStore(string dataRoot)
         var stamp = (info.Length, info.LastWriteTimeUtc);
         if (Volatile.Read(ref _cache) is { } c && c.Stamp == stamp)
         {
-            return c.State;
+            return c.State ?? throw new InvalidDataException(c.Error);
         }
 
-        var state = new Snapshot(Parse(ReadShared(Path)));
-        Volatile.Write(ref _cache, new CacheEntry(stamp, state));
+        Snapshot state;
+        try
+        {
+            state = new Snapshot(Parse(ReadShared(Path)));
+        }
+        catch (InvalidDataException e)
+        {
+            Volatile.Write(ref _cache, new CacheEntry(stamp, null, e.Message));
+            throw;
+        }
+
+        Volatile.Write(ref _cache, new CacheEntry(stamp, state, null));
         return state;
     }
 
@@ -292,7 +307,7 @@ public sealed class SecretStore(string dataRoot)
     }
 
     /// <summary>One read of the file: its entries and, per distinct form length, what to look for.</summary>
-    private sealed class Snapshot
+    private sealed class Snapshot : ISecretSource
     {
         public static readonly Snapshot Empty = new(new SortedDictionary<string, Entry>(StringComparer.Ordinal));
 
@@ -311,6 +326,10 @@ public sealed class SecretStore(string dataRoot)
         }
 
         public SortedDictionary<string, Entry> Entries { get; }
+
+        public int Count => Entries.Count;
+
+        public ISecretSource Current() => this;
 
         private static ulong Power(int length)
         {

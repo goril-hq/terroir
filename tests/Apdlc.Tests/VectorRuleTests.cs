@@ -37,9 +37,75 @@ public sealed class VectorRuleTests : IDisposable
 
         AssertAll(doc, v =>
         {
-            var found = SecretLeakRule.Find(v.Input.GetProperty("Text").GetString()!, secrets);
+            var found = LeakScan.Of(new FixedSecretSource(secrets), v.Input.GetProperty("Text").GetString()!);
             return string.Join(",", found);
         });
+    }
+
+    [Fact]
+    public void Secret_leak_through_the_dispatcher_on_PostToolUse()
+    {
+        // Each leak vector as a tool's output, through every rule the service runs, with the secrets
+        // registered in a SecretStore (what the service reads), enforcing: a vector that names a
+        // secret is refused by core.secret-leak, one that names none passes.
+        var doc = Load("core/secret-leak.json");
+        var secrets = JsonSerializer.Deserialize(Fixture(doc, "{secrets}"), TestJson.Default.DictionaryStringString)!;
+        using var data = new TempDir();
+        var store = new SecretStore(data.Path);
+        foreach (var (name, value) in secrets)
+        {
+            store.Set(name, value);
+        }
+
+        var dispatcher = new Dispatcher(
+            ServiceRules.Build(new Core.Control.ControlStore(data.Path).Read, new ProjectAccessRule([], _fixture.Paths), RemoteWritePolicy.Core,
+                _ => new Core.Projects.FileClaimStore(Path.Combine(data.Path, "claims"))),
+            new JsonLinesAuditSink(Path.Combine(data.Path, "audit")));
+
+        AssertAll(doc, v =>
+        {
+            var context = new HookContext(HookPayload.Parse(PostToolUse(v.Input.GetProperty("Text").GetString()!), "PostToolUse"), _fixture.Paths,
+                store, new RuleOptions());
+            var answer = dispatcher.Answer(context, DispatchMode.Enforce);
+            if (answer == "{}")
+            {
+                return "";
+            }
+
+            Assert.StartsWith("{\"decision\":\"block\",\"reason\":\"[core.secret-leak] SECRET LEAK:", answer, StringComparison.Ordinal);
+            var named = secrets.Keys.Where(n => answer.Contains(n, StringComparison.Ordinal)).Order(StringComparer.Ordinal);
+            return string.Join(",", named);
+        });
+
+        // Neither an answer nor the audit holds a value, in any form (escaped slashes and JSON escapes included).
+        var audit = string.Concat(Directory.GetFiles(Path.Combine(data.Path, "audit")).Select(File.ReadAllText));
+        Assert.Contains("core.secret-leak:deny", audit, StringComparison.Ordinal);
+        foreach (var value in secrets.Values)
+        {
+            foreach (var form in new[] { value, Convert.ToBase64String(Encoding.UTF8.GetBytes(value)), Convert.ToBase64String(Encoding.UTF8.GetBytes(":" + value)) })
+            {
+                Assert.DoesNotContain(form, audit, StringComparison.Ordinal);
+                Assert.DoesNotContain(form.Replace("/", "\\/", StringComparison.Ordinal), audit, StringComparison.Ordinal);
+                Assert.DoesNotContain(JsonEncodedText.Encode(form).ToString(), audit, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    // A PostToolUse payload holding the text: a JSON text (a payload fragment) as its tool_response,
+    // verbatim, any other text as its stdout. Non-ASCII and + stay as they are (Claude Code's encoder
+    // escapes neither); a \/ in the text stands for a slash its encoder escaped.
+    private static string PostToolUse(string text)
+    {
+        if (LeakScan.Decoded(text) != "" && text.TrimStart().StartsWith('{'))
+        {
+            return "{\"session_id\":\"vector\",\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"cwd\":\"C:\\\\work\"," +
+                "\"tool_input\":{\"command\":\"example\"},\"tool_response\":" + text + "}";
+        }
+
+        var stdout = "\"" + System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping.Encode(text)
+            .Replace("\\\\/", "\\/", StringComparison.Ordinal) + "\"";
+        return "{\"session_id\":\"vector\",\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"cwd\":\"C:\\\\work\"," +
+            "\"tool_input\":{\"command\":\"example\"},\"tool_response\":{\"stdout\":" + stdout + ",\"stderr\":\"\"}}";
     }
 
     [Fact]

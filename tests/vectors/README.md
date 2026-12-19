@@ -62,7 +62,7 @@ names the client. Do not edit these files by hand: regenerate them, or add new v
 **Fidelity.** On 2026-11-28 all 551 vectors (the 430 here and the 121 kept in that Project) were
 replayed against the original PowerShell guards, evaluated exactly as their harnesses do: 551 of 551
 matched. A deliberately flipped expectation was caught, so the replay can fail. Current counts:
-core 200 (remote-writes 68, posix-shell 83, commit-message 25, written-text 15, secret-leak 9) plus the guard files below, azure-devops 287,
+core 200 (remote-writes 68, posix-shell 83, commit-message 25, written-text 15, secret-leak 9; 31 since 2026-12-19, below) plus the guard files below, azure-devops 287,
 tfvc 26; github 185 (two files) and gitlab 150 (added later, see below).
 
 **Reclassified 2026-11-28.** Porting the remote-writes rule showed three vectors filed as core that
@@ -1128,3 +1128,17 @@ stay as guards; gf-068 was added for a mutation, gf-069 for the last case).
   written out is read as that call (gf-061, gd-029); ip-208 now asks, as the direct
   `git config core.hooksPath` does.
 - `Add-Type -Path` stays a strong signal (the user's ruling of 2026-12-18, ip-393, gd-011).
+
+**Secret leak, appended 2026-12-19** (audit CTRL-01, P1 Task 1B). `core/secret-leak.json` gains
+sl-010 to sl-018, written for the leak detector reading the secret store, not extracted, and a third
+fake secret `FAKE_C_SECRET` in its fixture: non-ASCII, with a slash in its base64, so the UTF-8
+forms the store hashes are proven. A value embedded in a URL and the base64 of the value alone are
+caught. Known gap, kept as a vector that expects nothing: a value percent-encoded; the detector
+matches exact forms only. The JSON `\u` forms (sl-013, sl-018) first expected nothing too; the same
+day the rule began scanning the payload's decoded strings as well, and they flipped on purpose to
+the secret they hold. sl-019 to sl-027 (and `FAKE_D_QUOTE`, `FAKE_E_BACKSLASH`, `FAKE_F_TAB`)
+cover values holding a quote, a backslash or a tab, which the payload's JSON escapes; a value is one
+line, so a newline is only around one (sl-025). A value split across two strings is not a leak
+(sl-026); a text that is not JSON is scanned raw only (sl-027). A lone surrogate escape (`\ud800`), which the
+parser accepts but `GetString` refuses, never blinds the detector: the raw scan runs first, and the
+decoded view turns the lone surrogate into U+FFFD and keeps the rest of its string (sl-028 to sl-030).

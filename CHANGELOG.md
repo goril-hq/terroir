@@ -6,6 +6,19 @@ a version as its release notes, so each release needs its section here before it
 
 ## [Unreleased]
 
+### Fixed
+
+- **The leak detector reads the secret store**, so it works on a service install (audit CTRL-01):
+  it reports a registered secret found in a tool's input or output, by name, never by value.
+  User-scope variables are no longer read: **an install that relied on them now watches nothing
+  until each secret is set again** with `apdlc secret set NAME` (elevated on a service install).
+  A value holding a quote, a backslash or a tab, or written with JSON `\u` escapes, is now caught
+  too: the detector also scans the payload's decoded strings. A session's `apdlc secret set` or
+  `remove` is now asked, so it cannot silently stop the detection, a base64 form of a non-ASCII
+  value is matched (UTF-8), and a store the detector cannot read is reported on each call (run
+  `apdlc doctor`) instead of being skipped in silence. In shadow mode that report, like any SECRET
+  LEAK report, goes to the audit only: `apdlc doctor` is what tells you.
+
 ## [0.3.1] - 2026-12-19
 
 The first release from the public repository `goril-hq/terroir`; v0.3.0 and earlier stay in the

@@ -102,6 +102,21 @@ public sealed class ServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_secret_registered_in_the_data_root_is_caught_through_the_hook_route()
+    {
+        // The service's own store: the data root this enforcing instance was started on.
+        const string value = "example-secret-0001-qwzvbnmkdjfh";
+        new Apdlc.Core.Hooks.SecretStore(Path.Combine(_data.Path, "enforce")).Set("EXAMPLE_TOKEN", value);
+        var payload = "{\"session_id\":\"t\",\"tool_name\":\"Bash\",\"cwd\":\"D:\\\\work\",\"tool_input\":{\"command\":\"cat notes.txt\"}," +
+            "\"tool_response\":{\"stdout\":\"token=" + value + "\",\"stderr\":\"\"}}";
+
+        var answer = await (await _enforceClient!.PostAsync("/hook/PostToolUse", Json(payload))).Content.ReadAsStringAsync();
+
+        Assert.StartsWith("{\"decision\":\"block\",\"reason\":\"[core.secret-leak] SECRET LEAK: the value of EXAMPLE_TOKEN appeared", answer, StringComparison.Ordinal);
+        Assert.DoesNotContain(value, answer, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_harmless_call_gets_no_decision_even_when_enforcing()
     {
         var payload = "{\"session_id\":\"t\",\"tool_name\":\"Bash\",\"cwd\":\"D:\\\\work\",\"tool_input\":{\"command\":\"ls\"}}";

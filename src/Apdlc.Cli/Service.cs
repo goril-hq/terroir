@@ -212,10 +212,11 @@ public static class Service
         };
         var pathMap = PathMap.FromEnvironment(host);
         var paths = new DefaultPathResolver(pathMap, host.Os);
-        var secrets = new EnvironmentSecretSource();
         var policy = RemoteWritePolicy.FromList(host.GetVariable(PacksVariable));
         var dataRoot = DataRoot.Resolve(host);
-        // The machine-wide secret store (CTRL-01): managed through the door below; /health gives its count.
+        // The machine-wide secret store (CTRL-01), in the data root: the leak rule reads it on every
+        // call (cached by the file's stamp), the door below manages it, /health gives its count. The
+        // same root on a service, hand-run or container install, so the store works on each.
         var secretStore = new SecretStore(dataRoot);
         var locator = new ProjectLocator(paths);
         var stores = new ConcurrentDictionary<string, IClaimStore>(StringComparer.OrdinalIgnoreCase);
@@ -288,7 +289,7 @@ public static class Service
                 project = null;
             }
 
-            var context = new HookContext(payload, paths, secrets, new RuleOptions(), project);
+            var context = new HookContext(payload, paths, secretStore, new RuleOptions(), project);
             return Results.Text(dispatcher.Answer(context, mode), "application/json");
         }).WithMetadata(new RouteTier(Tier.Local));
 

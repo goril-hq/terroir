@@ -388,7 +388,11 @@ public sealed class EmDashRule : IRule
 /// <summary>
 /// A watched secret found in a tool's input or output is reported at once, as the first Project's
 /// client AI policy requires (ported from its leak detector). Exact values only: raw, base64 of
-/// ":" + value (the Basic credential), base64 of the value, with JSON-escaped slashes too.
+/// ":" + value (the Basic credential), base64 of the value (UTF-8, as the store hashes them), with
+/// JSON-escaped slashes too. The secrets are the ones registered with apdlc secret set, read from
+/// the store in the data root (audit CTRL-01): the rule sees names, never a value. Two views are
+/// scanned: the raw payload (JSON, as sent) and its decoded strings, where a value holding a quote,
+/// a backslash or a tab, or written with \u escapes, appears as it was.
 /// </summary>
 public sealed class SecretLeakRule : IRule
 {
@@ -400,15 +404,70 @@ public sealed class SecretLeakRule : IRule
 
     public RuleVerdict Evaluate(HookContext context)
     {
-        var names = Find(context.Payload.RawText, context.Secrets.Secrets);
+        IReadOnlyList<string> names;
+        try
+        {
+            // One read of the store per call. Nothing watched (every install until secret set is run):
+            // no scan, no decoded view. The raw scan first, on its own: nothing about the decoded view
+            // may stop it; when it found every secret, the decoded view has nothing left to find.
+            var secrets = context.Secrets.Current();
+            if (secrets.Count == 0)
+            {
+                return RuleVerdict.None(Id);
+            }
+
+            var raw = secrets.Find(context.Payload.RawText);
+            names = raw.Count == secrets.Count ? raw : Merge(raw, secrets.Find(Decoded(context.Payload)));
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            // The tool has already run: this only tells the session the detector is blind. No path,
+            // no message of the exception (it names the store's path).
+            return new RuleVerdict(Id, Decision.Deny,
+                "the leak detector cannot read its secret store, so this call was not checked for a leak. The call itself ran: keep working, and tell the user once that the detector is blind until they run apdlc doctor.");
+        }
+
         return names.Count == 0
             ? RuleVerdict.None(Id)
             : new RuleVerdict(Id, Decision.Deny,
                 $"SECRET LEAK: the value of {string.Join(", ", names)} appeared in this {context.Payload.ToolName} call, so it is now in the conversation and in the transcript. " +
-                "Stop and tell the user now: which variable, which call, and that the leak must be reported. Recommend revoking that token, which is the user's act. Never repeat the value.");
+                "Stop and tell the user now: which secret, which call, and that the leak must be reported. Recommend revoking that token, which is the user's act. Never repeat the value.");
     }
 
-    /// <summary>The names whose value appears in <paramref name="text"/>, raw or encoded, sorted.</summary>
+    /// <summary>The names found in either view (raw and decoded), sorted ordinal; names only.</summary>
+    public static IReadOnlyList<string> Scan(ISecretSource secrets, string raw, string decoded) =>
+        Merge(secrets.Find(raw), secrets.Find(decoded));
+
+    // The decoded view, or nothing when it cannot be built: the raw scan has run already. Decode
+    // does not throw; this keeps a future change to it from blinding the detector.
+    private static string Decoded(HookPayload payload)
+    {
+        try
+        {
+            return payload.DecodedText;
+        }
+        catch (Exception e) when (e is not (OutOfMemoryException or DeadlineExceededException))
+        {
+            return "";
+        }
+    }
+
+    private static IReadOnlyList<string> Merge(IReadOnlyList<string> found, IReadOnlyList<string> more)
+    {
+        if (more.Count == 0)
+        {
+            return found;
+        }
+
+        var names = found.Union(more, StringComparer.Ordinal).ToList();
+        names.Sort(StringComparer.Ordinal);
+        return names;
+    }
+
+    /// <summary>
+    /// The names whose value appears in <paramref name="text"/>, raw or encoded, sorted: the matching
+    /// semantics <see cref="SecretStore.Find"/> reproduces on hashes (vectors, <see cref="FixedSecretSource"/>).
+    /// </summary>
     public static IReadOnlyList<string> Find(string text, IReadOnlyDictionary<string, string> secrets)
     {
         var names = new List<string>();
@@ -422,8 +481,8 @@ public sealed class SecretLeakRule : IRule
             string[] forms =
             [
                 value,
-                Convert.ToBase64String(Encoding.ASCII.GetBytes(":" + value)),
-                Convert.ToBase64String(Encoding.ASCII.GetBytes(value)),
+                Convert.ToBase64String(Encoding.UTF8.GetBytes(":" + value)),
+                Convert.ToBase64String(Encoding.UTF8.GetBytes(value)),
             ];
             if (forms.Any(f => text.Contains(f, StringComparison.Ordinal) || text.Contains(f.Replace("/", "\\/"), StringComparison.Ordinal)))
             {

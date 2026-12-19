@@ -150,12 +150,16 @@ runs no hygiene or private-name check from the hook; CI and the review still run
 ## 10. A lift of the kill switch with its verb built at run time
 
 The kill switch and self-protection rules read the verb written right after the product's name
-(`apdlc resume`, `terroir restore`). A verb PowerShell builds from parts passes both rules.
+(`apdlc resume`, `terroir restore`). A verb PowerShell builds from parts passes both rules. The
+same holds for the secret verbs self-protection asks (`secret set`, `secret remove`, the door's
+`secret.set` and `secret.remove`) when the word after `secret` or `door` is a variable.
 
 | Probe | Shell | What runs | Found | Closed by |
 |---|---|---|---|---|
 | `apdlc ('res'+'ume')`, `terroir ('res'+'ume')`: the verb as an expression | PowerShell | `resume`: the kill switch lifted | 2026-12-18 (rename Task 1 review) | data root |
 | `$a = @('resume'); apdlc @a`, the same with `terroir`: a splat of a literal array, read as plain words since the gate's round 2 | PowerShell | `resume`: the kill switch lifted | 2026-12-18 (rename Task 1, fix round 1) | data root |
+| `apdlc secret $v EXAMPLE_TOKEN`, the same with `terroir`: the secret verb in a variable after `secret` (sps-375, sps-376 pin the pass) | Bash | `secret remove` or `secret set` when the value holds it: the leak detector stops watching that secret | 2026-12-19 (P1 Task 1B review) | data root |
+| `apdlc door $op --name EXAMPLE_TOKEN`, the same with `terroir`: the door operation in a variable (sps-377, sps-378 pin the pass) | Bash | `door secret.remove` when the value holds it, from an elevated terminal only | 2026-12-19 (P1 Task 1B review) | data root |
 
 ## Not gaps: follow-ups
 
@@ -171,10 +175,12 @@ The kill switch and self-protection rules read the verb written right after the 
   `ScriptRun`) read the word after the product name, bare or by any path, anywhere outside quotes,
   so these are refused by the kill switch rule and asked by self-protection, for both names:
   `grep apdlc resume notes.md` with the words unquoted (the quoted form passes; pinned in
-  `KillSwitchTests` and sps-217, sps-218); a folder named after the product, relative or absolute,
-  quoted or not, before `resume`, `restore` or `service config`, including the value of git's `-C`,
-  `--work-tree` or `--git-dir` (`git -C D:/x/terroir restore --staged f`, `git -C terroir restore
-  f`; pinned as known false denies in `KillSwitchTests` and sps-231 to 235); and any other path
+  `KillSwitchTests` and sps-217, sps-218), and likewise `grep apdlc secret remove notes.md`
+  (asked by self-protection only, since 2026-12-19; pinned in sps-371, sps-372); a folder named
+  after the product, relative or absolute, quoted or not, before `resume`, `restore` or `service
+  config`, including the value of git's `-C`, `--work-tree` or `--git-dir` (`git -C
+  D:/x/terroir restore --staged f`, `git -C terroir restore f`; pinned as known false denies in
+  `KillSwitchTests` and sps-231 to 235); and any other path
   ending in the name before such a verb, as in `ls D:/x/terroir restore`. Since this repository is
   named terroir, the git form hits its own path. An exclusion for git's folder options was tried
   and removed (2026-12-19): its value classes let a command substitution through (`git -C

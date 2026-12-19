@@ -1165,3 +1165,76 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   classify. Questions 12.59 per session (v0.3.0 12.60). The first run's p99 was 108 ms with other
   builds running (p90 54 ms); the new code replayed alone on a quiet machine gave p50 8 ms, p90 21,
   p99 45, no deadline refusal, 1 standby gap retried.
+
+- **Audit P1 Task 1B, the leak detector reads the secret store** (2026-12-19, branch
+  `fix/silent-controls-rules`; audit CTRL-01, TEST-11 secret part, decision D4): `ISecretSource`
+  became a find and count contract (names, never a value); `SecretStore` implements it and the
+  service passes the store of its data root to every hook call (service, hand-run and container
+  installs alike). `EnvironmentSecretSource` and the User-scope variables it read are gone: the
+  service account never saw them, so on a service install the detector watched nothing. The rule's
+  base64 forms now use UTF-8, as the store does (a non-ASCII value was missed). `apdlc secret set`
+  and `remove`, by both names, bare, by path, as `.exe`, wrapped in `sh -c` or `cmd /c`, and the
+  door's `secret.set` and `secret.remove`, join the loosening commands `core.self-protection` asks;
+  `secret list` and a quoted mention still pass; writes to `secrets.json` and `secrets.lock` in
+  both names' data roots are refused (already covered, now proven). End to end through
+  `ServiceRules.Build` and the dispatcher with a `SecretStore`: every leak vector as a PostToolUse
+  output, and each form of an ASCII and a non-ASCII secret in a Bash output and in a Write's
+  content, are blocked by name; neither the answer nor the audit holds a value in any form.
+  Out of scope, documented by vectors expecting nothing: a percent-encoded value and JSON `\u`
+  escapes. **Counts:** vectors 4762 (core 4010, 41 new: `secret-leak.json` 9, now 18,
+  `self-protection-service.json` 32, now 370), packs unchanged (`azure-devops` 379, `github` 185,
+  `gitlab` 150, `tfvc` 38). `dotnet test --configuration Release --artifacts-path artifacts`: 1867
+  tests, 1856 passed, 11 skipped. Before the rule change, 3 leak vectors (the UTF-8 base64 forms)
+  and 20 self-protection vectors (the set and remove asks, both names) failed, and the new tests did
+  not compile. Mutations: run by the controller once per pull request.
+
+- **Audit P1 Task 1B, review fixes** (2026-12-19, same branch): the leak rule scanned only the raw
+  payload, which is JSON, so a value holding a quote, a backslash or a tab (written `\"`, `\\`,
+  `\t` there) was never caught. It now also scans `HookPayload.DecodedText`: every string of the
+  payload decoded, each followed by `\0` so a match cannot span two strings, built once per call in
+  one pass, through the same `ISecretSource.Find`. No stored form was added, so stores set on v0.3.1
+  need no migration. **Improvement:** the JSON `\u` forms (sl-013, sl-018), first kept as known
+  gaps, are now caught and flipped on purpose; only a percent-encoded value stays out of scope.
+  A store the rule cannot read (corrupt, unreadable) now answers a block naming no path and no
+  value ("run apdlc doctor") instead of passing in silence, and a corrupt file is parsed once per
+  file stamp, not on every call. The false ask of `grep apdlc secret remove notes.md` is pinned for
+  both names (sps-371, 372, `docs/known-gaps.md`). Cost: parsing, decoding and scanning a 1 MiB
+  payload takes about 40 ms a call (new timing test, budget 500 ms unchanged; the raw scan alone
+  about 22 ms). **Counts:** vectors 4773 (core 4021, 11 new: `secret-leak.json` 27,
+  `self-protection-service.json` 372), packs unchanged. `dotnet test --configuration Release
+  --artifacts-path artifacts`: 1876 tests, 1865 passed, 11 skipped. With the decoded scan and the
+  store catch disabled, 8 leak vectors (and the same 8 through the dispatcher), the two escaped-value
+  dispatcher cases, the unreadable-store test, the store parity test and the new timing test failed.
+
+- **Audit P1 Task 1B, review fixes round 2** (2026-12-19, same branch): the decoded view built with
+  `JsonElement.GetString` threw on a lone surrogate escape (`\ud800`, which the parser accepts), and
+  it was evaluated before the raw scan, so one such escape (truncated output, or added on purpose)
+  turned the whole detector off. The raw scan now runs first and on its own; the decoded view is
+  read from the raw text by its own decoder, which never throws, turns a lone surrogate into U+FFFD
+  and keeps the rest of the string; a failure to build it leaves the raw result standing. No other
+  new path calls `GetString` or `GetRawText`. **Counts:** vectors 4776 (core 4024, 3 new:
+  `secret-leak.json` 30), packs unchanged. `dotnet test --configuration Release --artifacts-path
+  artifacts`: 1883 tests, 1872 passed, 11 skipped. On 809a88c the 3 new vectors (in both leak runners and the store parity test)
+  and 4 of the 6 new lone-surrogate dispatcher cases failed; the 2 cases with no value passed
+  there only because the failure was swallowed. Cost unchanged: about 40 ms to parse, decode and
+  scan 1 MiB (budget 500 ms).
+
+- **Audit P1 Task 1B, final review fixes** (2026-12-19, same branch): the leak rule reads the store
+  once per call (`ISecretSource.Current()`, the store's frozen snapshot), returns at once when
+  nothing is watched (every upgraded install until `apdlc secret set`), and builds the decoded view
+  only when the raw scan did not already find every secret; the raw-first order and the
+  unreadable-store catch stay, and a file turning corrupt between two reads of one call is gone.
+  The unreadable-store block now says the call ran and to tell the user once; in shadow mode it,
+  like any SECRET LEAK report, reaches the audit only, and `apdlc doctor` tells the user. The
+  security doc lists the forms exact matching misses (base64 with a newline, URL-safe or wrapped
+  base64, hex, doubly escaped JSON); known gaps gain the secret verb and the door operation in a
+  variable (pinned as passes, sps-375 to 378). **Mutations:** the pull request's run (46 mutations,
+  31 caught, 15 survived) left M01, M05, M10, M11, M13, M23, M24, M32, M36, M38, M40 and M43 alive;
+  each now has a test or vector that fails with it applied (a numeric value only the raw scan sees,
+  sl-031; the names' order; a store failing with IOException and with UnauthorizedAccessException;
+  the decision asserted; bad and cut escapes through `Decode`; a same-length rewrite read by its
+  write time; `FixedSecretSource.Count`; a secret registered in the data root caught through
+  `Service.Build`'s hook route; `door secret.set` asked, sps-373, 374). M08, M33 and M35 are
+  equivalent and left. **Counts:** vectors 4783 (core 4031, 7 new: `secret-leak.json` 31,
+  `self-protection-service.json` 378), packs unchanged. `dotnet test --configuration Release
+  --artifacts-path artifacts`: 1893 tests, 1882 passed, 11 skipped.
