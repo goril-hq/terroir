@@ -266,6 +266,51 @@ public sealed class DoctorTests : IAsyncLifetime
     private static string Json(string path) => System.Text.Json.JsonSerializer.Serialize(path);
 
     [Fact]
+    public void An_unanswered_socket_in_a_folder_that_cannot_be_connected_to_is_named()
+    {
+        var socket = Path.Combine(_socketDir, "none.sock");
+        var probes = new FakeDoctorProbes { SocketConnects = _ => false };
+
+        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }), probes);
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains($"ERROR a socket in {_socketDir} binds, but no client can connect to it", output);
+        Assert.Contains("put the socket outside AppData", output);
+        Assert.Equal([_socketDir], probes.SocketFoldersTried);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(null)]
+    public void An_unanswered_socket_in_a_working_or_untested_folder_names_only_the_service(bool? connects)
+    {
+        var socket = Path.Combine(_socketDir, "none.sock");
+
+        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }), new FakeDoctorProbes { SocketConnects = _ => connects });
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("no answer on", output);
+        Assert.DoesNotContain("no client can connect", output);
+    }
+
+    [Fact]
+    public void The_socket_folder_probe_connects_in_a_working_folder_and_leaves_nothing()
+    {
+        Directory.CreateDirectory(_socketDir);
+
+        var connects = new SystemDoctorProbes().SocketFolderConnects(_socketDir);
+
+        Assert.True(connects);
+        Assert.Empty(Directory.GetFiles(_socketDir, ".probe-*"));
+    }
+
+    [Fact]
+    public void The_socket_folder_probe_cannot_try_a_missing_folder()
+    {
+        Assert.Null(new SystemDoctorProbes().SocketFolderConnects(Path.Combine(_socketDir, "missing")));
+    }
+
+    [Fact]
     public void On_macos_an_unreadable_project_under_documents_needs_full_disk_access()
     {
         var findings = Apdlc.Cli.Doctor.AccessFindings(HostOs.MacOS, "/Users/someone", "/usr/local/libexec/apdlc/apdlc",
@@ -506,4 +551,14 @@ internal sealed class FakeDoctorProbes : IDoctorProbes
     public bool? UserCanWrite(string folder) => CanWrite(folder);
 
     public string? NonceFolderProblem(string folder, string account) => NonceProblem(folder, account);
+
+    public Func<string, bool?> SocketConnects { get; init; } = _ => null;
+
+    public List<string> SocketFoldersTried { get; } = [];
+
+    public bool? SocketFolderConnects(string folder)
+    {
+        SocketFoldersTried.Add(folder);
+        return SocketConnects(folder);
+    }
 }

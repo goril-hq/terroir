@@ -7,7 +7,7 @@
 // Usage:
 //   node tools/replay/gate.mjs --new <apdlc.exe|folder> --packs <list>
 //        (--transcripts <folder>... | --calls <calls.jsonl|latest>)
-//        (--base <apdlc.exe|folder> | --base-version <x.y.z>)
+//        (--base <apdlc.exe|folder> | --base-version <x.y.z> [--base-repo <owner/repo>])
 //        [--scratch <folder>] [--label <text>] [--fresh-baseline] [--max-questions <n>]
 //        [--ports <base>,<new>]
 //   node tools/replay/gate.mjs --forget [--scratch <folder>]
@@ -43,6 +43,7 @@ function parseArgs(argv) {
       case '--new': o.new = value(); break;
       case '--base': o.base = value(); break;
       case '--base-version': o.baseVersion = value(); break;
+      case '--base-repo': o.baseRepo = value(); break;
       case '--packs': o.packs = value(); break;
       case '--calls': o.calls = value(); break;
       case '--transcripts': o.transcripts.push(value()); break;
@@ -82,6 +83,50 @@ const sha256 = data => crypto.createHash('sha256').update(data).digest('hex');
 const fileHash = file => sha256(fs.readFileSync(file));
 const readJsonl = f => fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
 const writeJsonl = (f, rows) => fs.writeFileSync(f, rows.map(r => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : ''));
+
+// owner/repo of this clone's origin, the default place the released version was published.
+async function originRepo() {
+  const r = await run('git', ['-C', repoRoot, 'remote', 'get-url', 'origin']);
+  const m = r.out.trim().match(/github\.com[:/]([^/]+\/[^/]+?)(\.git)?$/);
+  if (r.code !== 0 || !m) throw new SetupError('no GitHub origin to download the released binary from: give --base-repo <owner/repo> or --base');
+  return m[1];
+}
+
+// The release asset of this machine: apdlc-<version>-<rid>, .exe on Windows (release.yml's names).
+function assetName(version) {
+  const os_ = { win32: 'win', linux: 'linux', darwin: 'osx' }[process.platform];
+  const arch = { x64: 'x64', arm64: 'arm64' }[process.arch];
+  if (!os_ || !arch) throw new SetupError(`no published binary for ${process.platform}-${process.arch}: give --base`);
+  return `apdlc-${version}-${os_}-${arch}${os_ === 'win' ? '.exe' : ''}`;
+}
+
+// The published binary of a released version, downloaded once with gh into the scratch folder and
+// checked against the release's SHA256SUMS: the exact bytes the installed service runs. A digest
+// that does not match deletes the download and stops the gate.
+async function publishedBinary(version, repo, scratch) {
+  const name = assetName(version);
+  const dir = path.join(scratch, 'bins', version);
+  const exe = path.join(dir, name);
+  fs.mkdirSync(dir, { recursive: true });
+  if (!fs.existsSync(exe)) {
+    const r = await run('gh', ['release', 'download', `v${version}`, '--repo', repo, '--dir', dir,
+      '--pattern', name, '--pattern', 'SHA256SUMS', '--clobber']);
+    if (r.code !== 0) {
+      fs.rmSync(dir, { recursive: true, force: true });
+      throw new SetupError(`no published ${name} in ${repo} (${r.err.trim().split('\n')[0]}): build the released commit as the release-gate skill says, and give --base`);
+    }
+  }
+  const sums = fs.existsSync(path.join(dir, 'SHA256SUMS')) ? fs.readFileSync(path.join(dir, 'SHA256SUMS'), 'utf8') : '';
+  const line = sums.split('\n').find(l => l.trim().endsWith(` ${name}`) || l.trim().endsWith(`*${name}`));
+  const want = line?.trim().split(/\s+/)[0];
+  if (!want || want !== fileHash(exe)) {
+    fs.rmSync(dir, { recursive: true, force: true });
+    throw new SetupError(`${name} does not match the release's SHA256SUMS: download deleted, nothing run`);
+  }
+  if (process.platform !== 'win32') fs.chmodSync(exe, 0o755);
+  console.log(`released binary: ${name} from ${repo}, SHA-256 checked`);
+  return exe;
+}
 
 function binary(given) {
   const p = path.resolve(given);
@@ -358,7 +403,7 @@ async function main() {
   }
   if (o.forget) {
     // Only a folder the gate made: nothing in it but baselines/ and run-*/ folders.
-    const foreign = fs.existsSync(scratch) ? fs.readdirSync(scratch).filter(e => e !== 'baselines' && !/^run-\d{8}T\d{6}$/.test(e)) : [];
+    const foreign = fs.existsSync(scratch) ? fs.readdirSync(scratch).filter(e => e !== 'baselines' && e !== 'bins' && !/^run-\d{8}T\d{6}$/.test(e)) : [];
     if (foreign.length) throw new SetupError(`${scratch} holds more than the gate's own folders (${foreign.slice(0, 3).join(', ')}): delete it by hand`);
     fs.rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     console.log(`deleted ${scratch}`);
@@ -418,7 +463,15 @@ async function main() {
   const baselineFile = path.join(store, `base-${baseVersion}-${key}.jsonl`);
   const baselineReused = !o.freshBaseline && fs.existsSync(baselineFile);
   console.log(`${calls.length} calls, ${config.roots} Project configuration folder(s); baseline ${baselineReused ? 'found, the released version is not replayed' : 'to replay'}`);
-  if (!baselineReused && !baseExe) throw new SetupError(`no stored baseline for ${baseVersion} and these calls: give --base <apdlc.exe|folder>`);
+  // No stored baseline and no --base: the released version's published binary (decision log
+  // 2026-12-19). --base-repo names where it was released (default: this repository's origin).
+  let releasedExe = baseExe;
+  if (!baselineReused && !releasedExe) {
+    const repo = o.baseRepo ?? (await originRepo());
+    releasedExe = await publishedBinary(baseVersion, repo, scratch);
+    const answered = await versionOf(releasedExe);
+    if (answered !== baseVersion) throw new SetupError(`the published binary answers ${answered}, not ${baseVersion}`);
+  }
 
   fs.mkdirSync(runDir);
   const outNew = path.join(runDir, 'out-new.jsonl');
@@ -431,7 +484,7 @@ async function main() {
   if (baselineReused) {
     fs.copyFileSync(baselineFile, outBase);
   } else {
-    const baseService = await startService('released', baseExe, basePort, path.join(runDir, 'data-base'), packs);
+    const baseService = await startService('released', releasedExe, basePort, path.join(runDir, 'data-base'), packs);
     if (baseService.version !== baseVersion) throw new SetupError(`the released service answers ${baseService.version}, not ${baseVersion}`);
     await replay(baseService, callsFile, calls, outBase);
     await stopService(baseService);

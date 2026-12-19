@@ -42,6 +42,13 @@ internal interface IDoctorProbes
 
     /// <summary>The match timeout a new pattern gets in this process.</summary>
     TimeSpan PatternTimeLimit();
+
+    /// <summary>
+    /// Whether a client can connect to a Unix socket made in <paramref name="folder"/>: a test socket
+    /// is bound, listened on, connected to and deleted. False when it binds but the connect fails;
+    /// null when it cannot be tried (no folder, no right to create a file there, a path too long).
+    /// </summary>
+    bool? SocketFolderConnects(string folder);
 }
 
 internal sealed record UacSetting(int? EnableLua, int? ConsentPromptBehaviorAdmin);
@@ -188,6 +195,15 @@ internal static class Doctor
                     break;
                 case Answer.Nothing n:
                     Error("service", $"no answer on {client.Where} ({n.Reason}): the hooks fail closed, every call blocked, until the service runs");
+                    // On some Windows machines a socket under the profile's AppData binds but nobody can
+                    // connect to it (decision log 2026-12-19): the service then looks up while every hook
+                    // fails. Tried only here, when the socket does not answer.
+                    if (client.SocketPath is { } unanswered && Path.GetDirectoryName(unanswered) is { Length: > 0 } folder
+                        && probes.SocketFolderConnects(folder) is false)
+                    {
+                        Error("socket", $"a socket in {folder} binds, but no client can connect to it (on Windows, folders under the profile's AppData do this on some machines): put the socket outside AppData (service.json socket, or APDLC_SOCKET)");
+                    }
+
                     break;
             }
 
@@ -613,6 +629,62 @@ internal sealed class SystemDoctorProbes : IDoctorProbes
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             return null;
+        }
+    }
+
+    public bool? SocketFolderConnects(string folder)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return null;
+        }
+
+        // A short random name; 104 bytes is the smallest sun_path limit (macOS).
+        var path = Path.Combine(folder, $".probe-{Guid.NewGuid().ToString("N")[..8]}.sock");
+        if (System.Text.Encoding.UTF8.GetByteCount(path) > 104)
+        {
+            return null;
+        }
+
+        var endpoint = new System.Net.Sockets.UnixDomainSocketEndPoint(path);
+        try
+        {
+            using var listener = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Unspecified);
+            try
+            {
+                listener.Bind(endpoint);
+                listener.Listen(1);
+            }
+            catch (System.Net.Sockets.SocketException)
+            {
+                return null;
+            }
+
+            using var client = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Unspecified);
+            try
+            {
+                client.Connect(endpoint);
+                return true;
+            }
+            catch (System.Net.Sockets.SocketException)
+            {
+                return false;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // The check's own file; a folder that keeps it is the problem reported.
+            }
         }
     }
 

@@ -15,7 +15,7 @@ when to run it and what to do on a failure: the `/release-gate` skill (`.claude/
 The usual run:
 
 ```
-node tools/replay/gate.mjs --transcripts <transcript folder> --base <released build> --new <new build> --packs <packs>
+node tools/replay/gate.mjs --transcripts <transcript folder> --base-version <X.Y.Z> [--base-repo <owner/repo>] --new <new build> --packs <packs>
 node tools/replay/gate.mjs --calls latest --base-version <X.Y.Z> --new <new build> --packs <packs>
 ```
 
