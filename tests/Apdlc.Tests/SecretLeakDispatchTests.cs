@@ -20,6 +20,9 @@ public sealed class SecretLeakDispatchTests : IDisposable
     // Non-ASCII, and its base64 (UTF-8) holds a slash: the escaped-slash form is exercised too.
     private const string NonAscii = "example-secret-0003-\u00e9\u00e8\u00ea\u00eb\u00ff?";
 
+    // A quote, a backslash and a tab: JSON-escaped in the payload, found in its decoded view.
+    private const string Escaped = "example-secret-0007\"q\\b\tt";
+
     private readonly TempDir _data = new();
     private readonly HostFixture _fixture = new("apdlc-leak-");
     private readonly SecretStore _store;
@@ -30,6 +33,7 @@ public sealed class SecretLeakDispatchTests : IDisposable
         _store = new SecretStore(_data.Path);
         _store.Set("EXAMPLE_TOKEN", Ascii);
         _store.Set("EXAMPLE_SECRET", NonAscii);
+        _store.Set("EXAMPLE_PASSWORD", Escaped);
         _dispatcher = new Dispatcher(
             ServiceRules.Build(new ControlStore(_data.Path).Read, new ProjectAccessRule([], _fixture.Paths), RemoteWritePolicy.Core,
                 _ => new FileClaimStore(Path.Combine(_data.Path, "claims"))),
@@ -45,7 +49,7 @@ public sealed class SecretLeakDispatchTests : IDisposable
     public static TheoryData<string, string, string> Leaks()
     {
         var data = new TheoryData<string, string, string>();
-        foreach (var (name, value) in new[] { ("EXAMPLE_TOKEN", Ascii), ("EXAMPLE_SECRET", NonAscii) })
+        foreach (var (name, value) in new[] { ("EXAMPLE_TOKEN", Ascii), ("EXAMPLE_SECRET", NonAscii), ("EXAMPLE_PASSWORD", Escaped) })
         {
             foreach (var form in Forms(value))
             {
@@ -67,9 +71,9 @@ public sealed class SecretLeakDispatchTests : IDisposable
             answer, StringComparison.Ordinal);
         var audit = AuditText();
         Assert.Contains("core.secret-leak:deny", audit, StringComparison.Ordinal);
-        foreach (var value in new[] { Ascii, NonAscii })
+        foreach (var value in new[] { Ascii, NonAscii, Escaped })
         {
-            foreach (var f in Forms(value))
+            foreach (var f in Forms(value).SelectMany(f => new[] { f, JavaScriptEncoder.UnsafeRelaxedJsonEscaping.Encode(f) }))
             {
                 Assert.DoesNotContain(f, answer, StringComparison.Ordinal);
                 Assert.DoesNotContain(f, audit, StringComparison.Ordinal);
@@ -98,9 +102,36 @@ public sealed class SecretLeakDispatchTests : IDisposable
     {
         ISecretSource source = _store;
 
-        Assert.Equal(2, source.Count);
+        Assert.Equal(3, source.Count);
         Assert.Equal(["EXAMPLE_SECRET", "EXAMPLE_TOKEN"], source.Find(Ascii + " " + NonAscii));
         Assert.Empty(source.Find("nothing here"));
+    }
+
+    [Fact]
+    public void A_store_it_cannot_read_is_reported_without_a_path_or_a_value()
+    {
+        File.WriteAllText(_store.Path, "{ not json");
+
+        foreach (var _ in new[] { 1, 2 })
+        {
+            var answer = _dispatcher.Answer(Context("Bash", Ascii), DispatchMode.Enforce);
+
+            Assert.StartsWith("{\"decision\":\"block\",\"reason\":\"[core.secret-leak] the leak detector cannot read its secret store", answer, StringComparison.Ordinal);
+            Assert.Contains("run apdlc doctor", answer, StringComparison.Ordinal);
+            Assert.DoesNotContain("secrets.json", answer, StringComparison.Ordinal);
+            Assert.DoesNotContain(JavaScriptEncoder.UnsafeRelaxedJsonEscaping.Encode(_data.Path), answer, StringComparison.Ordinal);
+            Assert.DoesNotContain(Ascii, answer, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void A_split_value_is_not_a_leak()
+    {
+        var json = "{\"session_id\":\"s\",\"tool_name\":\"Bash\",\"cwd\":\"C:\\\\work\",\"tool_input\":{\"command\":\"example\"}," +
+            "\"tool_response\":{\"stdout\":\"" + Ascii[..10] + "\",\"stderr\":\"" + Ascii[10..] + "\"}}";
+        var context = new HookContext(HookPayload.Parse(json, "PostToolUse"), _fixture.Paths, _store, new RuleOptions());
+
+        Assert.Equal("{}", _dispatcher.Answer(context, DispatchMode.Enforce));
     }
 
     // The value, base64 of the value and of ":" + value (UTF-8), each also with "/" written "\/".

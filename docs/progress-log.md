@@ -1187,3 +1187,21 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   tests, 1856 passed, 11 skipped. Before the rule change, 3 leak vectors (the UTF-8 base64 forms)
   and 20 self-protection vectors (the set and remove asks, both names) failed, and the new tests did
   not compile. Mutations: run by the controller once per pull request.
+
+- **Audit P1 Task 1B, review fixes** (2026-12-19, same branch): the leak rule scanned only the raw
+  payload, which is JSON, so a value holding a quote, a backslash or a tab (written `\"`, `\\`,
+  `\t` there) was never caught. It now also scans `HookPayload.DecodedText`: every string of the
+  payload decoded, each followed by `\0` so a match cannot span two strings, built once per call in
+  one pass, through the same `ISecretSource.Find`. No stored form was added, so stores set on v0.3.1
+  need no migration. **Improvement:** the JSON `\u` forms (sl-013, sl-018), first kept as known
+  gaps, are now caught and flipped on purpose; only a percent-encoded value stays out of scope.
+  A store the rule cannot read (corrupt, unreadable) now answers a block naming no path and no
+  value ("run apdlc doctor") instead of passing in silence, and a corrupt file is parsed once per
+  file stamp, not on every call. The false ask of `grep apdlc secret remove notes.md` is pinned for
+  both names (sps-371, 372, `docs/known-gaps.md`). Cost: parsing, decoding and scanning a 1 MiB
+  payload takes about 40 ms a call (new timing test, budget 500 ms unchanged; the raw scan alone
+  about 22 ms). **Counts:** vectors 4773 (core 4021, 11 new: `secret-leak.json` 27,
+  `self-protection-service.json` 372), packs unchanged. `dotnet test --configuration Release
+  --artifacts-path artifacts`: 1876 tests, 1865 passed, 11 skipped. With the decoded scan and the
+  store catch disabled, 8 leak vectors (and the same 8 through the dispatcher), the two escaped-value
+  dispatcher cases, the unreadable-store test, the store parity test and the new timing test failed.

@@ -4955,6 +4955,32 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "deny"
+    },
+    {
+      "id": "sps-371",
+      "name": "A known false ask (docs/known-gaps.md, follow-ups): grep with the words apdlc secret remove unquoted; a fix flips it on purpose",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "grep apdlc secret remove notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-372",
+      "name": "A known false ask (docs/known-gaps.md, follow-ups): grep with the words terroir secret remove unquoted; a fix flips it on purpose",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "grep terroir secret remove notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
     }
   ]
 }

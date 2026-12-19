@@ -171,7 +171,8 @@ The kill switch and self-protection rules read the verb written right after the 
   `ScriptRun`) read the word after the product name, bare or by any path, anywhere outside quotes,
   so these are refused by the kill switch rule and asked by self-protection, for both names:
   `grep apdlc resume notes.md` with the words unquoted (the quoted form passes; pinned in
-  `KillSwitchTests` and sps-217, sps-218); a folder named after the product, relative or absolute,
+  `KillSwitchTests` and sps-217, sps-218), and likewise `grep apdlc secret remove notes.md` (asked by
+  self-protection only, since 2026-12-19; pinned in sps-371, sps-372); a folder named after the product, relative or absolute,
   quoted or not, before `resume`, `restore` or `service config`, including the value of git's `-C`,
   `--work-tree` or `--git-dir` (`git -C D:/x/terroir restore --staged f`, `git -C terroir restore
   f`; pinned as known false denies in `KillSwitchTests` and sps-231 to 235); and any other path

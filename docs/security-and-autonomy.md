@@ -128,7 +128,9 @@ user's presence (SEC-16): once per plan under `plan`, once per write under `per-
   (`secrets.json`), and keeps only lengths and hashes of each form a value takes in a transcript;
   the user registers each secret with `apdlc secret set NAME` (elevated on a service install).
   User-scope variables are no longer read: the service account cannot see them (audit CTRL-01).
-  Out of scope, by design: a value percent-encoded or written with JSON `\u` escapes. A session's
+  Both the raw payload and its decoded strings are scanned, so a value holding a quote, a backslash
+  or a tab, or written with JSON `\u` escapes, is caught; a store it cannot read is reported on each
+  call. Out of scope, by design: a percent-encoded value. A session's
   `apdlc secret set` or `remove` is asked (`core.self-protection`), and the store's files in the
   data root are refused like the rest of it.
 

@@ -37,7 +37,9 @@ public sealed class SecretStore(string dataRoot) : ISecretSource
 
     private sealed record Entry(DateTimeOffset SetAt, Form[] Forms);
 
-    private sealed record CacheEntry((long Length, DateTime Written) Stamp, Snapshot State);
+    // A file read once per stamp: its snapshot, or why it cannot be read (a corrupt file is not
+    // parsed again on every call, only once it changes).
+    private sealed record CacheEntry((long Length, DateTime Written) Stamp, Snapshot? State, string? Error);
 
     private CacheEntry? _cache;
 
@@ -163,11 +165,21 @@ public sealed class SecretStore(string dataRoot) : ISecretSource
         var stamp = (info.Length, info.LastWriteTimeUtc);
         if (Volatile.Read(ref _cache) is { } c && c.Stamp == stamp)
         {
-            return c.State;
+            return c.State ?? throw new InvalidDataException(c.Error);
         }
 
-        var state = new Snapshot(Parse(ReadShared(Path)));
-        Volatile.Write(ref _cache, new CacheEntry(stamp, state));
+        Snapshot state;
+        try
+        {
+            state = new Snapshot(Parse(ReadShared(Path)));
+        }
+        catch (InvalidDataException e)
+        {
+            Volatile.Write(ref _cache, new CacheEntry(stamp, null, e.Message));
+            throw;
+        }
+
+        Volatile.Write(ref _cache, new CacheEntry(stamp, state, null));
         return state;
     }
 

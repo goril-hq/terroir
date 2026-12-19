@@ -40,7 +40,8 @@ public sealed class SecretStoreTests : IDisposable
             var text = v.GetProperty("input").GetProperty("Text").GetString()!;
             var expected = v.GetProperty("expect").GetString()!;
             Assert.Equal(SecretLeakRule.Find(text, secrets), store.Find(text));
-            Assert.Equal(expected, string.Join(",", store.Find(text)));
+            Assert.Equal(SecretLeakRule.Find(LeakScan.Decoded(text), secrets), store.Find(LeakScan.Decoded(text)));
+            Assert.Equal(expected, string.Join(",", LeakScan.Of(store, text)));
             count++;
         }
 
@@ -184,6 +185,42 @@ public sealed class SecretStoreTests : IDisposable
         store.Remove("FAKE_A_PAT");
 
         Assert.Equal(["secrets.json", "secrets.lock"], Directory.GetFiles(_dir.Path).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    [Trait("Category", "Timing")]
+    public void A_megabyte_payload_is_parsed_decoded_and_scanned_in_budget()
+    {
+        // What the rule does per PostToolUse call: parse, build the decoded view, scan both views.
+        var store = NewStore();
+        store.Set("FAKE_A_PAT", Fake);
+        store.Set("FAKE_B_TOKEN", Other);
+        store.Set("FAKE_C_SECRET", "third-fake-secret-value-abcdefgh");
+        store.Set("FAKE_D_QUOTE", "fourth-fake-\"quoted\"-value-00000");
+        var stdout = new StringBuilder(1024 * 1024 + 64);
+        var random = new Random(7);
+        while (stdout.Length < 1024 * 1024)
+        {
+            stdout.Append((char)('a' + random.Next(26)));
+            if (random.Next(64) == 0)
+            {
+                stdout.Append("\\\"\\t");
+            }
+        }
+
+        stdout.Append(" fourth-fake-\\\"quoted\\\"-value-00000");
+        var json = "{\"session_id\":\"s\",\"tool_name\":\"Bash\",\"cwd\":\"C:\\\\work\",\"tool_input\":{\"command\":\"example\"}," +
+            "\"tool_response\":{\"stdout\":\"" + stdout + "\",\"stderr\":\"\"}}";
+        IReadOnlyList<string> found = [];
+
+        var median = Timing.Median(() =>
+        {
+            var payload = HookPayload.Parse(json, "PostToolUse");
+            found = SecretLeakRule.Scan(store, payload.RawText, payload.DecodedText);
+        });
+
+        Assert.Equal(["FAKE_D_QUOTE"], found);
+        Assert.True(median < TimeSpan.FromMilliseconds(500), $"parse, decode and scan took {median.TotalMilliseconds:0} ms over 1 MiB (budget 500 ms)");
     }
 
     [Fact]

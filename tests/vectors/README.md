@@ -1133,5 +1133,10 @@ stay as guards; gf-068 was added for a mutation, gf-069 for the last case).
 sl-010 to sl-018, written for the leak detector reading the secret store, not extracted, and a third
 fake secret `FAKE_C_SECRET` in its fixture: non-ASCII, with a slash in its base64, so the UTF-8
 forms the store hashes are proven. A value embedded in a URL and the base64 of the value alone are
-caught. Known gaps, kept as vectors that expect nothing: a value percent-encoded, and a value (or
-its non-ASCII characters) written as JSON `\u` escapes; the detector matches exact forms only.
+caught. Known gap, kept as a vector that expects nothing: a value percent-encoded; the detector
+matches exact forms only. The JSON `\u` forms (sl-013, sl-018) first expected nothing too; the same
+day the rule began scanning the payload's decoded strings as well, and they flipped on purpose to
+the secret they hold. sl-019 to sl-027 (and `FAKE_D_QUOTE`, `FAKE_E_BACKSLASH`, `FAKE_F_TAB`)
+cover values holding a quote, a backslash or a tab, which the payload's JSON escapes; a value is one
+line, so a newline is only around one (sl-025). A value split across two strings is not a leak
+(sl-026); a text that is not JSON is scanned raw only (sl-027).

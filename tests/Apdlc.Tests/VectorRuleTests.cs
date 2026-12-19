@@ -37,7 +37,7 @@ public sealed class VectorRuleTests : IDisposable
 
         AssertAll(doc, v =>
         {
-            var found = SecretLeakRule.Find(v.Input.GetProperty("Text").GetString()!, secrets);
+            var found = LeakScan.Of(new FixedSecretSource(secrets), v.Input.GetProperty("Text").GetString()!);
             return string.Join(",", found);
         });
     }
@@ -77,7 +77,7 @@ public sealed class VectorRuleTests : IDisposable
             return string.Join(",", named);
         });
 
-        // Neither an answer nor the audit holds a value, in any form.
+        // Neither an answer nor the audit holds a value, in any form (escaped slashes and JSON escapes included).
         var audit = string.Concat(Directory.GetFiles(Path.Combine(data.Path, "audit")).Select(File.ReadAllText));
         Assert.Contains("core.secret-leak:deny", audit, StringComparison.Ordinal);
         foreach (var value in secrets.Values)
@@ -85,14 +85,23 @@ public sealed class VectorRuleTests : IDisposable
             foreach (var form in new[] { value, Convert.ToBase64String(Encoding.UTF8.GetBytes(value)), Convert.ToBase64String(Encoding.UTF8.GetBytes(":" + value)) })
             {
                 Assert.DoesNotContain(form, audit, StringComparison.Ordinal);
+                Assert.DoesNotContain(form.Replace("/", "\\/", StringComparison.Ordinal), audit, StringComparison.Ordinal);
+                Assert.DoesNotContain(JsonEncodedText.Encode(form).ToString(), audit, StringComparison.Ordinal);
             }
         }
     }
 
-    // A PostToolUse payload whose stdout holds the text as written. Non-ASCII and + stay as they are
-    // (Claude Code's encoder escapes neither); a \/ in the text stands for a slash its encoder escaped.
+    // A PostToolUse payload holding the text: a JSON text (a payload fragment) as its tool_response,
+    // verbatim, any other text as its stdout. Non-ASCII and + stay as they are (Claude Code's encoder
+    // escapes neither); a \/ in the text stands for a slash its encoder escaped.
     private static string PostToolUse(string text)
     {
+        if (LeakScan.Decoded(text) != "" && text.TrimStart().StartsWith('{'))
+        {
+            return "{\"session_id\":\"vector\",\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"cwd\":\"C:\\\\work\"," +
+                "\"tool_input\":{\"command\":\"example\"},\"tool_response\":" + text + "}";
+        }
+
         var stdout = "\"" + System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping.Encode(text)
             .Replace("\\\\/", "\\/", StringComparison.Ordinal) + "\"";
         return "{\"session_id\":\"vector\",\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"cwd\":\"C:\\\\work\"," +

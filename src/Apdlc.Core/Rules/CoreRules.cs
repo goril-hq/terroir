@@ -390,7 +390,9 @@ public sealed class EmDashRule : IRule
 /// client AI policy requires (ported from its leak detector). Exact values only: raw, base64 of
 /// ":" + value (the Basic credential), base64 of the value (UTF-8, as the store hashes them), with
 /// JSON-escaped slashes too. The secrets are the ones registered with apdlc secret set, read from
-/// the store in the data root (audit CTRL-01): the rule sees names, never a value.
+/// the store in the data root (audit CTRL-01): the rule sees names, never a value. Two views are
+/// scanned: the raw payload (JSON, as sent) and its decoded strings, where a value holding a quote,
+/// a backslash or a tab, or written with \u escapes, appears as it was.
 /// </summary>
 public sealed class SecretLeakRule : IRule
 {
@@ -402,12 +404,39 @@ public sealed class SecretLeakRule : IRule
 
     public RuleVerdict Evaluate(HookContext context)
     {
-        var names = context.Secrets.Find(context.Payload.RawText);
+        IReadOnlyList<string> names;
+        try
+        {
+            names = Scan(context.Secrets, context.Payload.RawText, context.Payload.DecodedText);
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            // The tool has already run: this only tells the session the detector is blind. No path,
+            // no message of the exception (it names the store's path).
+            return new RuleVerdict(Id, Decision.Deny,
+                "the leak detector cannot read its secret store, so this call was not checked for a leak: run apdlc doctor, or tell the user to.");
+        }
+
         return names.Count == 0
             ? RuleVerdict.None(Id)
             : new RuleVerdict(Id, Decision.Deny,
                 $"SECRET LEAK: the value of {string.Join(", ", names)} appeared in this {context.Payload.ToolName} call, so it is now in the conversation and in the transcript. " +
                 "Stop and tell the user now: which secret, which call, and that the leak must be reported. Recommend revoking that token, which is the user's act. Never repeat the value.");
+    }
+
+    /// <summary>The names found in either view (raw and decoded), sorted ordinal; names only.</summary>
+    public static IReadOnlyList<string> Scan(ISecretSource secrets, string raw, string decoded)
+    {
+        var found = secrets.Find(raw);
+        var more = secrets.Find(decoded);
+        if (more.Count == 0)
+        {
+            return found;
+        }
+
+        var names = found.Union(more, StringComparer.Ordinal).ToList();
+        names.Sort(StringComparer.Ordinal);
+        return names;
     }
 
     /// <summary>

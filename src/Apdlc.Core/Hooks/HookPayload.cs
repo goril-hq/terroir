@@ -31,6 +31,50 @@ public sealed class HookPayload
     /// <summary>The raw payload text; secret-leak rules search all of it (input and response).</summary>
     public string RawText { get; private init; } = "";
 
+    private string? _decoded;
+
+    /// <summary>
+    /// Every string of the payload, property names included, JSON-decoded and each followed by
+    /// <c>\0</c>: the text as the tool wrote or read it, where <see cref="RawText"/> holds a quote as
+    /// <c>\"</c>, a backslash as <c>\\</c>, a tab as <c>\t</c> and any character as a <c>\u</c>
+    /// escape. The separator keeps a match from spanning two strings. Built once per call, on first
+    /// use, in one pass over the parsed document (its depth is bounded by the parser).
+    /// </summary>
+    public string DecodedText => _decoded ??= Decode(Root);
+
+    /// <summary>The strings of <paramref name="root"/>, decoded, each followed by <c>\0</c> (see <see cref="DecodedText"/>).</summary>
+    public static string Decode(JsonElement root)
+    {
+        var text = new System.Text.StringBuilder();
+        Append(root, text);
+        return text.ToString();
+    }
+
+    private static void Append(JsonElement element, System.Text.StringBuilder text)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.String:
+                text.Append(element.GetString()).Append('\0');
+                break;
+            case JsonValueKind.Object:
+                foreach (var property in element.EnumerateObject())
+                {
+                    text.Append(property.Name).Append('\0');
+                    Append(property.Value, text);
+                }
+
+                break;
+            case JsonValueKind.Array:
+                foreach (var item in element.EnumerateArray())
+                {
+                    Append(item, text);
+                }
+
+                break;
+        }
+    }
+
     /// <summary>
     /// A tool that runs a shell command: Bash, PowerShell, Monitor (it runs its <c>command</c> input and
     /// watches the output), or a tool of the app's terminal server that runs its <c>command</c> input
