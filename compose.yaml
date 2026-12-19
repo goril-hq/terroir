@@ -7,7 +7,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: agentic-pdlc/apdlc:0.3.0
+    image: agentic-pdlc/apdlc:0.3.1
     restart: unless-stopped
     ports:
       # Loopback only, never another interface. APDLC_PORT moves the host side; inside, 27613.
