@@ -27,9 +27,9 @@ public sealed class KillSwitchRule(Func<ControlState> control) : IRule, IEnforce
         ["gitlab"] = GitLabPack.GlabCall + "|" + GitLabPack.Host,
     };
 
-    // The verb right after the program, as run (a quoted path to apdlc.exe included, a folder named
-    // after the product not: SelfProtectionRule.ProductRun); text that only names it (grep, echo, a
-    // commit message, a note written by heredoc) is not a lift.
+    // The verb right after the program, as run (a quoted path to apdlc.exe included; a folder named
+    // after the product given to git -C is not: SelfProtectionRule.ProductRun); text that only names it
+    // (grep, echo, a commit message, a note written by heredoc) is not a lift.
     private const string LiftCommand = @"(?i)(?<=" + SelfProtectionRule.ProductRun + @")(resume|restore)\b";
     private const string ControlFile = @"(?i)[\\/](apdlc|terroir)[\\/]data[\\/]control(\.json|\.lock|\.kill|-log\.jsonl)\b";
 

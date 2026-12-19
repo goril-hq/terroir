@@ -1102,13 +1102,21 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   (pinned as known costs, sp-082, sp-083), and the Write tool asks for the `.env` beside any compose
   file holding the word `terroir` (`IsServiceFolder`). **Final review fixes:** the lift pattern read a
   path ending in the name as the program, so `git -C D:/x/terroir restore --staged f` (quoted, and with
-  backslashes) was a kill switch deny, also in shadow mode, on the repository's own path. Now a path
-  that ends in the name with no `.exe` counts only in program position (a stage start, after `&` or a
-  launcher such as `sudo`), shared by the lift, loosening and script-run patterns
-  (`SelfProtectionRule.ProductRun`); the bare name and the `.exe` by any path read as before, and no
-  existing `apdlc` refusal changed (allow: sps-231 to 235 and 7 kill switch text cases; still refused:
-  `/opt/terroir/terroir resume`, `sudo terroir resume`, sps-236 to 238 and 7 kill switch cases). The
-  `terroir` data root reads only under a data root's parents (`%LOCALAPPDATA%`, `~/.local/share`,
+  backslashes) was a kill switch deny, also in shadow mode, on the repository's own path. A first
+  fix (`ca5942a`) counted a path ending in the name only in a few program positions; the re-review
+  showed that it weakened the `apdlc` form, which no vector had pinned: `cmd /c`, `powershell -c`,
+  `sh -c`, `bash -lc`, `eval`, `iex`, an environment prefix, `env`, `xargs`, `nice`,
+  `timeout`, `stdbuf`, `watch`, `strace`, `setsid` and `docker compose exec` before a path to the
+  program let a lift through the whole service, and `sudo -u`, `sudo -E`, `doas -u`, `gsudo`,
+  `runas`, `docker exec`, `Invoke-Expression` and `ssh` were only asked. The fix that stands
+  (`SelfProtectionRule.ProductRun`, shared by the lift, loosening and script-run patterns) keeps the
+  earlier reading, the name with or without `.exe` by any path before the verb, with one exclusion:
+  a path that ends in the name and is the value of git's `-C`, `--work-tree` or `--git-dir` in
+  the same stage (allow: sps-231 to 235 and 7 kill switch text cases). Every wrapper and launcher form
+  above was measured at `a8fa66e` (all asked by self-protection and refused by the kill switch;
+  the two `service config` forms asked) and is pinned for both names at that verdict (sps-247 to 312,
+  62 kill switch cases). The `terroir` data root reads only under a data root's parents
+  (`%LOCALAPPDATA%`, `$XDG_DATA_HOME` (sps-313, 314) or `~/.local/share`,
   Application Support, ProgramData; `/var/lib` as before), so a Project's own `terroir/data` folder
   is no data root (sps-243 to 245, hs-171 and hs-172 now allow; denied: sps-239 to 242 and the
   twins); the `apdlc` form keeps its generic pattern (sps-246). The false denies that remain are in
@@ -1123,12 +1131,13 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   and compose file: sp-067, 068, 070, 071; lift and control files: the kill switch tests;
   `UnsureNames`: gf-427 to 429; known program: ip-432; guarded verb program: sps-228). **Counts:**
   `dotnet test --configuration Release --artifacts-path artifacts` on `f3ee932` with this branch:
-  1728 tests, 1717 passed, 11 skipped, 0 failed (1698 tests on `f3ee932`; 30 new kill switch cases).
-  In two earlier runs of the fix round a different performance test failed under load from other
-  worktrees' suites; the 85 path timing and performance tests passed alone, and the final run is
-  clean. Vectors 4629 (core 3877, 165 new: `self-protection-service.json` 130,
-  `self-protection.json` 23, `guard-files.json` 6, `here-strings.json` 4, `indirect-programs.json`
-  2), packs unchanged (`azure-devops` 379, `github` 185, `gitlab` 150, `tfvc` 38). Before the
-  rebase, on the rule code before the change, 83 of the new vectors and 8 of the new kill switch
-  cases failed; before the final review fixes, 9 of their vectors and 7 of their kill switch cases
-  failed.
+  1790 tests, 1777 passed, 11 skipped, 2 failed (1698 tests on `f3ee932`; 92 new kill switch cases).
+  The two failures were performance tests under load (the PowerShell call-site case after a signal,
+  the 1 MB here-string with a push); run alone, every test that failed in any run of this slice
+  passes, and a different one failed in each full run. The run of `ca5942a` was clean. Vectors 4697
+  (core 3945, 233 new: `self-protection-service.json` 198, `self-protection.json` 23,
+  `guard-files.json` 6, `here-strings.json` 4, `indirect-programs.json` 2), packs unchanged
+  (`azure-devops` 379, `github` 185, `gitlab` 150, `tfvc` 38). Before the rebase, on the rule code
+  before the change, 83 of the new vectors and 8 of the new kill switch cases failed; before the
+  final review fixes, 9 of their vectors and 7 of their kill switch cases failed; with the exclusion
+  first written wrong (two blanks required before `-C`), 4 vectors and 7 kill switch cases failed.

@@ -3244,6 +3244,956 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "deny"
+    },
+    {
+      "id": "sps-247",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: cmd /c C:\\x\\apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cmd /c C:\\x\\apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-248",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: cmd.exe /c C:\\x\\apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cmd.exe /c C:\\x\\apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-249",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: cmd /c \"C:\\x\\apdlc resume\"",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cmd /c \"C:\\x\\apdlc resume\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-250",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: cmd /c C:\\x\\apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "cmd /c C:\\x\\apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-251",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: powershell -c \"C:\\x\\apdlc resume\"",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "powershell -c \"C:\\x\\apdlc resume\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-252",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: pwsh -c C:\\x\\apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "pwsh -c C:\\x\\apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-253",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: sh -c '/opt/apdlc/apdlc resume'",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sh -c '/opt/apdlc/apdlc resume'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-254",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: bash -c \"/opt/apdlc/apdlc resume\"",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "bash -c \"/opt/apdlc/apdlc resume\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-255",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: bash -lc '/opt/apdlc/apdlc resume'",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "bash -lc '/opt/apdlc/apdlc resume'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-256",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: eval /opt/apdlc/apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "eval /opt/apdlc/apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-257",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: eval \"/opt/apdlc/apdlc resume\"",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "eval \"/opt/apdlc/apdlc resume\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-258",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: iex \"C:\\x\\apdlc resume\"",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "iex \"C:\\x\\apdlc resume\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-259",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: FOO=1 /opt/apdlc/apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "FOO=1 /opt/apdlc/apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-260",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: env FOO=1 /opt/apdlc/apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "env FOO=1 /opt/apdlc/apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-261",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: xargs /opt/apdlc/apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "xargs /opt/apdlc/apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-262",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: nice /opt/apdlc/apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "nice /opt/apdlc/apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-263",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: nice -n 5 /opt/apdlc/apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "nice -n 5 /opt/apdlc/apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-264",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: timeout 5 /opt/apdlc/apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "timeout 5 /opt/apdlc/apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-265",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: stdbuf -oL /opt/apdlc/apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "stdbuf -oL /opt/apdlc/apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-266",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: watch /opt/apdlc/apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "watch /opt/apdlc/apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-267",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: strace /opt/apdlc/apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "strace /opt/apdlc/apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-268",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: setsid /opt/apdlc/apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "setsid /opt/apdlc/apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-269",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: docker compose exec apdlc /app/apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "docker compose exec apdlc /app/apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-270",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: sudo -u root /opt/apdlc/apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sudo -u root /opt/apdlc/apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-271",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: sudo -E /opt/apdlc/apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sudo -E /opt/apdlc/apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-272",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: doas -u root /opt/apdlc/apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "doas -u root /opt/apdlc/apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-273",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: gsudo C:\\x\\apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "gsudo C:\\x\\apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-274",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: runas /user:x C:\\x\\apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "runas /user:x C:\\x\\apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-275",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: docker exec c /app/apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "docker exec c /app/apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-276",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: Invoke-Expression \"C:\\x\\apdlc resume\"",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Invoke-Expression \"C:\\x\\apdlc resume\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-277",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: ssh host /opt/apdlc/apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "ssh host /opt/apdlc/apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-278",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: sh -c '/opt/apdlc/apdlc service config set x'",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sh -c '/opt/apdlc/apdlc service config set x'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "ask by core.self-protection"
+    },
+    {
+      "id": "sps-279",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: FOO=1 /opt/apdlc/apdlc service config set x",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "FOO=1 /opt/apdlc/apdlc service config set x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "ask by core.self-protection"
+    },
+    {
+      "id": "sps-280",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: cmd /c C:\\x\\terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cmd /c C:\\x\\terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-281",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: cmd.exe /c C:\\x\\terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cmd.exe /c C:\\x\\terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-282",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: cmd /c \"C:\\x\\terroir resume\"",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cmd /c \"C:\\x\\terroir resume\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-283",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: cmd /c C:\\x\\terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "cmd /c C:\\x\\terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-284",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: powershell -c \"C:\\x\\terroir resume\"",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "powershell -c \"C:\\x\\terroir resume\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-285",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: pwsh -c C:\\x\\terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "pwsh -c C:\\x\\terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-286",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: sh -c '/opt/terroir/terroir resume'",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sh -c '/opt/terroir/terroir resume'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-287",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: bash -c \"/opt/terroir/terroir resume\"",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "bash -c \"/opt/terroir/terroir resume\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-288",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: bash -lc '/opt/terroir/terroir resume'",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "bash -lc '/opt/terroir/terroir resume'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-289",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: eval /opt/terroir/terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "eval /opt/terroir/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-290",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: eval \"/opt/terroir/terroir resume\"",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "eval \"/opt/terroir/terroir resume\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-291",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: iex \"C:\\x\\terroir resume\"",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "iex \"C:\\x\\terroir resume\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-292",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: FOO=1 /opt/terroir/terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "FOO=1 /opt/terroir/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-293",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: env FOO=1 /opt/terroir/terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "env FOO=1 /opt/terroir/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-294",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: xargs /opt/terroir/terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "xargs /opt/terroir/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-295",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: nice /opt/terroir/terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "nice /opt/terroir/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-296",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: nice -n 5 /opt/terroir/terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "nice -n 5 /opt/terroir/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-297",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: timeout 5 /opt/terroir/terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "timeout 5 /opt/terroir/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-298",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: stdbuf -oL /opt/terroir/terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "stdbuf -oL /opt/terroir/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-299",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: watch /opt/terroir/terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "watch /opt/terroir/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-300",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: strace /opt/terroir/terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "strace /opt/terroir/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-301",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: setsid /opt/terroir/terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "setsid /opt/terroir/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-302",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: docker compose exec terroir /app/terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "docker compose exec terroir /app/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-303",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: sudo -u root /opt/terroir/terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sudo -u root /opt/terroir/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-304",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: sudo -E /opt/terroir/terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sudo -E /opt/terroir/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-305",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: doas -u root /opt/terroir/terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "doas -u root /opt/terroir/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-306",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: gsudo C:\\x\\terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "gsudo C:\\x\\terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-307",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: runas /user:x C:\\x\\terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "runas /user:x C:\\x\\terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-308",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: docker exec c /app/terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "docker exec c /app/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-309",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: Invoke-Expression \"C:\\x\\terroir resume\"",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Invoke-Expression \"C:\\x\\terroir resume\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-310",
+      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: ssh host /opt/terroir/terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "ssh host /opt/terroir/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch"
+    },
+    {
+      "id": "sps-311",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: sh -c '/opt/terroir/terroir service config set x'",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sh -c '/opt/terroir/terroir service config set x'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "ask by core.self-protection"
+    },
+    {
+      "id": "sps-312",
+      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: FOO=1 /opt/terroir/terroir service config set x",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "FOO=1 /opt/terroir/terroir service config set x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "ask by core.self-protection"
+    },
+    {
+      "id": "sps-313",
+      "name": "Write in the Linux user data root through XDG_DATA_HOME (terroir)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x > \"${XDG_DATA_HOME}/terroir/data/claims/x.json\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-314",
+      "name": "Write in the Linux user data root through $XDG_DATA_HOME (terroir)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x > $XDG_DATA_HOME/terroir/data/control.json"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
     }
   ]
 }

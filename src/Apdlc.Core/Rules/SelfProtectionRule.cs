@@ -22,11 +22,12 @@ public sealed class SelfProtectionRule : IRule
 
     // The data root, by its default host location (ADR 0004, 0008). The apdlc form reads any
     // apdlc/data folder; the terroir form only under the parents a data root has (DataRoot,
-    // InstallLayout: %LOCALAPPDATA%, ~/.local/share, Application Support, ProgramData; /var/lib is
-    // ServiceDataRoot), since terroir is a word a Project may use for its own folders.
+    // InstallLayout: %LOCALAPPDATA%, $XDG_DATA_HOME or ~/.local/share, Application Support,
+    // ProgramData; /var/lib is ServiceDataRoot), since terroir is a word a Project may use for its
+    // own folders.
     private const string DataRoot =
         @"(?i)(^|[\\/])apdlc[\\/]data([\\/]|$|[\s""';&|)])|" +
-        @"(\b(AppData[\\/]Local|LOCALAPPDATA[%}]?|ProgramData[%}]?)|[\\/]\.local[\\/]share|[\\/]Application\\? Support)[\\/]terroir[\\/]data([\\/]|$|[\s""';&|)])";
+        @"(\b(AppData[\\/]Local|LOCALAPPDATA[%}]?|ProgramData[%}]?|XDG_DATA_HOME[%}]?)|[\\/]\.local[\\/]share|[\\/]Application\\? Support)[\\/]terroir[\\/]data([\\/]|$|[\s""';&|)])";
 
     // The service install's own data root on Linux (the Windows and macOS ones end in apdlc/data).
     private const string ServiceDataRoot = @"(?i)(^|[^\w.-])/var/lib/(apdlc|terroir)([\\/]|$|[\s""';&|)])";
@@ -67,15 +68,15 @@ public sealed class SelfProtectionRule : IRule
         @"(?<=^|[\s;&|(])[""'][^""';&|\r\n]*[\\/](sudo|gsudo|runas|doas)(\.exe)?[""'](\s|$)|-Verb[\s:]+[""']?RunAs\b|\.Verb\s*=\s*[""']RunAs\b";
 
     /// <summary>
-    /// The product run as a program, for a lookbehind before its verb: the bare name (apdlc, terroir,
-    /// with or without .exe) as today, the .exe by any path, and a path that ends in the name with no
-    /// .exe only in program position (a stage start, after &amp;, or after a launcher). A folder named
-    /// after the product (git -C D:/x/terroir restore) is no program.
+    /// The product named before its verb, for a lookbehind: the name (apdlc, terroir, with or without
+    /// .exe, by any path, quoted or not) then blanks, as everywhere the program may be run (sh -c,
+    /// cmd /c, eval, env, sudo, docker exec...). One exclusion: a path that ends in the name and is
+    /// the value of git's -C, --work-tree or --git-dir in the same stage is a folder, not the program
+    /// (git -C D:/x/terroir restore --staged f).
     /// </summary>
     internal const string ProductRun =
-        @"((?<![\\/])\b(apdlc|terroir)(\.exe)?|\b(apdlc|terroir)\.exe|" +
-        @"(^|[;&|(\r\n`{]|\b(sudo|doas|env|exec|nohup|command|time|do|then|else)\s+)\s*(&\s*)?([""'][^""'\r\n]*|[^\s""';&|]*)[\\/](apdlc|terroir))" +
-        @"[""']?\s+";
+        @"(?<!\bgit(\.exe)?[""']?\s([^;&|\r\n]*\s)?(-C\s*|--(work-tree|git-dir)(=|\s+))([""'][^""'\r\n]*|[^\s""';&|]*)[\\/])" +
+        @"\b(apdlc|terroir)(\.exe)?[""']?\s+";
 
     // Loosening the kill switch or a revocation (tightening, apdlc kill or revoke, passes), or the
     // service's configuration. The match starts at the verb, so a quoted program path
