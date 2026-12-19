@@ -3,10 +3,17 @@ using Apdlc.Core.Platform;
 namespace Apdlc.Core.Hooks;
 
 /// <summary>Everything a rule may read: the payload, how to reach files, the secrets to watch, options.</summary>
-public sealed class HookContext(HookPayload payload, IPathResolver paths, ISecretSource secrets, RuleOptions options, Projects.ProjectContext? project = null)
+public sealed class HookContext(HookPayload payload, IPathResolver paths, ISecretSource secrets, RuleOptions options, Projects.ProjectContext? project = null, string? projectProblem = null)
 {
     /// <summary>The Project the call belongs to (its .agentic/project.json), or null outside any Project.</summary>
     public Projects.ProjectContext? Project { get; } = project;
+
+    /// <summary>
+    /// Why the Project of the call cannot be told (two Projects, or a registered root without its
+    /// configuration: <see cref="Projects.ProjectResolver"/>), or null. core.project-scope refuses a
+    /// call that can change something while it is set.
+    /// </summary>
+    public string? ProjectProblem { get; } = projectProblem;
 
     public HookPayload Payload { get; } = payload;
 

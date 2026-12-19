@@ -46,6 +46,16 @@ actions would move from R11 to R7, R8, R2 and R3 at APPROVAL: a decision of the 
 - **One dispatcher per hook event** (ADR 0005) is the policy enforcement point for every tool call.
   Order: kill switch and revocations, R13, approval-gated actions (R2, R3, R5 to R12), hygiene,
   coordination. A module that errors fails closed for R13 and R11 and is reported.
+- **The Project of a call comes from every target it names** (2026-12-19, audit SEC-A04, decision
+  D3 in its narrow reading): the working directory, each `git -C` directory (several composed as
+  git does), and the file of `Edit`, `Write`, `MultiEdit` or `NotebookEdit`. A target in a linked
+  worktree (a temp-folder worktree, relative `--relative-paths` links included) belongs to the
+  Project of its main checkout, and the Project rules read its paths at their place in that
+  checkout. `core.project-scope` refuses a call that can change something when its targets lie in
+  two Projects, or when one lies under a registered root whose `.agentic/project.json` cannot be
+  found (a `-C` directory built at run time counts as one when any root is registered); a read
+  passes. A call whose targets all lie outside every registered root keeps the core rules only.
+  Not targets yet: `--git-dir`, `--work-tree`, a leading `cd`, and the paths inside shell commands.
 - **The rows a command shows are read from the Project's matrix** (decision log, 2026-11-29):
   R2, R3, R7 (local and remote) and R8 by `core.remote-writes` and `core.autonomy`, R9 and R10
   (deploys, the stricter of the two, since a command does not say which environment) and R11

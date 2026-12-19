@@ -1,0 +1,181 @@
+using Apdlc.Core.Hooks;
+using Apdlc.Core.Shell;
+
+namespace Apdlc.Core.Projects;
+
+/// <summary>The Project a call belongs to, or why it cannot be told (<see cref="ProjectResolver.Resolve"/>).</summary>
+public sealed record ProjectResolution(ProjectContext? Project, string? Problem);
+
+/// <summary>
+/// The Project of a call from every target it names (SEC-A04): its working directory, each git
+/// call's <c>-C</c> directory, and the file of an edit. A target in a linked worktree belongs to the
+/// Project of its main checkout. D3, narrow reading: a call is refused (<c>core.project-scope</c>)
+/// only when it touches two Projects, or when one of its targets lies under a registered Project root
+/// whose configuration cannot be found; a call whose targets lie outside every registered root keeps
+/// the core rules only. A <c>project.json</c> that cannot be parsed throws, as
+/// <see cref="ProjectLocator.Find"/> does (the service answers HTTP 500 when enforcing).
+/// </summary>
+public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string> registeredRoots, IPathResolver paths, Func<string, string?>? unreadableRoot = null)
+{
+    /// <summary>The problem of a call whose targets lie in two Projects or more.</summary>
+    public const string TwoProjects = "this call touches two Projects; run it once per Project.";
+
+    /// <summary>The problem of a call with a target under a registered root and no configuration found for it.</summary>
+    public const string Unconfigured =
+        "this call works in a registered Project whose configuration apdlc cannot find (.agentic/project.json): ask the user to run apdlc doctor.";
+
+    private readonly string[] _roots = registeredRoots.Select(r => HostPath.Normalise(r, null)).OfType<string>().ToArray();
+
+    // The tools whose input names the file they change.
+    private static readonly string[] FileTools = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
+
+    public ProjectResolution Resolve(HookPayload payload)
+    {
+        var found = new Dictionary<string, ProjectContext>(StringComparer.OrdinalIgnoreCase);
+        var unconfigured = false;
+        foreach (var (target, isCwd) in Targets(payload))
+        {
+            if (target is null)
+            {
+                // A -C directory built when the call runs: it may lie under any registered root.
+                unconfigured |= _roots.Length > 0;
+                continue;
+            }
+
+            // A registered root the service cannot read is not looked up (reading it would fail):
+            // the cwd there is core.project-access's to judge; any other target there is unknown.
+            if (unreadableRoot?.Invoke(target) is not null)
+            {
+                unconfigured |= !isCwd;
+                continue;
+            }
+
+            var project = locator.Find(target) ?? (MainCheckout(target, paths) is { } main ? locator.Find(main) : null);
+            if (project is not null)
+            {
+                found.TryAdd(project.HostRoot, project);
+            }
+
+            // Under a registered root, the target's Project must be that root's own (at or below it),
+            // not one above it that a root without its own project.json would fall back to.
+            var roots = _roots.Where(r => HostPath.Within(target, r)).ToArray();
+            if (roots.Length > 0 && (project is null || !roots.Any(r => HostPath.Within(project.HostRoot, r))))
+            {
+                unconfigured = true;
+            }
+        }
+
+        if (found.Count > 1)
+        {
+            return new ProjectResolution(null, TwoProjects);
+        }
+
+        return new ProjectResolution(found.Values.FirstOrDefault(), unconfigured ? Unconfigured : null);
+    }
+
+    // The call's targets as normalised host paths (null: a -C directory that cannot be read), the
+    // working directory first.
+    private static IEnumerable<(string? Target, bool IsCwd)> Targets(HookPayload payload)
+    {
+        if (HostPath.Normalise(payload.Cwd, null) is { } cwd)
+        {
+            yield return (cwd, true);
+        }
+
+        if (payload.IsShellTool)
+        {
+            var shell = payload.ToolName == "PowerShell" ? "powershell" : "bash";
+            // A call in text no shell runs as such (a string given to perl or python) is not a target.
+            foreach (var call in GitCallAnalysis.Calls(payload.Input("command"), shell).Where(c => !c.Foreign))
+            {
+                if (call.DirectoryUnreadable)
+                {
+                    yield return (null, false);
+                }
+                else if (call.Directory is { } d && HostPath.Normalise(d, payload.Cwd) is { } dir)
+                {
+                    yield return (dir, false);
+                }
+            }
+        }
+        else if (FileTools.Contains(payload.ToolName, StringComparer.Ordinal))
+        {
+            foreach (var field in (string[])["file_path", "notebook_path"])
+            {
+                if (HostPath.Normalise(payload.Input(field), payload.Cwd) is { } file)
+                {
+                    yield return (file, false);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The main working tree of the linked worktree holding <paramref name="hostDirectory"/>: the
+    /// nearest <c>.git</c> at or above it is a file whose common folder is a <c>.git</c> folder, and
+    /// the main checkout is that folder's parent (<see cref="WorktreeLink"/>). Null for a main
+    /// checkout, a bare repository's worktree, a folder in no repository, or a network or device path.
+    /// </summary>
+    public static string? MainCheckout(string hostDirectory, IPathResolver paths) => Linked(hostDirectory, paths)?.Main;
+
+    /// <summary>
+    /// <paramref name="full"/> relative to the Project's root, with forward slashes; a path in a linked
+    /// worktree of a checkout of the Project is taken at its place in that checkout
+    /// (<c>{worktree}/src/a.cs</c> is <c>repos/example/src/a.cs</c>). Null outside the Project.
+    /// </summary>
+    public static string? ProjectRelative(ProjectContext project, string? full, IPathResolver paths)
+    {
+        if (full is null)
+        {
+            return null;
+        }
+
+        if (HostPath.Relative(full, project.HostRoot) is { } rel)
+        {
+            return rel;
+        }
+
+        if (Linked(full, paths) is not var (top, main) || HostPath.Relative(full, top) is not { } inner)
+        {
+            return null;
+        }
+
+        return HostPath.Relative(inner == "" ? main : HostPath.Join(main, inner), project.HostRoot);
+    }
+
+    // The top of the linked worktree holding the path, and its main checkout.
+    private static (string Top, string Main)? Linked(string hostPath, IPathResolver paths)
+    {
+        string? Resolve(string p) => paths.Resolve(p, null);
+        try
+        {
+            var dir = HostPath.Normalise(hostPath, null);
+            for (var level = 0; dir is not null && level < 32; level++, dir = HostPath.Parent(dir))
+            {
+                var dotGit = HostPath.Join(dir, ".git");
+                if (Resolve(dotGit) is not { } local || Directory.Exists(local))
+                {
+                    return null;
+                }
+
+                if (!File.Exists(local))
+                {
+                    continue;
+                }
+
+                var common = WorktreeLink.Read(dotGit, dir, Resolve)?.CommonDir;
+                var name = common?.TrimEnd('\\', '/');
+                return name is not null && name.EndsWith(".git", StringComparison.OrdinalIgnoreCase) && name.Length > 4 && name[^5] is '\\' or '/' &&
+                       HostPath.Parent(name) is { } main
+                    ? (dir, main)
+                    : null;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            // Not read: no main checkout.
+        }
+
+        return null;
+    }
+}

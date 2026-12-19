@@ -38,6 +38,7 @@ public class VectorFileTests
         ["core/here-strings.json"] = 173,
         ["core/network-paths.json"] = 38,
         ["core/posix-shell.json"] = 83,
+        ["core/project-scope.json"] = 19,
         ["core/r8-calls.json"] = 62,
         ["core/remote-writes.json"] = 68,
         ["core/replay-regressions.json"] = 43,

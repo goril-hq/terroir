@@ -1238,3 +1238,16 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   equivalent and left. **Counts:** vectors 4783 (core 4031, 7 new: `secret-leak.json` 31,
   `self-protection-service.json` 378), packs unchanged. `dotnet test --configuration Release
   --artifacts-path artifacts`: 1893 tests, 1882 passed, 11 skipped.
+
+- **Audit P1 Task 2, the Project of a call from every target** (2026-12-19, branch
+  `fix/project-scope`, SEC-A04, D3 narrow reading): `ProjectResolver` finds the Project from the
+  cwd, each `git -C` directory (`GitCall.Directory`, several composed as git does, read from the word
+  as the shell passes it; `GitCall.DirectoryUnreadable` for a `$`, a backtick or `(`) and the file of
+  an edit tool; a target in a linked worktree takes its main checkout's Project. The worktree reader
+  is one helper (`WorktreeLink`) for the resolver, `RepositoryScope` and `GitRunConfig`. New rule
+  `core.project-scope`, after `core.project-access`: a changing call that touches two Projects, or a
+  target under a registered root without its configuration, is refused; reads pass. The write-once,
+  commit-forbidden and card-reference rules read a worktree path at its place in the main checkout.
+  `Service.ReadProjectIds` no longer gives a registered root the id of a Project above it.
+  **Counts:** vectors 4802 (core 4050, 19 new: `project-scope.json`), packs unchanged.
+  `dotnet test --configuration Release`: 1932 tests, 1921 passed, 11 skipped.

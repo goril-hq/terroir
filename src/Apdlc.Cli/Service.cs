@@ -67,7 +67,11 @@ public static class Service
         {
             try
             {
-                found.Add((root, locator.Find(root)?.Config.Id is { Length: > 0 } id ? id : null, false));
+                // The root's own configuration only: a root without its own project.json does not
+                // take the id of a Project above it.
+                var project = locator.Find(root);
+                var own = project is not null && HostPath.Normalise(root, null) is { } r && HostPath.Within(project.HostRoot, r);
+                found.Add((root, own && project!.Config.Id is { Length: > 0 } id ? id : null, false));
             }
             catch (Exception)
             {
@@ -225,6 +229,7 @@ public static class Service
                 key => new FileClaimStore(Path.Combine(dataRoot, "claims", Regex.Replace(key, @"[^\w.-]", "_"))));
         var control = new ControlStore(dataRoot);
         var access = new ProjectAccessRule(projects ?? [], paths);
+        var resolver = new ProjectResolver(locator, projects ?? [], paths, access.UnreadableRoot);
         var rules = ServiceRules.Build(control.Read, access, policy, StoreFor);
         var dispatcher = new Dispatcher(rules, new JsonLinesAuditSink(Path.Combine(dataRoot, "audit")));
         var packs = policy.Packs.Select(p => p.Name).ToArray();
@@ -271,25 +276,22 @@ public static class Service
                 return Results.Text($"unreadable hook payload ({json.Length} chars): {e.Message}", "text/plain", statusCode: 400);
             }
 
-            // The Project of the call, by its working directory. A broken project.json fails closed
-            // when enforcing (HTTP 500, the shim exits 2); in shadow mode nothing may block, so the
-            // call is judged without its Project.
-            ProjectContext? project = null;
-            // A registered Project the service cannot read is not looked up (that would be a 500):
-            // core.project-access judges the call instead.
+            // The Project of the call, from every target it names (its working directory, a linked
+            // worktree's main checkout, git -C, the file of an edit). A broken project.json fails
+            // closed when enforcing (HTTP 500, the shim exits 2); in shadow mode nothing may block,
+            // so the call is judged without its Project. A registered Project the service cannot
+            // read is not looked up (that would be a 500): core.project-access judges the call.
+            var resolution = new ProjectResolution(null, null);
             try
             {
-                if (access.UnreadableRoot(payload.Cwd) is null)
-                {
-                    project = locator.Find(payload.Cwd);
-                }
+                resolution = resolver.Resolve(payload);
             }
             catch (Exception) when (mode == DispatchMode.Shadow)
             {
-                project = null;
+                resolution = new ProjectResolution(null, null);
             }
 
-            var context = new HookContext(payload, paths, secretStore, new RuleOptions(), project);
+            var context = new HookContext(payload, paths, secretStore, new RuleOptions(), resolution.Project, resolution.Problem);
             return Results.Text(dispatcher.Answer(context, mode), "application/json");
         }).WithMetadata(new RouteTier(Tier.Local));
 

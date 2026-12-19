@@ -51,7 +51,7 @@ public sealed class WriteOnceRule : IRule
     public static string? Refuses(ProjectContext project, string filePath, string cwd, IPathResolver paths)
     {
         var full = HostPath.Normalise(filePath, cwd);
-        var rel = HostPath.Relative(full, project.HostRoot);
+        var rel = ProjectResolver.ProjectRelative(project, full, paths);
         if (full is null || rel is null || !project.Config.Rules.WriteOnce.Any(p => p.IsMatch(rel)))
         {
             return null;
@@ -303,7 +303,7 @@ public sealed class CommitForbiddenRule : IRule
         }
 
         var top = CommitMessageRule.RepositoryTop(context, HostPath.Normalise(CommitAnalysis.CommitDirectory(command, payload.Cwd), payload.Cwd));
-        var rel = HostPath.Relative(top, project.HostRoot);
+        var rel = ProjectResolver.ProjectRelative(project, top, context.Paths);
         if (top is null || rel is null)
         {
             return RuleVerdict.None(Id);

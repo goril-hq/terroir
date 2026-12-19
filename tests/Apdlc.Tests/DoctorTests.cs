@@ -263,6 +263,21 @@ public sealed class DoctorTests : IAsyncLifetime
         Assert.Equal(2, output.Split('\n').Count(l => l.StartsWith("projects", StringComparison.Ordinal)));
     }
 
+    [Fact]
+    public void A_registered_root_without_its_own_project_json_takes_no_id_from_above()
+    {
+        // A root registered below a Project: the id above it is not that root's, so kill and revoke
+        // cannot name it (the Project resolver refuses its changing calls the same way).
+        var parent = _dir.Write("parent/.agentic/project.json", "{ \"project\": { \"id\": \"example\" } }");
+        var nested = Directory.CreateDirectory(Path.Combine(_dir.Path, "parent", "nested")).FullName;
+        var paths = new Apdlc.Core.Hooks.DefaultPathResolver(PathMap.Parse(null), OperatingSystem.IsWindows() ? HostOs.Windows : HostOs.Linux);
+        var locator = new Apdlc.Core.Projects.ProjectLocator(paths);
+        var parentRoot = Path.GetDirectoryName(Path.GetDirectoryName(parent))!;
+
+        Assert.Equal(["a registered Project has no project.id: kill and revoke cannot name it"], Apdlc.Cli.Doctor.ProjectFindings([nested], locator));
+        Assert.Empty(Apdlc.Cli.Doctor.ProjectFindings([parentRoot], locator));
+    }
+
     private static string Json(string path) => System.Text.Json.JsonSerializer.Serialize(path);
 
     [Fact]

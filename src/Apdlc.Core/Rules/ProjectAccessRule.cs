@@ -43,7 +43,7 @@ public sealed class ProjectAccessRule(IReadOnlyList<string> projects, IPathResol
 
         foreach (var project in projects)
         {
-            if (HostPath.Normalise(project, null) is { } root && Within(dir, root) && !CanRead(project))
+            if (HostPath.Normalise(project, null) is { } root && HostPath.Within(dir, root) && !CanRead(project))
             {
                 return project;
             }
@@ -82,17 +82,5 @@ public sealed class ProjectAccessRule(IReadOnlyList<string> projects, IPathResol
         {
             return false;
         }
-    }
-
-    private static bool Within(string dir, string root)
-    {
-        var comparison = root.Length > 1 && root[1] == ':' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        if (string.Equals(dir, root, comparison))
-        {
-            return true;
-        }
-
-        var prefix = root.TrimEnd('\\', '/');
-        return dir.Length > prefix.Length + 1 && dir.StartsWith(prefix, comparison) && dir[prefix.Length] is '\\' or '/';
     }
 }
