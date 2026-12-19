@@ -62,7 +62,7 @@ names the client. Do not edit these files by hand: regenerate them, or add new v
 **Fidelity.** On 2026-11-28 all 551 vectors (the 430 here and the 121 kept in that Project) were
 replayed against the original PowerShell guards, evaluated exactly as their harnesses do: 551 of 551
 matched. A deliberately flipped expectation was caught, so the replay can fail. Current counts:
-core 200 (remote-writes 68, posix-shell 83, commit-message 25, written-text 15, secret-leak 9; 18 since 2026-12-19, below) plus the guard files below, azure-devops 287,
+core 200 (remote-writes 68, posix-shell 83, commit-message 25, written-text 15, secret-leak 9; 31 since 2026-12-19, below) plus the guard files below, azure-devops 287,
 tfvc 26; github 185 (two files) and gitlab 150 (added later, see below).
 
 **Reclassified 2026-11-28.** Porting the remote-writes rule showed three vectors filed as core that

@@ -57,6 +57,9 @@ public sealed class SecretStore(string dataRoot) : ISecretSource
     /// <summary>The names whose value appears in <paramref name="text"/> in any form, sorted ordinal.</summary>
     public IReadOnlyList<string> Find(string text) => Load().Find(text);
 
+    /// <summary>The store as read now (one look at the file), frozen for the rest of a call.</summary>
+    public ISecretSource Current() => Load();
+
     /// <summary>Null when <paramref name="name"/> reads <c>^[A-Z][A-Z0-9_]{1,63}$</c>; otherwise why not, never quoting it.</summary>
     public static string? NameProblem(string? name)
     {
@@ -304,7 +307,7 @@ public sealed class SecretStore(string dataRoot) : ISecretSource
     }
 
     /// <summary>One read of the file: its entries and, per distinct form length, what to look for.</summary>
-    private sealed class Snapshot
+    private sealed class Snapshot : ISecretSource
     {
         public static readonly Snapshot Empty = new(new SortedDictionary<string, Entry>(StringComparer.Ordinal));
 
@@ -323,6 +326,10 @@ public sealed class SecretStore(string dataRoot) : ISecretSource
         }
 
         public SortedDictionary<string, Entry> Entries { get; }
+
+        public int Count => Entries.Count;
+
+        public ISecretSource Current() => this;
 
         private static ulong Power(int length)
         {

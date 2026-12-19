@@ -130,9 +130,12 @@ user's presence (SEC-16): once per plan under `plan`, once per write under `per-
   User-scope variables are no longer read: the service account cannot see them (audit CTRL-01).
   Both the raw payload and its decoded strings are scanned, so a value holding a quote, a backslash
   or a tab, or written with JSON `\u` escapes, is caught; a store it cannot read is reported on each
-  call. Out of scope, by design: a percent-encoded value. A session's
-  `apdlc secret set` or `remove` is asked (`core.self-protection`), and the store's files in the
-  data root are refused like the rest of it.
+  call. Matching covers exact forms only, so these are not caught: a percent-encoded value, the
+  base64 of the value followed by a newline, URL-safe or line-wrapped base64, hex, and doubly
+  escaped JSON. In shadow mode a SECRET LEAK report, and the report of a store it cannot read, go
+  to the audit only (the leak rule does not act in shadow mode); `apdlc doctor` is what tells the
+  user the store is empty or unreadable. A session's `apdlc secret set` or `remove` is asked
+  (`core.self-protection`), and the store's files in the data root are refused like the rest of it.
 
 ## 5. Kill switch and revocation (SEC-11, FR-029)
 

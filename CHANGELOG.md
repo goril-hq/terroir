@@ -16,7 +16,8 @@ a version as its release notes, so each release needs its section here before it
   too: the detector also scans the payload's decoded strings. A session's `apdlc secret set` or
   `remove` is now asked, so it cannot silently stop the detection, a base64 form of a non-ASCII
   value is matched (UTF-8), and a store the detector cannot read is reported on each call (run
-  `apdlc doctor`) instead of being skipped in silence.
+  `apdlc doctor`) instead of being skipped in silence. In shadow mode that report, like any SECRET
+  LEAK report, goes to the audit only: `apdlc doctor` is what tells you.
 
 ## [0.3.1] - 2026-12-19
 

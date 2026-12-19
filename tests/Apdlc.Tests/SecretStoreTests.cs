@@ -167,6 +167,32 @@ public sealed class SecretStoreTests : IDisposable
     }
 
     [Fact]
+    public void A_rewrite_of_the_same_length_is_read_by_its_write_time()
+    {
+        // Two stores, one name, values of the same length: their files have the same length.
+        var clock = new FixedClock(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var store = NewStore();
+        store.Set("FAKE_A_PAT", "first-fake-value-0000000000", clock);
+        using var other = new TempDir();
+        new SecretStore(other.Path).Set("FAKE_A_PAT", "other-fake-value-1111111111", clock);
+        var replacement = File.ReadAllBytes(Path.Combine(other.Path, "secrets.json"));
+        Assert.Equal(new FileInfo(store.Path).Length, replacement.Length);
+        Assert.Equal(["FAKE_A_PAT"], store.Find("first-fake-value-0000000000"));
+
+        var written = File.GetLastWriteTimeUtc(store.Path);
+        File.WriteAllBytes(store.Path, replacement);
+        File.SetLastWriteTimeUtc(store.Path, written.AddSeconds(2));
+
+        Assert.Empty(store.Find("first-fake-value-0000000000"));
+        Assert.Equal(["FAKE_A_PAT"], store.Find("other-fake-value-1111111111"));
+    }
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    [Fact]
     public void A_corrupt_file_is_refused_and_never_overwritten()
     {
         var store = NewStore();

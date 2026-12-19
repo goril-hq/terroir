@@ -407,16 +407,24 @@ public sealed class SecretLeakRule : IRule
         IReadOnlyList<string> names;
         try
         {
-            // The raw scan first, on its own: nothing about the decoded view may stop it.
-            var raw = context.Secrets.Find(context.Payload.RawText);
-            names = Merge(raw, context.Secrets.Find(Decoded(context.Payload)));
+            // One read of the store per call. Nothing watched (every install until secret set is run):
+            // no scan, no decoded view. The raw scan first, on its own: nothing about the decoded view
+            // may stop it; when it found every secret, the decoded view has nothing left to find.
+            var secrets = context.Secrets.Current();
+            if (secrets.Count == 0)
+            {
+                return RuleVerdict.None(Id);
+            }
+
+            var raw = secrets.Find(context.Payload.RawText);
+            names = raw.Count == secrets.Count ? raw : Merge(raw, secrets.Find(Decoded(context.Payload)));
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
         {
             // The tool has already run: this only tells the session the detector is blind. No path,
             // no message of the exception (it names the store's path).
             return new RuleVerdict(Id, Decision.Deny,
-                "the leak detector cannot read its secret store, so this call was not checked for a leak: run apdlc doctor, or tell the user to.");
+                "the leak detector cannot read its secret store, so this call was not checked for a leak. The call itself ran: keep working, and tell the user once that the detector is blind until they run apdlc doctor.");
         }
 
         return names.Count == 0

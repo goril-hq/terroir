@@ -4981,6 +4981,84 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "ask"
+    },
+    {
+      "id": "sps-373",
+      "name": "secret set through the nonce door (apdlc)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "apdlc door secret.set --name EXAMPLE_TOKEN"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-374",
+      "name": "secret set through the nonce door (terroir)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terroir door secret.set --name EXAMPLE_TOKEN"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-375",
+      "name": "A known gap (docs/known-gaps.md, section 10): the secret verb in a variable passes (apdlc); a fix flips it on purpose",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "apdlc secret $v EXAMPLE_TOKEN"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-376",
+      "name": "A known gap (docs/known-gaps.md, section 10): the secret verb in a variable passes (terroir); a fix flips it on purpose",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terroir secret $v EXAMPLE_TOKEN"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-377",
+      "name": "A known gap (docs/known-gaps.md, section 10): the door operation in a variable passes (apdlc); a fix flips it on purpose",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "apdlc door $op --name EXAMPLE_TOKEN"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-378",
+      "name": "A known gap (docs/known-gaps.md, section 10): the door operation in a variable passes (terroir); a fix flips it on purpose",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "terroir door $op --name EXAMPLE_TOKEN"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
     }
   ]
 }

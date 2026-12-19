@@ -86,6 +86,12 @@ public interface ISecretSource
 
     /// <summary>The names of the secrets whose value appears in <paramref name="text"/> in any form, sorted ordinal.</summary>
     IReadOnlyList<string> Find(string text);
+
+    /// <summary>
+    /// The secrets as they are now, read once: a call scans every view of its payload against the same
+    /// set, and the store's file is looked at once per call, not once per view.
+    /// </summary>
+    ISecretSource Current();
 }
 
 /// <summary>A fixed set of secrets by value (tests, vectors, a Project's own vector run).</summary>
@@ -94,4 +100,6 @@ public sealed class FixedSecretSource(IReadOnlyDictionary<string, string> secret
     public int Count => secrets.Count;
 
     public IReadOnlyList<string> Find(string text) => Rules.SecretLeakRule.Find(text, secrets);
+
+    public ISecretSource Current() => this;
 }

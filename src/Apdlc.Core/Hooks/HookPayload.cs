@@ -42,6 +42,9 @@ public sealed class HookPayload
     /// </summary>
     public string DecodedText => _decoded ??= Decode(RawText);
 
+    /// <summary>True once <see cref="DecodedText"/> was built (tests: the leak rule skips it when it can).</summary>
+    internal bool IsDecoded => _decoded is not null;
+
     /// <summary>
     /// The strings of a JSON text, decoded, each followed by <c>\0</c> (see <see cref="DecodedText"/>).
     /// Decoded here, not through <see cref="JsonElement.GetString"/>: that throws on a lone surrogate

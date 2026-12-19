@@ -1218,3 +1218,23 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   and 4 of the 6 new lone-surrogate dispatcher cases failed; the 2 cases with no value passed
   there only because the failure was swallowed. Cost unchanged: about 40 ms to parse, decode and
   scan 1 MiB (budget 500 ms).
+
+- **Audit P1 Task 1B, final review fixes** (2026-12-19, same branch): the leak rule reads the store
+  once per call (`ISecretSource.Current()`, the store's frozen snapshot), returns at once when
+  nothing is watched (every upgraded install until `apdlc secret set`), and builds the decoded view
+  only when the raw scan did not already find every secret; the raw-first order and the
+  unreadable-store catch stay, and a file turning corrupt between two reads of one call is gone.
+  The unreadable-store block now says the call ran and to tell the user once; in shadow mode it,
+  like any SECRET LEAK report, reaches the audit only, and `apdlc doctor` tells the user. The
+  security doc lists the forms exact matching misses (base64 with a newline, URL-safe or wrapped
+  base64, hex, doubly escaped JSON); known gaps gain the secret verb and the door operation in a
+  variable (pinned as passes, sps-375 to 378). **Mutations:** the pull request's run (46 mutations,
+  31 caught, 15 survived) left M01, M05, M10, M11, M13, M23, M24, M32, M36, M38, M40 and M43 alive;
+  each now has a test or vector that fails with it applied (a numeric value only the raw scan sees,
+  sl-031; the names' order; a store failing with IOException and with UnauthorizedAccessException;
+  the decision asserted; bad and cut escapes through `Decode`; a same-length rewrite read by its
+  write time; `FixedSecretSource.Count`; a secret registered in the data root caught through
+  `Service.Build`'s hook route; `door secret.set` asked, sps-373, 374). M08, M33 and M35 are
+  equivalent and left. **Counts:** vectors 4783 (core 4031, 7 new: `secret-leak.json` 31,
+  `self-protection-service.json` 378), packs unchanged. `dotnet test --configuration Release
+  --artifacts-path artifacts`: 1893 tests, 1882 passed, 11 skipped.
