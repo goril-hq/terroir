@@ -41,15 +41,19 @@ repository (for example `$TEMP/apdlc-gate-bin`), apart from the driver's own scr
 
 1. **Build the new code**:
    `dotnet build src/Apdlc.Cli -c Release -o <scratch>/bin-new --disable-build-servers`.
-2. **Build the released version, only if no baseline matches** (the first gate after a release,
-   a fresh extraction, a changed Project configuration or other packs; the driver says
-   `give --base` when it needs one):
+2. **The released version** is the published binary: with `--base-version <X.Y.Z>` and no
+   `--base`, the driver downloads `apdlc-<X.Y.Z>-<rid>` with `gh` from `--base-repo <owner/repo>`
+   (default: this clone's origin; give the archive repository for a version released there),
+   checks it against the release's `SHA256SUMS`, and keeps it under `<scratch>/bins/`. A digest
+   that does not match deletes the download and stops the gate. These are the bytes the installed
+   service runs, so nothing is built. **Only when no binary is published** (the driver says so),
+   build the released commit and give `--base`:
    `mkdir -p <scratch>/base-src && git archive <released commit> | tar -x -C <scratch>/base-src`, then
    `dotnet build <scratch>/base-src/src/Apdlc.Cli -c Release -o <scratch>/bin-base --disable-build-servers`.
    Then `dotnet build-server shutdown`.
 3. **Run the gate.** The packs are the installed service's (`apdlc doctor`, or its `service.json`).
    - A release, or the first gate after one:
-     `node tools/replay/gate.mjs --transcripts <transcript folder> --base <scratch>/bin-base --new <scratch>/bin-new --packs <packs> --label <branch or commit>`
+     `node tools/replay/gate.mjs --transcripts <transcript folder> --base-version <X.Y.Z> [--base-repo <owner/repo>] --new <scratch>/bin-new --packs <packs> --label <branch or commit>`
    - A pull request later in the cycle, on the kept extraction and the stored baseline (no base
      build, one replay instead of two):
      `node tools/replay/gate.mjs --calls latest --base-version <X.Y.Z> --new <scratch>/bin-new --packs <packs> --label <branch or commit>`
@@ -61,8 +65,10 @@ repository (for example `$TEMP/apdlc-gate-bin`), apart from the driver's own scr
 4. **Read the summary.** The pass criteria:
    - **zero new refusals**: no call the new code refuses (deny, ask or an error) that the released
      version let through;
-   - **questions**: at most about one per session, or no more per session than the released
-     version asks (the summary gives both, and the asks that are new or gone);
+   - **questions**: no more per session than the released version asks, or at most one per
+     session, the goal the product works toward (the summary gives both rates, and the asks that
+     are new or gone). The goal alone is not a gate: v0.3.0 asks about 12.6 (decision log
+     2026-12-19);
    - **p99 latency under 100 ms** for the new code, measured alone (it is replayed first, the
      released version after).
 5. **On a failure, classify every new refusal** in the summary's list of changed verdicts:
@@ -80,7 +86,7 @@ repository (for example `$TEMP/apdlc-gate-bin`), apart from the driver's own scr
      left out. A deadline refusal that repeats is real (a command too slow to read) and counts;
    - **baseline drift**: a stored baseline is a snapshot. The Project configuration is part of its
      key, but files a command reads (a script, a git state) may have changed since. When a changed
-     verdict looks like that, re-run with `--fresh-baseline` (needs `--base`) before classifying;
+     verdict looks like that, re-run with `--fresh-baseline` before classifying;
    - an **error** verdict on many calls: a scratch service stopped; re-run.
 6. **Record** the slice in `docs/progress-log.md`: the summary's quoted line (counts only), the
    classes of what was refused in generic words, and the gate's result. A release notes it in the

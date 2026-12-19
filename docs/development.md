@@ -158,11 +158,14 @@ ones nobody did. The procedure is the `/release-gate` skill (`.claude/skills/rel
 when to run it, the steps, how to classify a failure. Outputs hold the Project's text: they go to
 a scratch folder outside this repository, never into a commit.
 
-1. Build the new code, and the released version when no stored baseline matches, into folders
-   outside the repository: `dotnet build src/Apdlc.Cli -c Release -o <scratch>/bin-new --disable-build-servers`;
-   for the released version, `git archive <released commit> | tar -x -C <scratch>/base-src` and the
-   same build of `<scratch>/base-src/src/Apdlc.Cli` into `<scratch>/bin-base`.
-2. `node tools/replay/gate.mjs --transcripts <transcript folder of the Project> --base <scratch>/bin-base --new <scratch>/bin-new --packs <packs>`
+1. Build the new code into a folder outside the repository:
+   `dotnet build src/Apdlc.Cli -c Release -o <scratch>/bin-new --disable-build-servers`. The
+   released version is its published binary: given `--base-version` and no `--base`, the driver
+   downloads it with `gh` (`--base-repo <owner/repo>`, default this clone's origin) and checks it
+   against the release's `SHA256SUMS`. Only when no binary is published, build the released commit
+   (`git archive <released commit> | tar -x -C <scratch>/base-src`, the same build into
+   `<scratch>/bin-base`) and give `--base`.
+2. `node tools/replay/gate.mjs --transcripts <transcript folder of the Project> --base-version <X.Y.Z> --new <scratch>/bin-new --packs <packs>`
    extracts the calls, serves each build natively (enforce mode, its own data root, the Project's
    packs, no path map, ports 7611 and 7612), replays the new code alone first and then the released
    version, compares, writes the summary, stops both services and deletes their state. The running
@@ -172,7 +175,8 @@ a scratch folder outside this repository, never into a commit.
    reuses the kept extraction and the released version's stored verdicts (keyed by its version, the
    calls, the packs and the Project configuration), and replays only the new code.
 3. The gate: zero calls the new code refuses and the released version let through; questions to
-   the user under about one per session, or no more than the released version asks; p99 latency
+   the user no more per session than the released version asks, or at most one per session (the
+   goal; on its own not a gate); p99 latency
    under 100 ms. Every new refusal is classified, a real catch or a false block, and a false block
    becomes a vector before it is fixed in the intent layer. A deadline refusal the driver's retry
    does not repeat is a standby gap (the machine slept), not a verdict.
@@ -209,8 +213,10 @@ Each push to `master` and each pull request runs every workflow below; what a ch
   - **timing** on Windows and Linux: the tests tagged `Category=Timing` (they assert elapsed time:
     median-of-five budgets, deadlines), alone, with test collections run one at a time and a runner
     of their own, so a loaded machine does not fail them. Thresholds are unchanged. A run that ran
-    none fails. Its check names are `timing (windows-latest)` and `timing (ubuntu-latest)`; they are
-    not in the `master` ruleset's required list yet (`.github/rulesets/master.json`).
+    none fails. Its check names are `timing (windows-latest)` and `timing (ubuntu-latest)`; both
+    join the `master` ruleset's required list (`.github/rulesets/master.json`) after five green runs
+    in a row on `master` (decision log 2026-12-19). Both systems stay: CI is free on this public
+    repository, and Windows is where the guard runs and reads PowerShell.
   - **image**: the amd64 image built and smoke-tested. The arm64 image runs on demand (Actions, run
     workflow, arm64), since emulation is slow.
 
