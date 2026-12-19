@@ -37,7 +37,8 @@ actions would move from R11 to R7, R8, R2 and R3 at APPROVAL: a decision of the 
 **What the guard reads of R11's list (D2, 2026-12-19).** `restricted_actions` in a Project's
 `autonomy-policy.json` and in its `client.json`, joined. The list only adds: a name holds its rows
 at APPROVAL at most and never lowers a level. `push` and `pull_request` hold R7 push,
-`local_commit` R7 local, `history_rewrite` both parts of R7, `board_write` R2 and R3, `check_in`
+`local_commit` R7 local, `history_rewrite` both parts of R7 (so every local commit needs
+approval: the guard cannot tell a rewrite from a commit yet), `board_write` R2 and R3, `check_in`
 and `merge` R8, `deploy` R9 and R10. `destructive_data_migration`, `irreversible_data_deletion`
 and `security_policy_change` are held by R11's own patterns whatever the list says. Ten names no call
 shows yet (`payment_or_pricing_rule_change`, `material_contractual_change`,

@@ -26,7 +26,8 @@
   },
 
   // R11 (D2): what the guard reads. The list only adds: a name holds its matrix rows at APPROVAL at most.
-  //   Rows held: push, pull_request (R7 push); local_commit (R7 local); history_rewrite (R7 push and local);
+  //   Rows held: push, pull_request (R7 push); local_commit (R7 local); history_rewrite (R7 push and local:
+  //   every local commit then needs approval, since the guard cannot tell a rewrite from a commit yet);
   //   board_write (R2, R3); check_in, merge (R8); deploy (R9, R10).
   //   Always held by R11 itself: destructive_data_migration, irreversible_data_deletion, security_policy_change.
   //   Accepted, not held yet (no call shows them; apdlc doctor warns): payment_or_pricing_rule_change,
