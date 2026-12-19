@@ -166,16 +166,22 @@ The kill switch and self-protection rules read the verb written right after the 
   writes are masked (Task 5c): a consistency follow-up, not a bypass.
 - No rule judges shell-written content as guard configuration (a body written to `.claude/settings.json`
   is asked by target, never read).
-- False denies, not bypasses (2026-12-18, rename Task 1). The lift pattern
-  (`SelfProtectionRule.ProductRun`) reads the word after the product name, bare or by any path,
-  anywhere outside quotes, so these are refused by the kill switch rule and asked by self-protection,
-  for both names: `grep apdlc resume notes.md` with the words unquoted (the quoted form passes;
-  pinned in `KillSwitchTests` and sps-217, sps-218); a bare relative folder named after the product
-  before a git verb, `git -C terroir restore f`; and a path that ends in the name before `resume`,
-  `restore` or `service config` anywhere but as the value of git's `-C`, `--work-tree` or
-  `--git-dir`, as in `ls D:/x/terroir restore`.
-  Only those git option values are excluded, since the product may be run by its path through any
-  wrapper or launcher (`sh -c`, `cmd /c`, `env`, `sudo -u`, `docker exec`...). The kill switch's
+- False denies, not bypasses (2026-12-18, rename Task 1; revised 2026-12-19). The lift, loosening
+  and script-run patterns (`KillSwitchRule.LiftCommand`, `SelfProtectionRule.Loosening` and
+  `ScriptRun`) read the word after the product name, bare or by any path, anywhere outside quotes,
+  so these are refused by the kill switch rule and asked by self-protection, for both names:
+  `grep apdlc resume notes.md` with the words unquoted (the quoted form passes; pinned in
+  `KillSwitchTests` and sps-217, sps-218); a folder named after the product, relative or absolute,
+  quoted or not, before `resume`, `restore` or `service config`, including the value of git's `-C`,
+  `--work-tree` or `--git-dir` (`git -C D:/x/terroir restore --staged f`, `git -C terroir restore
+  f`; pinned as known false denies in `KillSwitchTests` and sps-231 to 235); and any other path
+  ending in the name before such a verb, as in `ls D:/x/terroir restore`. Since this repository is
+  named terroir, the git form hits its own path. An exclusion for git's folder options was tried
+  and removed (2026-12-19): its value classes let a command substitution through (`git -C
+  $(/opt/apdlc/apdlc resume) status`, pinned denied in sps-315 to 338). The fix belongs to the
+  rename (v0.4.0): read a git folder option only as a plain path (no substitution, case-sensitive
+  `-C`, git as the program), since the product may be run by its path through any wrapper or
+  launcher (`sh -c`, `cmd /c`, `env`, `sudo -u`, `docker exec`...). The kill switch's
   control-file pattern also reads `terroir/data/control.json` in any folder, a Project's included. A
   fix would read the name only where the product is the program run, and flips those pins on
   purpose.

@@ -175,6 +175,16 @@ public sealed class KillSwitchTests : IDisposable
     [InlineData("PowerShell", "Select-String -Path docs/usage.md -Pattern 'terroir resume'")]
     [InlineData("Bash", "git log --oneline --grep 'terroir restore'")]
     [InlineData("Bash", "cat <<'EOF' > notes.md\nthe user runs terroir resume\nEOF")]
+    public void Text_that_names_a_lift_passes(string tool, string command)
+    {
+        Assert.Equal(Decision.None, Run(tool, new() { ["command"] = command }).Decision);
+    }
+
+    // Known false denies, pinned as they are (docs/known-gaps.md, follow-ups): a folder whose path ends
+    // in the product's name, given to git before restore, reads as the program run. An exclusion for
+    // git's folder options let command substitutions through (rename Task 1, re-review), so it was
+    // removed; the rename (v0.4.0) reads the folder safely and flips this theory on purpose.
+    [Theory]
     [InlineData("Bash", "git -C D:/x/apdlc restore --staged f")]
     [InlineData("Bash", "git -C \"D:/x/apdlc\" restore --staged f")]
     [InlineData("PowerShell", "git -C D:\\x\\apdlc restore --staged f")]
@@ -182,9 +192,39 @@ public sealed class KillSwitchTests : IDisposable
     [InlineData("Bash", "git -C \"D:/x/terroir\" restore --staged f")]
     [InlineData("PowerShell", "git -C D:\\x\\terroir restore --staged f")]
     [InlineData("Bash", "git --work-tree=/home/someone/terroir restore f")]
-    public void Text_that_names_a_lift_passes(string tool, string command)
+    public void Known_false_deny_a_git_folder_named_after_the_product_before_restore_see_known_gaps(string tool, string command)
     {
-        Assert.Equal(Decision.None, Run(tool, new() { ["command"] = command }).Decision);
+        Assert.Equal(Decision.Deny, Run(tool, new() { ["command"] = command }).Decision);
+    }
+
+    // A lift run inside git's folder option or beside a git flag (command, process or PowerShell
+    // substitution, git log's own -C, git's lowercase -c): refused for both names, as at a8fa66e.
+    [Theory]
+    [InlineData("Bash", "git -C $(/opt/apdlc/apdlc resume) status")]
+    [InlineData("Bash", "git -C \"$(/opt/apdlc/apdlc resume)\" status")]
+    [InlineData("Bash", "git -C `/opt/apdlc/apdlc resume` status")]
+    [InlineData("Bash", "git -C <(/opt/apdlc/apdlc resume) status")]
+    [InlineData("Bash", "git --work-tree=$(/opt/apdlc/apdlc restore github) status")]
+    [InlineData("PowerShell", "git -C (C:\\x\\apdlc.exe resume) status")]
+    [InlineData("PowerShell", "git -C $(C:\\x\\apdlc resume) status")]
+    [InlineData("Bash", "echo git -C $(/opt/apdlc/apdlc resume)")]
+    [InlineData("Bash", "git log -C /opt/apdlc/apdlc resume")]
+    [InlineData("Bash", "git -c x=y -C $(/opt/apdlc/apdlc resume) status")]
+    [InlineData("Bash", "git -c /opt/apdlc/apdlc resume")]
+    [InlineData("Bash", "git -C $(/opt/terroir/terroir resume) status")]
+    [InlineData("Bash", "git -C \"$(/opt/terroir/terroir resume)\" status")]
+    [InlineData("Bash", "git -C `/opt/terroir/terroir resume` status")]
+    [InlineData("Bash", "git -C <(/opt/terroir/terroir resume) status")]
+    [InlineData("Bash", "git --work-tree=$(/opt/terroir/terroir restore github) status")]
+    [InlineData("PowerShell", "git -C (C:\\x\\terroir.exe resume) status")]
+    [InlineData("PowerShell", "git -C $(C:\\x\\terroir resume) status")]
+    [InlineData("Bash", "echo git -C $(/opt/terroir/terroir resume)")]
+    [InlineData("Bash", "git log -C /opt/terroir/terroir resume")]
+    [InlineData("Bash", "git -c x=y -C $(/opt/terroir/terroir resume) status")]
+    [InlineData("Bash", "git -c /opt/terroir/terroir resume")]
+    public void A_lift_inside_a_git_folder_option_is_refused(string tool, string command)
+    {
+        Assert.Equal(Decision.Deny, Run(tool, new() { ["command"] = command }).Decision);
     }
 
     // A known false deny, pinned as it is today (docs/known-gaps.md, follow-ups): the lift pattern reads

@@ -67,30 +67,19 @@ public sealed class SelfProtectionRule : IRule
         @"(?i)(?<=(^|[\s;&|(`""'])([^\s""';&|]*[\\/])?)(sudo|gsudo|runas|doas)(\.exe)?(\s|$)|" +
         @"(?<=^|[\s;&|(])[""'][^""';&|\r\n]*[\\/](sudo|gsudo|runas|doas)(\.exe)?[""'](\s|$)|-Verb[\s:]+[""']?RunAs\b|\.Verb\s*=\s*[""']RunAs\b";
 
-    /// <summary>
-    /// The product named before its verb, for a lookbehind: the name (apdlc, terroir, with or without
-    /// .exe, by any path, quoted or not) then blanks, as everywhere the program may be run (sh -c,
-    /// cmd /c, eval, env, sudo, docker exec...). One exclusion: a path that ends in the name and is
-    /// the value of git's -C, --work-tree or --git-dir in the same stage is a folder, not the program
-    /// (git -C D:/x/terroir restore --staged f).
-    /// </summary>
-    internal const string ProductRun =
-        @"(?<!\bgit(\.exe)?[""']?\s([^;&|\r\n]*\s)?(-C\s*|--(work-tree|git-dir)(=|\s+))([""'][^""'\r\n]*|[^\s""';&|]*)[\\/])" +
-        @"\b(apdlc|terroir)(\.exe)?[""']?\s+";
-
     // Loosening the kill switch or a revocation (tightening, apdlc kill or revoke, passes), or the
     // service's configuration. The match starts at the verb, so a quoted program path
     // ("...\apdlc.exe" resume) still counts as a command. A verb held in a variable cannot be read:
     // asked when apdlc is the program run, not a file named as an argument (ls ".../apdlc.exe" "$x").
     private const string Loosening =
-        @"(?i)(?<=" + ProductRun + @")(resume\b|restore\b|service\s+config\b)|" +
+        @"(?i)(?<=\b(apdlc|terroir)(\.exe)?[""']?\s+)(resume\b|restore\b|service\s+config\b)|" +
         @"(?<=(^|[;&|(\r\n])\s*(&\s*)?[""']?[^\s""';&|]*\b(apdlc|terroir)(\.exe)?[""']?\s+)[""']?[$%]";
 
     // The install script run straight from apdlc's output: piped into a shell, or through iex, eval
     // or a process substitution.
     private const string ScriptRun =
-        @"(?i)(?<=" + ProductRun + @")service\s+script\b[^;&\r\n]*\|\s*(sudo\s+)?(sh|bash|zsh|dash|ksh|pwsh|powershell|cmd|iex|Invoke-Expression)(\.exe)?\b|" +
-        @"(\biex\b|\bInvoke-Expression\b|\beval\b|<\()[^;&|\r\n]*(?<=" + ProductRun + @")service\s+script\b";
+        @"(?i)(?<=\b(apdlc|terroir)(\.exe)?[""']?\s+)service\s+script\b[^;&\r\n]*\|\s*(sudo\s+)?(sh|bash|zsh|dash|ksh|pwsh|powershell|cmd|iex|Invoke-Expression)(\.exe)?\b|" +
+        @"(\biex\b|\bInvoke-Expression\b|\beval\b|<\()[^;&|\r\n]*\b(apdlc|terroir)(\.exe)?[""']?\s+service\s+script\b";
 
     private const string Settings = @"(?i)(^|[\\/])\.claude[\\/](settings(\.local)?\.json|plugins([\\/]|$))|(^|[\\/])managed-(settings|mcp)\.json\b";
 

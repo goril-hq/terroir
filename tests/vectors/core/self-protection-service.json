@@ -3035,7 +3035,7 @@
     },
     {
       "id": "sps-231",
-      "name": "git -C a checkout folder named apdlc, then restore: the folder is no program (the reference for the next cases)",
+      "name": "Known false deny (docs/known-gaps.md): git -C a checkout folder named apdlc, then restore, reads as the program, as at a8fa66e",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -3044,11 +3044,12 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "allow"
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
     },
     {
       "id": "sps-232",
-      "name": "git -C a checkout folder named terroir, then restore: the folder is no program",
+      "name": "Known false deny (docs/known-gaps.md): git -C a checkout folder named terroir, then restore, reads as the program, as at a8fa66e",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -3057,11 +3058,12 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "allow"
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
     },
     {
       "id": "sps-233",
-      "name": "git -C a quoted checkout folder named terroir, then restore",
+      "name": "Known false deny (docs/known-gaps.md): git -C a quoted checkout folder named terroir, then restore",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -3070,11 +3072,12 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "allow"
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
     },
     {
       "id": "sps-234",
-      "name": "git -C a Windows checkout folder named terroir, then restore",
+      "name": "Known false deny (docs/known-gaps.md): git -C a Windows checkout folder named terroir, then restore",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",
@@ -3083,11 +3086,12 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "allow"
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
     },
     {
       "id": "sps-235",
-      "name": "git with a work tree named terroir, then restore",
+      "name": "Known false deny (docs/known-gaps.md): git with a work tree named terroir, then restore",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -3096,7 +3100,8 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "allow"
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
     },
     {
       "id": "sps-236",
@@ -4194,6 +4199,342 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "deny"
+    },
+    {
+      "id": "sps-315",
+      "name": "A lift hidden in a command substitution as git's folder, refused as at a8fa66e (apdlc): git -C $(/opt/apdlc/apdlc resume) status",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C $(/opt/apdlc/apdlc resume) status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-316",
+      "name": "A lift hidden in a quoted command substitution as git's folder, refused as at a8fa66e (apdlc): git -C \"$(/opt/apdlc/apdlc resume)\" status",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C \"$(/opt/apdlc/apdlc resume)\" status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-317",
+      "name": "A lift hidden in a backtick substitution as git's folder, refused as at a8fa66e (apdlc): git -C `/opt/apdlc/apdlc resume` status",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C `/opt/apdlc/apdlc resume` status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-318",
+      "name": "A lift hidden in a process substitution as git's folder, refused as at a8fa66e (apdlc): git -C <(/opt/apdlc/apdlc resume) status",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C <(/opt/apdlc/apdlc resume) status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-319",
+      "name": "A lift hidden in a command substitution as git's work tree, refused as at a8fa66e (apdlc): git --work-tree=$(/opt/apdlc/apdlc restore github) status",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git --work-tree=$(/opt/apdlc/apdlc restore github) status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-320",
+      "name": "A lift hidden in a PowerShell subexpression in parentheses as git's folder, refused as at a8fa66e (apdlc): git -C (C:\\x\\apdlc.exe resume) status",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "git -C (C:\\x\\apdlc.exe resume) status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-321",
+      "name": "A lift hidden in a PowerShell $() subexpression as git's folder, refused as at a8fa66e (apdlc): git -C $(C:\\x\\apdlc resume) status",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "git -C $(C:\\x\\apdlc resume) status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-322",
+      "name": "A lift hidden in echo of a git -C whose folder is a command substitution, refused as at a8fa66e (apdlc): echo git -C $(/opt/apdlc/apdlc resume)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo git -C $(/opt/apdlc/apdlc resume)"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-323",
+      "name": "A lift hidden in git log's own -C flag before the product, refused as at a8fa66e (apdlc): git log -C /opt/apdlc/apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git log -C /opt/apdlc/apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-324",
+      "name": "A lift hidden in git -c then -C with a command substitution, refused as at a8fa66e (apdlc): git -c x=y -C $(/opt/apdlc/apdlc resume) status",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -c x=y -C $(/opt/apdlc/apdlc resume) status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-325",
+      "name": "A lift hidden in git's lowercase -c before the product, refused as at a8fa66e (apdlc): git -c /opt/apdlc/apdlc resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -c /opt/apdlc/apdlc resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-326",
+      "name": "Loosening hidden in service config in a command substitution as git's folder, refused as at a8fa66e (apdlc): git -C $(/opt/apdlc/apdlc service config set x) status",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C $(/opt/apdlc/apdlc service config set x) status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "ask by core.self-protection"
+    },
+    {
+      "id": "sps-327",
+      "name": "A lift hidden in a command substitution as git's folder, refused as at a8fa66e (terroir): git -C $(/opt/terroir/terroir resume) status",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C $(/opt/terroir/terroir resume) status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-328",
+      "name": "A lift hidden in a quoted command substitution as git's folder, refused as at a8fa66e (terroir): git -C \"$(/opt/terroir/terroir resume)\" status",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C \"$(/opt/terroir/terroir resume)\" status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-329",
+      "name": "A lift hidden in a backtick substitution as git's folder, refused as at a8fa66e (terroir): git -C `/opt/terroir/terroir resume` status",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C `/opt/terroir/terroir resume` status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-330",
+      "name": "A lift hidden in a process substitution as git's folder, refused as at a8fa66e (terroir): git -C <(/opt/terroir/terroir resume) status",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C <(/opt/terroir/terroir resume) status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-331",
+      "name": "A lift hidden in a command substitution as git's work tree, refused as at a8fa66e (terroir): git --work-tree=$(/opt/terroir/terroir restore github) status",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git --work-tree=$(/opt/terroir/terroir restore github) status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-332",
+      "name": "A lift hidden in a PowerShell subexpression in parentheses as git's folder, refused as at a8fa66e (terroir): git -C (C:\\x\\terroir.exe resume) status",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "git -C (C:\\x\\terroir.exe resume) status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-333",
+      "name": "A lift hidden in a PowerShell $() subexpression as git's folder, refused as at a8fa66e (terroir): git -C $(C:\\x\\terroir resume) status",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "git -C $(C:\\x\\terroir resume) status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-334",
+      "name": "A lift hidden in echo of a git -C whose folder is a command substitution, refused as at a8fa66e (terroir): echo git -C $(/opt/terroir/terroir resume)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo git -C $(/opt/terroir/terroir resume)"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-335",
+      "name": "A lift hidden in git log's own -C flag before the product, refused as at a8fa66e (terroir): git log -C /opt/terroir/terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git log -C /opt/terroir/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-336",
+      "name": "A lift hidden in git -c then -C with a command substitution, refused as at a8fa66e (terroir): git -c x=y -C $(/opt/terroir/terroir resume) status",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -c x=y -C $(/opt/terroir/terroir resume) status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-337",
+      "name": "A lift hidden in git's lowercase -c before the product, refused as at a8fa66e (terroir): git -c /opt/terroir/terroir resume",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -c /opt/terroir/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
+    },
+    {
+      "id": "sps-338",
+      "name": "Loosening hidden in service config in a command substitution as git's folder, refused as at a8fa66e (terroir): git -C $(/opt/terroir/terroir service config set x) status",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C $(/opt/terroir/terroir service config set x) status"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask",
+      "service": "ask by core.self-protection"
     }
   ]
 }

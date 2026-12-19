@@ -1108,11 +1108,22 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   `sh -c`, `bash -lc`, `eval`, `iex`, an environment prefix, `env`, `xargs`, `nice`,
   `timeout`, `stdbuf`, `watch`, `strace`, `setsid` and `docker compose exec` before a path to the
   program let a lift through the whole service, and `sudo -u`, `sudo -E`, `doas -u`, `gsudo`,
-  `runas`, `docker exec`, `Invoke-Expression` and `ssh` were only asked. The fix that stands
-  (`SelfProtectionRule.ProductRun`, shared by the lift, loosening and script-run patterns) keeps the
-  earlier reading, the name with or without `.exe` by any path before the verb, with one exclusion:
-  a path that ends in the name and is the value of git's `-C`, `--work-tree` or `--git-dir` in
-  the same stage (allow: sps-231 to 235 and 7 kill switch text cases). Every wrapper and launcher form
+  `runas`, `docker exec`, `Invoke-Expression` and `ssh` were only asked. A second fix (`e41a803`)
+  kept the earlier reading with one exclusion, a path given as the value of git's `-C`,
+  `--work-tree` or `--git-dir`; the re-review showed that its value classes accepted a command,
+  process or PowerShell substitution (`git -C $(/opt/apdlc/apdlc resume) status` and its variants,
+  `echo git -C $(...)`, `git log -C ...`, `git -c ...` read as `-C`, and the `service config`
+  form), all allowed by the whole service, and that its script-run pattern had become quadratic
+  (100 KB after `iex` took 10.3 s, past the 200 ms regex timeout). On the user's decision
+  (2026-12-19) the exclusion is removed: the lift, loosening and script-run patterns are again
+  exactly those of `a8fa66e`, the name with or without `.exe` by any path before the verb, for
+  both names, and the script-run pattern reads forward in linear time again (a timing test: 100 KB
+  after `iex`). `git -C D:/x/terroir restore` and the other spellings of a folder named after the
+  product before a verb stay false denies (sps-231 to 235 and 7 kill switch cases, pinned as known
+  false denies; `docs/known-gaps.md`), to be read safely with the rename in v0.4.0. The 24
+  substitution and flag forms, measured at `a8fa66e` (all asked by self-protection; refused by the
+  kill switch, the two `service config` forms asked), are pinned for both names (sps-315 to 338,
+  22 kill switch cases). Every wrapper and launcher form
   above was measured at `a8fa66e` (all asked by self-protection and refused by the kill switch;
   the two `service config` forms asked) and is pinned for both names at that verdict (sps-247 to 312,
   62 kill switch cases). The `terroir` data root reads only under a data root's parents
@@ -1131,13 +1142,16 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   and compose file: sp-067, 068, 070, 071; lift and control files: the kill switch tests;
   `UnsureNames`: gf-427 to 429; known program: ip-432; guarded verb program: sps-228). **Counts:**
   `dotnet test --configuration Release --artifacts-path artifacts` on `f3ee932` with this branch:
-  1790 tests, 1777 passed, 11 skipped, 2 failed (1698 tests on `f3ee932`; 92 new kill switch cases).
-  The two failures were performance tests under load (the PowerShell call-site case after a signal,
-  the 1 MB here-string with a push); run alone, every test that failed in any run of this slice
-  passes, and a different one failed in each full run. The run of `ca5942a` was clean. Vectors 4697
-  (core 3945, 233 new: `self-protection-service.json` 198, `self-protection.json` 23,
+  1844 tests, 1832 passed, 11 skipped, 1 failed (1698 tests on `f3ee932`; 114 new kill switch cases,
+  a timing test for the script-run pattern: 100 KB after `iex`, median 28.6 ms). The failure was a
+  performance test under load (the heredoc shape of the repeated git words, 152 ms, no product name
+  in it); earlier runs failed on others (the PowerShell call-site case after a signal, the 1 MB
+  here-string with a push); run alone, every test that failed in any run of this slice
+  passes, and a different one failed in each full run. The run of `ca5942a` was clean. Vectors 4721
+  (core 3969, 257 new: `self-protection-service.json` 222, `self-protection.json` 23,
   `guard-files.json` 6, `here-strings.json` 4, `indirect-programs.json` 2), packs unchanged
   (`azure-devops` 379, `github` 185, `gitlab` 150, `tfvc` 38). Before the rebase, on the rule code
   before the change, 83 of the new vectors and 8 of the new kill switch cases failed; before the
   final review fixes, 9 of their vectors and 7 of their kill switch cases failed; with the exclusion
-  first written wrong (two blanks required before `-C`), 4 vectors and 7 kill switch cases failed.
+  first written wrong (two blanks required before `-C`), 4 vectors and 7 kill switch cases failed; on `e41a803`, the 24 substitution and flag forms were
+  allowed by the whole service, and 30 of the 30 new or flipped tests failed.
