@@ -1155,3 +1155,13 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   final review fixes, 9 of their vectors and 7 of their kill switch cases failed; with the exclusion
   first written wrong (two blanks required before `-C`), 4 vectors and 7 kill switch cases failed; on `e41a803`, the 24 substitution and flag forms were
   allowed by the whole service, and 30 of the 30 new or flipped tests failed.
+
+- **v0.3.1** (2026-12-19, branch `chore/release-v0.3.1`): the first release from `goril-hq/terroir`.
+  It holds the false-block rounds #6 and #8, the secret store and the kill or revoke target checks
+  #5, the guard's terroir names #18, the tooling #12 to #16 and the repository and CI changes since
+  v0.3.0. Gate (`tools/replay/gate.mjs`, the published v0.3.0 binary checked against its SHA256SUMS,
+  a fresh extraction): 81,844 calls in 311 sessions from 2026-09-08 to 2026-12-19. New refusals 8,
+  the eight the user ruled on (decision D1 and its extensions, #7 and #9), so none left to
+  classify. Questions 12.59 per session (v0.3.0 12.60). The first run's p99 was 108 ms with other
+  builds running (p90 54 ms); the new code replayed alone on a quiet machine gave p50 8 ms, p90 21,
+  p99 45, no deadline refusal, 1 standby gap retried.

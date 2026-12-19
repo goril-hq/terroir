@@ -6,6 +6,20 @@ a version as its release notes, so each release needs its section here before it
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-19
+
+The first release from the public repository `goril-hq/terroir`; v0.3.0 and earlier stay in the
+private archive. The image is `ghcr.io/goril-hq/apdlc`.
+
+### Added
+
+- **`apdlc secret set|remove|list`**: a machine-wide secret store in the service's data root that
+  keeps no value, only lengths and hashes. `set NAME` reads the value from stdin, never the command
+  line; on a service install the three verbs go through the nonce door. `/health` reports how many
+  secrets the store holds, never a name, and `apdlc doctor` warns when it holds none. The leak
+  detector does not read the store yet: it still reads User-scope variables, which the service
+  account cannot see. That comes in the next release.
+
 ### Fixed
 
 - **A program word the guard cannot read is refused** (audit SEC-A01, SEC-A02): in Bash a name built
@@ -45,6 +59,21 @@ a version as its release notes, so each release needs its section here before it
   passing (`APDLC_PRECOMMIT_NO_PROJECT_OK=1` in the environment of the Claude Code process accepts
   such a machine; a prefix on the command does not reach the hook). Applies from the next Claude Code
   session.
+- **Far fewer false blocks on real work** (the release gate's two rounds): a replay of 81,804 real
+  calls of the first Project found 2,133 calls refused that v0.3.0 let through; 8 remain, each
+  ruled on. The readers no longer take a comment, an escape or an assignment inside quoted text for
+  code, nor an `@` in a mail address for a splat. They read splats and loops over literal values,
+  paths under a drive or a known folder, located programs, `bash -c` with literal variables, and a
+  library method named literally, instead of refusing them. Code cut from a script file is read as
+  the whole file.
+- **A process a command starts is judged by its program**: `[Diagnostics.Process]::Start('git',
+  'push origin')` is refused, as the direct call is.
+- **A kill or revoke that would stop nothing is refused**: an integration the rules do not know or
+  a Project id no registered Project has used to be stored and then match nothing; the CLI and the
+  `/control` route now refuse it. `apdlc kill` with no `--project` always works, and `apdlc doctor`
+  names a registered Project with no id.
+- **`apdlc doctor` names a socket folder that binds but cannot be connected to** (seen on some
+  Windows machines under the profile's AppData), with the fix.
 
 ### Changed
 
@@ -79,6 +108,9 @@ a version as its release notes, so each release needs its section here before it
 - A folder named `terroir` before `restore` or `resume` is read as the product, so
   `git -C <path>/terroir restore` is refused (this repository is named terroir). The fix comes with
   the rename, v0.4.0 (`docs/known-gaps.md`).
+- A program located in a folder known only at run time is read by its name (decision D1, confirmed
+  2026-12-18 and 2026-12-19), and a splat of a literal array is read: `$a = @('resume'); apdlc @a`
+  now passes, where v0.3.0 asked. Both are recorded in `docs/known-gaps.md`.
 - Reads are not scoped: one data root serves every Project, so a session can read any file its user
   can, another Client's Project included (FR-033, R1). Read scope comes with I2 or I6 (roadmap, open
   questions).
