@@ -1139,4 +1139,6 @@ day the rule began scanning the payload's decoded strings as well, and they flip
 the secret they hold. sl-019 to sl-027 (and `FAKE_D_QUOTE`, `FAKE_E_BACKSLASH`, `FAKE_F_TAB`)
 cover values holding a quote, a backslash or a tab, which the payload's JSON escapes; a value is one
 line, so a newline is only around one (sl-025). A value split across two strings is not a leak
-(sl-026); a text that is not JSON is scanned raw only (sl-027).
+(sl-026); a text that is not JSON is scanned raw only (sl-027). A lone surrogate escape (`\ud800`), which the
+parser accepts but `GetString` refuses, never blinds the detector: the raw scan runs first, and the
+decoded view turns the lone surrogate into U+FFFD and keeps the rest of its string (sl-028 to sl-030).

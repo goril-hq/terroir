@@ -17,7 +17,7 @@ internal static class LeakScan
         try
         {
             using var doc = JsonDocument.Parse(text);
-            return HookPayload.Decode(doc.RootElement);
+            return HookPayload.Decode(text);
         }
         catch (JsonException)
         {

@@ -38,40 +38,93 @@ public sealed class HookPayload
     /// <c>\0</c>: the text as the tool wrote or read it, where <see cref="RawText"/> holds a quote as
     /// <c>\"</c>, a backslash as <c>\\</c>, a tab as <c>\t</c> and any character as a <c>\u</c>
     /// escape. The separator keeps a match from spanning two strings. Built once per call, on first
-    /// use, in one pass over the parsed document (its depth is bounded by the parser).
+    /// use, in one pass over the raw text (<see cref="Decode"/>).
     /// </summary>
-    public string DecodedText => _decoded ??= Decode(Root);
+    public string DecodedText => _decoded ??= Decode(RawText);
 
-    /// <summary>The strings of <paramref name="root"/>, decoded, each followed by <c>\0</c> (see <see cref="DecodedText"/>).</summary>
-    public static string Decode(JsonElement root)
+    /// <summary>
+    /// The strings of a JSON text, decoded, each followed by <c>\0</c> (see <see cref="DecodedText"/>).
+    /// Decoded here, not through <see cref="JsonElement.GetString"/>: that throws on a lone surrogate
+    /// escape (<c>\ud800</c>, truncated output or one added on purpose), which the parser accepts. A
+    /// lone surrogate becomes U+FFFD and the rest of its string stays readable. Never throws: an
+    /// escape it cannot read is kept as written. Linear in the text.
+    /// </summary>
+    public static string Decode(string json)
     {
-        var text = new System.Text.StringBuilder();
-        Append(root, text);
+        var text = new System.Text.StringBuilder(json.Length);
+        var i = 0;
+        while (i < json.Length)
+        {
+            if (json[i] != '"')
+            {
+                i++;
+                continue;
+            }
+
+            char? high = null;
+            i++;
+            while (i < json.Length && json[i] != '"')
+            {
+                var c = json[i++];
+                if (c == '\\' && i < json.Length)
+                {
+                    var e = json[i++];
+                    switch (e)
+                    {
+                        case 'b': c = '\b'; break;
+                        case 'f': c = '\f'; break;
+                        case 'n': c = '\n'; break;
+                        case 'r': c = '\r'; break;
+                        case 't': c = '\t'; break;
+                        case 'u' when i + 4 <= json.Length && ushort.TryParse(json.AsSpan(i, 4), System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out var unit):
+                            c = (char)unit;
+                            i += 4;
+                            break;
+                        case 'u':
+                            Emit(text, ref high, '\\');
+                            c = e;
+                            break;
+                        default: c = e; break;
+                    }
+                }
+
+                Emit(text, ref high, c);
+            }
+
+            i++;
+            if (high is not null)
+            {
+                text.Append('\uFFFD');
+            }
+
+            text.Append('\0');
+        }
+
         return text.ToString();
     }
 
-    private static void Append(JsonElement element, System.Text.StringBuilder text)
+    // Appends one UTF-16 unit, pairing surrogates as they come: a lone one becomes U+FFFD.
+    private static void Emit(System.Text.StringBuilder text, ref char? high, char c)
     {
-        switch (element.ValueKind)
+        if (high is { } h)
         {
-            case JsonValueKind.String:
-                text.Append(element.GetString()).Append('\0');
-                break;
-            case JsonValueKind.Object:
-                foreach (var property in element.EnumerateObject())
-                {
-                    text.Append(property.Name).Append('\0');
-                    Append(property.Value, text);
-                }
+            high = null;
+            if (char.IsLowSurrogate(c))
+            {
+                text.Append(h).Append(c);
+                return;
+            }
 
-                break;
-            case JsonValueKind.Array:
-                foreach (var item in element.EnumerateArray())
-                {
-                    Append(item, text);
-                }
+            text.Append('\uFFFD');
+        }
 
-                break;
+        if (char.IsHighSurrogate(c))
+        {
+            high = c;
+        }
+        else
+        {
+            text.Append(char.IsLowSurrogate(c) ? '\uFFFD' : c);
         }
     }
 

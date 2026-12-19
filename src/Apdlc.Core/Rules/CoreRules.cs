@@ -407,7 +407,9 @@ public sealed class SecretLeakRule : IRule
         IReadOnlyList<string> names;
         try
         {
-            names = Scan(context.Secrets, context.Payload.RawText, context.Payload.DecodedText);
+            // The raw scan first, on its own: nothing about the decoded view may stop it.
+            var raw = context.Secrets.Find(context.Payload.RawText);
+            names = Merge(raw, context.Secrets.Find(Decoded(context.Payload)));
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
         {
@@ -425,10 +427,25 @@ public sealed class SecretLeakRule : IRule
     }
 
     /// <summary>The names found in either view (raw and decoded), sorted ordinal; names only.</summary>
-    public static IReadOnlyList<string> Scan(ISecretSource secrets, string raw, string decoded)
+    public static IReadOnlyList<string> Scan(ISecretSource secrets, string raw, string decoded) =>
+        Merge(secrets.Find(raw), secrets.Find(decoded));
+
+    // The decoded view, or nothing when it cannot be built: the raw scan has run already. Decode
+    // does not throw; this keeps a future change to it from blinding the detector.
+    private static string Decoded(HookPayload payload)
     {
-        var found = secrets.Find(raw);
-        var more = secrets.Find(decoded);
+        try
+        {
+            return payload.DecodedText;
+        }
+        catch (Exception e) when (e is not (OutOfMemoryException or DeadlineExceededException))
+        {
+            return "";
+        }
+    }
+
+    private static IReadOnlyList<string> Merge(IReadOnlyList<string> found, IReadOnlyList<string> more)
+    {
         if (more.Count == 0)
         {
             return found;

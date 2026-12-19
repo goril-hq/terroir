@@ -147,6 +147,43 @@ public sealed class SecretLeakDispatchTests : IDisposable
         }
     }
 
+    // A lone surrogate escape (truncated output, or added on purpose) parses, but GetString throws on
+    // it: it must never blind the detector. Each stdout is JSON string content, written as sent.
+    [Theory]
+    [InlineData("x\\ud800y " + Ascii, "EXAMPLE_TOKEN")]
+    [InlineData(Ascii + " \\udfff", "EXAMPLE_TOKEN")]
+    [InlineData("\\ud800 example-secret-0007\\\"q\\\\b\\tt", "EXAMPLE_PASSWORD")]
+    [InlineData("example-secret-0007\\\"q\\\\b\\tt\\udc00\\ud800", "EXAMPLE_PASSWORD")]
+    [InlineData("\\ud800", "")]
+    [InlineData("a\\udc00\\ud800b\\ud800", "")]
+    public void A_lone_surrogate_never_blinds_the_detector(string stdout, string expected)
+    {
+        var json = "{\"session_id\":\"s\",\"tool_name\":\"Bash\",\"cwd\":\"C:\\\\work\",\"tool_input\":{\"command\":\"example\"}," +
+            "\"tool_response\":{\"stdout\":\"" + stdout + "\",\"stderr\":\"\"}}";
+        var context = new HookContext(HookPayload.Parse(json, "PostToolUse"), _fixture.Paths, _store, new RuleOptions());
+
+        var answer = _dispatcher.Answer(context, DispatchMode.Enforce);
+
+        if (expected == "")
+        {
+            Assert.Equal("{}", answer);
+        }
+        else
+        {
+            Assert.StartsWith("{\"decision\":\"block\",\"reason\":\"[core.secret-leak] SECRET LEAK: the value of " + expected + " appeared", answer, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Decode_reads_every_escape_and_never_throws()
+    {
+        Assert.Equal("a\0q\"b\\c/d\te\n\0", HookPayload.Decode("{\"a\":\"q\\\"b\\\\c\\/d\\te\\n\"}"));
+        // A pair (escaped or raw) stays a pair; a lone surrogate becomes U+FFFD and the string goes on.
+        Assert.Equal("x\0\ud83d\ude00 \ud83d\ude00\0", HookPayload.Decode("{\"x\":\"\\ud83d\\ude00 \ud83d\ude00\"}"));
+        Assert.Equal("x\0\ufffdy\ufffd\ufffdz\ufffd\0", HookPayload.Decode("{\"x\":\"\\ud800y\\udc00\\ud800z\\ud800\"}"));
+        Assert.Equal("s\0", HookPayload.Decode("[1,true,null,\"s\"]"));
+    }
+
     // PostToolUse of a Bash call printing the text, or of a Write whose content holds it. JSON as
     // Claude Code writes it: non-ASCII and + unescaped; a \/ in the text stands for an escaped slash.
     private HookContext Context(string tool, string text)

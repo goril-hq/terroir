@@ -41,7 +41,7 @@ public class VectorFileTests
         ["core/r8-calls.json"] = 62,
         ["core/remote-writes.json"] = 68,
         ["core/replay-regressions.json"] = 43,
-        ["core/secret-leak.json"] = 27,
+        ["core/secret-leak.json"] = 30,
         ["core/secret-write.json"] = 10,
         ["core/self-protection.json"] = 83,
         ["core/self-protection-service.json"] = 372,

@@ -1205,3 +1205,16 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   --artifacts-path artifacts`: 1876 tests, 1865 passed, 11 skipped. With the decoded scan and the
   store catch disabled, 8 leak vectors (and the same 8 through the dispatcher), the two escaped-value
   dispatcher cases, the unreadable-store test, the store parity test and the new timing test failed.
+
+- **Audit P1 Task 1B, review fixes round 2** (2026-12-19, same branch): the decoded view built with
+  `JsonElement.GetString` threw on a lone surrogate escape (`\ud800`, which the parser accepts), and
+  it was evaluated before the raw scan, so one such escape (truncated output, or added on purpose)
+  turned the whole detector off. The raw scan now runs first and on its own; the decoded view is
+  read from the raw text by its own decoder, which never throws, turns a lone surrogate into U+FFFD
+  and keeps the rest of the string; a failure to build it leaves the raw result standing. No other
+  new path calls `GetString` or `GetRawText`. **Counts:** vectors 4776 (core 4024, 3 new:
+  `secret-leak.json` 30), packs unchanged. `dotnet test --configuration Release --artifacts-path
+  artifacts`: 1883 tests, 1872 passed, 11 skipped. On 809a88c the 3 new vectors (in both leak runners and the store parity test)
+  and 4 of the 6 new lone-surrogate dispatcher cases failed; the 2 cases with no value passed
+  there only because the failure was swallowed. Cost unchanged: about 40 ms to parse, decode and
+  scan 1 MiB (budget 500 ms).
