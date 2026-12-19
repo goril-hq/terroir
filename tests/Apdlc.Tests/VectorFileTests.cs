@@ -20,6 +20,7 @@ public class VectorFileTests
         ["core/deploy.json"] = 353,
         ["core/repository-scope.json"] = 37,
         ["core/restricted.json"] = 106,
+        ["core/restricted-extensions.json"] = 44,
         ["core/commit-forbidden.json"] = 9,
         ["core/commit-message.json"] = 25,
         ["core/destructive-local.json"] = 30,

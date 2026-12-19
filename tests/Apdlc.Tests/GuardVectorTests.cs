@@ -110,6 +110,10 @@ public sealed class GuardVectorTests : IDisposable
         new RemoteWritesRule(RemoteWritePolicy.FromList("azure-devops,tfvc,github,gitlab")), new AutonomyRule());
 
     [Fact]
+    public void Restricted_extension_vectors() => Run("core/restricted-extensions.json",
+        new RemoteWritesRule(RemoteWritePolicy.FromList("github")), new AutonomyRule(), new ProjectAccessRule([], _fixture.Paths));
+
+    [Fact]
     public void Repository_scope_vectors() => Run("core/repository-scope.json",
         new RemoteWritesRule(RemoteWritePolicy.FromList("azure-devops,tfvc,github,gitlab")), new AutonomyRule());
 
@@ -139,6 +143,7 @@ public sealed class GuardVectorTests : IDisposable
         ["packs/github/pr-flow.json"] = "github",
         ["packs/tfvc/server.json"] = "azure-devops,tfvc",
         ["core/autonomy-levels.json"] = "azure-devops,tfvc,github,gitlab",
+        ["core/restricted-extensions.json"] = "github",
         ["core/repository-scope.json"] = "azure-devops,tfvc,github,gitlab",
         ["core/network-paths.json"] = "azure-devops,tfvc,github,gitlab",
         ["core/here-strings.json"] = "azure-devops,tfvc,github,gitlab",

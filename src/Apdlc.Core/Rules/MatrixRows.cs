@@ -15,15 +15,25 @@ public static class MatrixRows
 {
     private const string F = AutonomyPolicy.Forbidden, A = AutonomyPolicy.Approval, N = AutonomyPolicy.Notify, Au = AutonomyPolicy.Autonomous;
 
-    /// <summary>The configured level of a row the guard reads (R7 by part: <c>push</c> or <c>local</c>).</summary>
-    public static string Level(HookContext context, string row, string? part = null) => (row, part) switch
+    /// <summary>
+    /// The configured level of a row the guard reads (R7 by part: <c>push</c> or <c>local</c>). A row
+    /// the Project's <c>restricted_actions</c> hold (R11, <see cref="RestrictedActions"/>) is at
+    /// APPROVAL at most: the list only makes a level stricter, never looser (D2).
+    /// </summary>
+    public static string Level(HookContext context, string row, string? part = null)
     {
-        ("R2", _) or ("R3", _) => AutonomyPolicy.Level(context, row, A, null, [A, N, Au]),
-        ("R7", "local") => AutonomyPolicy.Level(context, row, Au, "local", [A, Au]),
-        ("R7", _) => AutonomyPolicy.Level(context, row, A, "push", [A, N, Au]),
-        ("R8", _) or ("R9", _) or ("R10", _) => AutonomyPolicy.Level(context, row, F, null, [F, A, Au]),
-        _ => throw new ArgumentOutOfRangeException(nameof(row), row, "a row the guard does not read"),
-    };
+        var level = (row, part) switch
+        {
+            ("R2", _) or ("R3", _) => AutonomyPolicy.Level(context, row, A, null, [A, N, Au]),
+            ("R7", "local") => AutonomyPolicy.Level(context, row, Au, "local", [A, Au]),
+            ("R7", _) => AutonomyPolicy.Level(context, row, A, "push", [A, N, Au]),
+            ("R8", _) or ("R9", _) or ("R10", _) => AutonomyPolicy.Level(context, row, F, null, [F, A, Au]),
+            _ => throw new ArgumentOutOfRangeException(nameof(row), row, "a row the guard does not read"),
+        };
+
+        var held = RestrictedActions.For(context).Holds(row, row == "R7" ? part ?? "push" : null);
+        return held ? AutonomyPolicy.Stricter(level, A) : level;
+    }
 
     // One stage of a command: the program at the start of a stage (after optional environment
     // assignments), then words that are quoted strings with no substitution or bare words with no

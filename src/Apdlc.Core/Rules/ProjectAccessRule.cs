@@ -8,7 +8,8 @@ namespace Apdlc.Core.Rules;
 /// in service.json and the service cannot read that Project's root (the service account was never
 /// granted it), no Project rule can be judged: a call that can change something is refused with the
 /// script that grants access; a read passes. A folder outside every registered Project is not this
-/// rule's business.
+/// rule's business. The same holds for a Project whose autonomy policy cannot be read: an unknown
+/// <c>restricted_actions</c> name, or a list that cannot be read (D2, <see cref="RestrictedActions"/>).
 /// </summary>
 public sealed class ProjectAccessRule(IReadOnlyList<string> projects, IPathResolver paths) : IRule
 {
@@ -33,6 +34,14 @@ public sealed class ProjectAccessRule(IReadOnlyList<string> projects, IPathResol
         "apdlc cannot read this Project, so no Project rule can judge this call. Ask the user to grant the service access: " +
         "apdlc doctor names the Project; save the script printed by apdlc service script grant \"<the Project's root>\" and run it elevated.";
 
+    /// <summary>
+    /// The deny reason for a Project whose R11 list cannot be judged: what was seen, and that doctor
+    /// names it. Neither the name nor the Project is quoted (a hook answer reaches the transcript).
+    /// </summary>
+    public const string PolicyReason =
+        "This Project's autonomy policy cannot be read: it holds an unknown restricted_actions name, or a restricted_actions " +
+        "list that cannot be read, so no matrix row can judge this call. Ask the user to fix the list: apdlc doctor names what is wrong.";
+
     /// <summary>The registered Project root holding <paramref name="cwd"/> that the service cannot read, or null.</summary>
     public string? UnreadableRoot(string? cwd)
     {
@@ -54,12 +63,14 @@ public sealed class ProjectAccessRule(IReadOnlyList<string> projects, IPathResol
 
     public RuleVerdict Evaluate(HookContext context)
     {
-        if (UnreadableRoot(context.Payload.Cwd) is null || !Dispatcher.CanChange(context))
+        var unreadable = UnreadableRoot(context.Payload.Cwd) is not null;
+        var policy = !unreadable && context.Project is not null && !RestrictedActions.For(context).Readable;
+        if (!(unreadable || policy) || !Dispatcher.CanChange(context))
         {
             return RuleVerdict.None(Id);
         }
 
-        return new RuleVerdict(Id, Decision.Deny, Reason);
+        return new RuleVerdict(Id, Decision.Deny, unreadable ? Reason : PolicyReason);
     }
 
     private bool CanRead(string project)
