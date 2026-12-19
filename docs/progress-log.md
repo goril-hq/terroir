@@ -1265,3 +1265,23 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   4847 (core 4095, 44 new: `restricted-extensions.json`), packs unchanged. `dotnet test
   --configuration Release`: 1956 tests, 1945 passed, 11 skipped, 0 failed. **Mutations:** run at
   pull request level, recorded later.
+
+- **Audit P1, final review fixes of the project-scope branch** (2026-12-19, branch
+  `fix/project-scope`): the empty value of a git global option that takes one (`git -C "" push`,
+  `git -C '' commit`, also `-c`, `--git-dir`, `--work-tree`) is that option's, never the verb; the
+  guard took `origin` or `x` for the verb, so the push and the commit passed, on master too.
+  `ProjectResolver.ProjectRelative` tries the linked worktree first, so a worktree inside the
+  Project root (`repos/example/.worktrees/x`) is read at its place in the main checkout. The
+  resolver applies the unreadable-root and root's-own-Project checks to a worktree's main checkout
+  as well. The `core.project-access` reason names both files and every cause; doctor's line on
+  differing `client.json` copies no longer names the client. **Counts:** vectors 4862 (core 4110,
+  15 new: `hardening.json` 38, `autonomy-levels.json` 53, `project-scope.json` 25,
+  `restricted-extensions.json` 50), packs unchanged. `dotnet test --configuration Release`: 1972
+  tests, 1961 passed, 11 skipped, 0 failed. **Mutations, pull request level** (base `6fcc9b6`,
+  `dotnet test --filter "Category!=Timing"` each): the branch's first run, 26 run, 21 caught, 5
+  survived; this wave kills M8 and M9 (ps-022, ps-023, the dedupe key of the nested-quote re-read),
+  M12 (ps-024, a `$` in single quotes) and M26 (a locked `autonomy-policy.json` is read again on the
+  next call); M22 is equivalent (every caller passes a part for R7). On the lines this wave
+  changed, 12 run (F1 to F9, and M8, M9, M12 again), 12 caught: F2 (the option prefix never ends)
+  and F6 (a worktree's main checkout read only when its folder has no Project) survived the first
+  pass and are caught by two tests added for them.

@@ -6,8 +6,12 @@ a version as its release notes, so each release needs its section here before it
 
 ## [Unreleased]
 
-**Before installing, run `apdlc doctor`: a `restricted_actions` name outside the vocabulary, or an
-`autonomy-policy.json` that is not valid JSON, now refuses every changing call in that Project.**
+**Before installing, run `apdlc doctor`: a `restricted_actions` name outside the vocabulary, a
+`restricted_actions` that is not a list of names, or an `autonomy-policy.json` or `client.json` that
+is not valid JSON now refuses every changing call in that Project.** A registered root without its
+own `.agentic/project.json` no longer takes the id of the Project above it: doctor reports it as an
+ERROR, `apdlc kill` and `revoke` cannot name it, and `core.project-scope` refuses every changing call
+under it until it has its own `project.json`.
 The vocabulary is in the template `templates/.agentic/autonomy-policy.json` (the comment above
 `restricted_actions`) and in `docs/security-and-autonomy.md` (R11).
 
@@ -29,7 +33,10 @@ The vocabulary is in the template `templates/.agentic/autonomy-policy.json` (the
   write-once file reached through a worktree in a temp folder is judged by its Project's rules. A
   changing call that touches two Projects, or a registered Project whose configuration cannot be
   read, or a `-C` directory built at run time under a registered root, is refused; reads pass.
-
+- **An empty `git -C ""` no longer hides the verb**: git stays in the working directory, and the
+  guard took the verb for the directory, so `git -C "" push` passed and `git -C '' commit` was not
+  held by R7. An empty value of a git option that takes one (`-C`, `-c`, `--git-dir`,
+  `--work-tree` and the others) is now read as that option's.
 - **The leak detector reads the secret store**, so it works on a service install (audit CTRL-01):
   it reports a registered secret found in a tool's input or output, by name, never by value.
   User-scope variables are no longer read: **an install that relied on them now watches nothing

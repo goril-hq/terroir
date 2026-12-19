@@ -44,8 +44,9 @@ shows yet (`payment_or_pricing_rule_change`, `material_contractual_change`,
 `external_spending_outside_budget`, `runtime_start`, `third_party_code_edit`, `message`,
 `end_customer_contact`, `decompiling`, `new_connector_or_web_route`,
 `closing_item_with_open_criteria`) are accepted and not held; `apdlc doctor` warns. Any other name,
-or a file whose list cannot be read, makes the policy unreadable: `core.project-access` refuses
-every call that can change something until it is fixed, and doctor names what is wrong.
+a `restricted_actions` that is not a list of names, or an `autonomy-policy.json` or `client.json`
+that is not JSON, makes the policy unreadable: `core.project-access` refuses every call that can
+change something until it is fixed, and doctor names what is wrong.
 
 ## 2. Enforcement design (POL-01)
 
@@ -65,10 +66,12 @@ every call that can change something until it is fixed, and doctor names what is
   worktree (a temp-folder worktree, relative `--relative-paths` links included) belongs to the
   Project of its main checkout, and the Project rules read its paths at their place in that
   checkout. `core.project-scope` refuses a call that can change something when its targets lie in
-  two Projects, or when one lies under a registered root whose `.agentic/project.json` cannot be
-  found; and, Projects being registered, when a `-C` directory is built at run time (a `$` or a
-  backtick, a bare `(` in PowerShell; a parenthesis in a quoted path is text), with a reason that
-  says to write the directory literally. A read passes. A call whose targets all lie outside every registered root keeps the core rules only.
+  two Projects, or when one (or the main checkout of a linked worktree it names) lies under a
+  registered root whose own `.agentic/project.json` cannot be found, or that the service cannot read
+  (a working directory there is `core.project-access`'s); and, Projects being registered, when a
+  `-C` directory is built at run time (a `$` or a backtick, a bare `(` in PowerShell; a parenthesis
+  in a quoted path is text), with a reason that says to write the directory literally. A read
+  passes. A call whose targets all lie outside every registered root keeps the core rules only.
   Not targets yet: `--git-dir`, `--work-tree`, a leading `cd`, and the paths inside shell commands.
 - **The rows a command shows are read from the Project's matrix** (decision log, 2026-11-29):
   R2, R3, R7 (local and remote) and R8 by `core.remote-writes` and `core.autonomy`, R9 and R10
