@@ -1285,3 +1285,14 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   changed, 12 run (F1 to F9, and M8, M9, M12 again), 12 caught: F2 (the option prefix never ends)
   and F6 (a worktree's main checkout read only when its folder has no Project) survived the first
   pass and are caught by two tests added for them.
+  **Gate** (`tools/replay/gate.mjs`, the published v0.3.1 binary checked against its
+  SHA256SUMS, against this branch): replay of 81,844 calls (311 sessions, packs
+  `azure-devops,tfvc`, enforce): v0.3.1 allow 75163, deny 2765, ask 3916; this branch allow 75129,
+  deny 2765, ask 3950. New refusals 34, questions 12.70 per session (v0.3.1 12.59), p99 34 ms; no
+  `core.deadline` refusal. The criteria fail on the 34 asks. All 34 are `core.claims` asks in one
+  session: a resumed copy of an earlier session (new session id, its working folder outside every
+  Project) writing files of a Project checkout that its predecessor had claimed. v0.3.1 judged
+  those calls by the core rules only, because the working folder lay outside every Project; the
+  Project is now found from the file targets (SEC-A04), so the claim asks as it already does for a
+  resumed session working inside the Project. Classified as the expected effect of this change,
+  not a false block; no fix.
