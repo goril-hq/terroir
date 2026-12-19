@@ -65,7 +65,8 @@ inside a quoted argument, PowerShell and Bash forms. Use only generic names (own
 ## 5. Record
 
 - A dated entry for the slice, appended last in its increment, in `docs/progress-log.md`, with the counts
-  (vectors per layer, tests) and the mutations; update the increment's row in the roadmap's Progress.
+  (vectors per layer, tests) and the mutations. The roadmap's Progress row is updated in the
+  release pull request, not here.
 - Decisions and known gaps in `tests/vectors/README.md`; a design decision in
   `docs/decision-log.md`.
 - Ship through `/pr-flow` on the user's word. Do not rebuild or restart the running container:
