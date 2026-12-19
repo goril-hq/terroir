@@ -159,6 +159,43 @@ public sealed class RestrictedActionsTests : IDisposable
         Assert.Equal([("R8", null), ("R9", null), ("R10", null)], after.Held.OrderBy(h => h.Row.Length).ThenBy(h => h.Row, StringComparer.Ordinal));
     }
 
+    [Fact]
+    public void A_file_that_cannot_be_read_now_is_read_again_on_the_next_call()
+    {
+        Context("lock", """{ "restricted_actions": ["push"] }""");
+        var file = Path.Combine(_fixture.Local, "lock", ".agentic", "autonomy-policy.json");
+
+        RestrictedSet locked;
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            locked = RestrictedActions.For(Context("lock", null));
+        }
+
+        // Same file, same stamp: a failed read is not cached, so the next call reads it.
+        var released = RestrictedActions.For(Context("lock", null));
+
+        Assert.Equal(["autonomy-policy.json"], locked.Unreadable);
+        Assert.False(locked.Readable);
+        Assert.True(released.Readable);
+        Assert.Equal([("R7", "push")], released.Held);
+    }
+
+    [Fact]
+    public void The_policy_reason_names_both_files_and_every_cause()
+    {
+        _fixture.Write("cj/.agentic/client.json", "{ not json");
+        var verdict = new ProjectAccessRule([], _fixture.Paths).Evaluate(Context("cj", null));
+
+        Assert.Equal(Decision.Deny, verdict.Decision);
+        Assert.Equal(ProjectAccessRule.PolicyReason, verdict.Reason);
+        Assert.Contains("autonomy policy or client.json cannot be read", verdict.Reason);
+        Assert.Contains("not JSON", verdict.Reason);
+        Assert.Contains("unknown restricted_actions name", verdict.Reason);
+        Assert.Contains("apdlc doctor", verdict.Reason);
+        Assert.DoesNotContain("cj", verdict.Reason);
+        Assert.DoesNotContain(_fixture.Host("cj"), verdict.Reason);
+    }
+
     // A Project folder under the fixture with the given autonomy policy (null keeps the file as it is),
     // and a hook call in it.
     private HookContext Context(string folder, string? autonomy, string command = "git push origin feature")

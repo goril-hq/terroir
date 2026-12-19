@@ -473,6 +473,32 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "allow"
+    },
+    {
+      "id": "h-037",
+      "name": "an empty -C keeps the cwd: git -C \"\" push is the push it is",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C \"\" push origin main"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "h-038",
+      "name": "PowerShell: an empty -C keeps the cwd, git -C \"\" push is the push it is",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "git -C \"\" push origin main"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
     }
   ]
 }

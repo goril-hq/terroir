@@ -51,6 +51,22 @@
     {
       "path": "elsewhere (x86)/README.md",
       "content": "x\n"
+    },
+    {
+      "path": "proj/repos/example/.git/worktrees/x/commondir",
+      "content": "../..\n"
+    },
+    {
+      "path": "proj/repos/example/.git/worktrees/x/gitdir",
+      "content": "{fixture-root}/proj/repos/example/.worktrees/x/.git\n"
+    },
+    {
+      "path": "proj/repos/example/.worktrees/x/.git",
+      "content": "gitdir: {fixture-root}/proj/repos/example/.git/worktrees/x\n"
+    },
+    {
+      "path": "proj/repos/example/.worktrees/x/sheets/applied.md",
+      "content": "applied\n"
     }
   ],
   "vectors": [
@@ -324,6 +340,75 @@
         "Cwd": "{fixture-root}\\elsewhere"
       },
       "expect": "allow"
+    },
+    {
+      "id": "ps-021",
+      "name": "a write-once file rewritten through a worktree inside the Project root",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "{fixture-root}\\proj\\repos\\example\\.worktrees\\x\\sheets\\applied.md",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}\\proj\\repos\\example\\.worktrees\\x"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ps-022",
+      "name": "after a quote nested in a substitution, the same git add in a second Project still counts",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C \"{fixture-root}/wt\" add a.md; echo \"$(echo \"'\")\"; git -C \"{fixture-root}/other\" add a.md"
+        },
+        "Cwd": "{fixture-root}\\elsewhere"
+      },
+      "expect": "deny",
+      "service": "deny by core.project-scope"
+    },
+    {
+      "id": "ps-023",
+      "name": "after a quote nested in a substitution, the same git add with a -C built at run time still counts",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C \"{fixture-root}/elsewhere\" add a.md; echo \"$(echo \"'\")\"; git -C \"{fixture-root}/elsewhere\" -C \"$X\" add a.md"
+        },
+        "Cwd": "{fixture-root}\\elsewhere"
+      },
+      "expect": "deny",
+      "service": "deny by core.project-scope"
+    },
+    {
+      "id": "ps-024",
+      "name": "git -C with a dollar sign in single quotes is literal, outside every root",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C '{fixture-root}/p$1' commit -m x"
+        },
+        "Cwd": "{fixture-root}\\elsewhere"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ps-025",
+      "name": "git -C with a dollar sign in double quotes is built at run time, registered roots present",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C \"{fixture-root}/p$1\" commit -m x"
+        },
+        "Cwd": "{fixture-root}\\elsewhere"
+      },
+      "expect": "deny",
+      "service": "deny by core.project-scope"
     }
   ]
 }

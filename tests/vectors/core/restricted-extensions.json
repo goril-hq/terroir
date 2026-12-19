@@ -167,6 +167,38 @@
     {
       "path": "m/.git/config",
       "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "n/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"n\" }, \"packs\": [\"github\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "n/.agentic/autonomy-policy.json",
+      "content": "{ not json\n"
+    },
+    {
+      "path": "n/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "o/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"o\" }, \"packs\": [\"github\"] }\n"
+    },
+    {
+      "path": "o/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R9_deploy_non_prod\": \"AUTONOMOUS\", \"R10_deploy_prod\": \"AUTONOMOUS\" }, \"restricted_actions\": [\"deploy\"] }\n"
+    },
+    {
+      "path": "p/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"github\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "p/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R8_merge\": \"AUTONOMOUS\" }, \"restricted_actions\": [\"check_in\"] }\n"
+    },
+    {
+      "path": "p/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
     }
   ],
   "vectors": [
@@ -742,6 +774,84 @@
         "Cwd": "{fixture-root}\\m"
       },
       "expect": "allow"
+    },
+    {
+      "id": "rx-045",
+      "name": "autonomy-policy.json is not JSON: the policy cannot be read, git push is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feature"
+        },
+        "Cwd": "{fixture-root}\\n"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-046",
+      "name": "autonomy-policy.json is not JSON: git status passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status"
+        },
+        "Cwd": "{fixture-root}\\n"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-047",
+      "name": "deploy listed: R9 and R10 AUTONOMOUS are held, kubectl apply is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f app.yaml"
+        },
+        "Cwd": "{fixture-root}\\o"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-048",
+      "name": "deploy listed: a marked kubectl apply is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 kubectl apply -f app.yaml"
+        },
+        "Cwd": "{fixture-root}\\o"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rx-049",
+      "name": "check_in listed: R8 AUTONOMOUS is held whole (the row of every merge and check-in), gh pr merge is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh pr merge 4 --squash"
+        },
+        "Cwd": "{fixture-root}\\p"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-050",
+      "name": "check_in listed: a marked gh pr merge is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr merge 4 --squash"
+        },
+        "Cwd": "{fixture-root}\\p"
+      },
+      "expect": "ask"
     }
   ]
 }

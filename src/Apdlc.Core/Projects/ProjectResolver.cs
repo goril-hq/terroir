@@ -10,11 +10,12 @@ public sealed record ProjectResolution(ProjectContext? Project, string? Problem)
 /// The Project of a call from every target it names (SEC-A04): its working directory, each git
 /// call's <c>-C</c> directory, and the file of an edit. A target in a linked worktree belongs to the
 /// Project of its main checkout. D3, narrow reading: a call is refused (<c>core.project-scope</c>)
-/// only when it touches two Projects, when one of its targets lies under a registered Project root
-/// whose configuration cannot be found, or when, Projects being registered, a <c>-C</c> directory is
-/// built when the call runs; a call whose targets lie outside every registered root keeps
-/// the core rules only. A <c>project.json</c> that cannot be parsed throws, as
-/// <see cref="ProjectLocator.Find"/> does (the service answers HTTP 500 when enforcing).
+/// only when it touches two Projects, when one of its targets (or the main checkout of a linked
+/// worktree it names) lies under a registered Project root whose configuration cannot be found or
+/// read, or when, Projects being registered, a <c>-C</c> directory is built when the call runs; a
+/// call whose targets lie outside every registered root keeps the core rules only. A
+/// <c>project.json</c> that cannot be parsed throws, as <see cref="ProjectLocator.Find"/> does (the
+/// service answers HTTP 500 when enforcing).
 /// </summary>
 public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string> registeredRoots, IPathResolver paths, Func<string, string?>? unreadableRoot = null)
 {
@@ -59,7 +60,17 @@ public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string
                 continue;
             }
 
-            var project = locator.Find(target) ?? (MainCheckout(target, paths) is { } main ? locator.Find(main) : null);
+            var project = locator.Find(target);
+            // The main checkout of a linked worktree is a target too: the root checks below hold for
+            // it as for the path as written (a worktree outside every root, its checkout inside one).
+            var main = project is null || _roots.Length > 0 ? MainCheckout(target, paths) : null;
+            if (main is not null && unreadableRoot?.Invoke(main) is not null)
+            {
+                unconfigured = true;
+                continue;
+            }
+
+            project ??= main is not null ? locator.Find(main) : null;
             if (project is not null)
             {
                 found.TryAdd(project.HostRoot, project);
@@ -67,11 +78,7 @@ public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string
 
             // Under a registered root, the target's Project must be that root's own (at or below it),
             // not one above it that a root without its own project.json would fall back to.
-            var roots = _roots.Where(r => HostPath.Within(target, r)).ToArray();
-            if (roots.Length > 0 && (project is null || !roots.Any(r => HostPath.Within(project.HostRoot, r))))
-            {
-                unconfigured = true;
-            }
+            unconfigured |= NotOwn(target, project) || (main is not null && NotOwn(main, project));
         }
 
         if (found.Count > 1)
@@ -80,6 +87,13 @@ public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string
         }
 
         return new ProjectResolution(found.Values.FirstOrDefault(), unconfigured ? Unconfigured : builtAtRunTime ? DirectoryBuiltAtRunTime : null);
+    }
+
+    // True when the path lies under a registered root and the Project found is not that root's own.
+    private bool NotOwn(string path, ProjectContext? project)
+    {
+        var roots = _roots.Where(r => HostPath.Within(path, r)).ToArray();
+        return roots.Length > 0 && (project is null || !roots.Any(r => HostPath.Within(project.HostRoot, r)));
     }
 
     // The call's targets as normalised host paths (null: a -C directory that cannot be read), the
@@ -139,17 +153,15 @@ public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string
             return null;
         }
 
-        if (HostPath.Relative(full, project.HostRoot) is { } rel)
+        // The linked worktree first: one inside the Project's root (repos/example/.worktrees/x) is
+        // taken at its place in the main checkout too, not at its own path.
+        if (Linked(full, paths) is var (top, main) && HostPath.Relative(full, top) is { } inner &&
+            HostPath.Relative(inner == "" ? main : HostPath.Join(main, inner), project.HostRoot) is { } mapped)
         {
-            return rel;
+            return mapped;
         }
 
-        if (Linked(full, paths) is not var (top, main) || HostPath.Relative(full, top) is not { } inner)
-        {
-            return null;
-        }
-
-        return HostPath.Relative(inner == "" ? main : HostPath.Join(main, inner), project.HostRoot);
+        return HostPath.Relative(full, project.HostRoot);
     }
 
     // The top of the linked worktree holding the path, and its main checkout.

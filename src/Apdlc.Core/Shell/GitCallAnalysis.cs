@@ -307,7 +307,7 @@ public static class GitCallAnalysis
                 return calls;
             }
 
-            var split = HttpCallAnalysis.SplitCallWords(t[start..end], bash).Select(w => (Raw: w, Word: Joined(w, bash))).Where(p => p.Word != "").ToList();
+            var split = KeepOptionValues(HttpCallAnalysis.SplitCallWords(t[start..end], bash).Select(w => (Raw: w, Word: Joined(w, bash))).ToList());
             var call = Read(split.ConvertAll(p => p.Word), split.ConvertAll(p => p.Raw), bash) with { Foreign = foreign };
 
             // git fed its verb by xargs: the verb comes from text the rule cannot read. A statement is
@@ -559,6 +559,32 @@ public static class GitCallAnalysis
         }
 
         return s.Length;
+    }
+
+    // Drops the words the shell passes empty, but not the value of a global option before the verb:
+    // git -C "" push stays in the cwd and pushes, so the empty word is -C's, never the verb's place.
+    private static List<(string Raw, string Word)> KeepOptionValues(List<(string Raw, string Word)> words)
+    {
+        var kept = new List<(string Raw, string Word)>(words.Count);
+        var options = true;
+        for (var i = 0; i < words.Count; i++)
+        {
+            var w = words[i].Word;
+            if (options && Ps.In(w, ValueOptions) && i + 1 < words.Count)
+            {
+                kept.Add(words[i]);
+                kept.Add(words[++i]);
+                continue;
+            }
+
+            if (w != "")
+            {
+                options &= w.StartsWith('-');
+                kept.Add(words[i]);
+            }
+        }
+
+        return kept;
     }
 
     // raw: the same words as written (quotes and escapes kept), to read a -C directory as the shell

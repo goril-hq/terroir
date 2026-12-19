@@ -193,6 +193,50 @@ public sealed class ProjectResolverTests : IDisposable
     }
 
     [Fact]
+    public void A_worktree_whose_main_checkout_lies_in_an_unreadable_registered_root_is_a_problem()
+    {
+        // From the main checkout the call is core.project-access's; from a worktree outside the root
+        // nothing else sees the root, so the resolver says so.
+        var unreadable = HostPath.Normalise(_root.Host("proj"), null)!;
+        var resolver = new ProjectResolver(new ProjectLocator(_root.Paths), [_root.Host("proj")], _root.Paths,
+            p => HostPath.Within(HostPath.Normalise(p, null)!, unreadable) ? unreadable : null);
+
+        var r = resolver.Resolve(Bash("git commit -m x", _root.Host("wt")));
+
+        Assert.Null(r.Project);
+        Assert.Equal(ProjectResolver.Unconfigured, r.Problem);
+    }
+
+    [Fact]
+    public void A_worktree_inside_another_Project_still_checks_its_main_checkout()
+    {
+        // The worktree's own folder finds a Project; its main checkout lies in an unreadable root.
+        _root.Write("proj/repos/example/.git/worktrees/w3/commondir", "../..\n");
+        _root.Write("other/w3/.git", "gitdir: " + _root.Host("proj", "repos", "example", ".git", "worktrees", "w3") + "\n");
+        var unreadable = HostPath.Normalise(_root.Host("proj"), null)!;
+        var resolver = new ProjectResolver(new ProjectLocator(_root.Paths), [_root.Host("proj")], _root.Paths,
+            p => HostPath.Within(HostPath.Normalise(p, null)!, unreadable) ? unreadable : null);
+
+        Assert.Equal(ProjectResolver.Unconfigured, resolver.Resolve(Bash("git commit -m x", _root.Host("other", "w3"))).Problem);
+    }
+
+    [Fact]
+    public void A_worktree_whose_main_checkout_lies_in_a_registered_root_without_project_json_is_a_problem()
+    {
+        _root.Write("bare/repos/y/.git/HEAD", "ref: refs/heads/main\n");
+        _root.Write("bare/repos/y/.git/worktrees/w2/commondir", "../..\n");
+        _root.Write("bare/repos/y/.git/worktrees/w2/gitdir", _root.Host("w2", ".git") + "\n");
+        _root.Write("w2/.git", "gitdir: " + _root.Host("bare", "repos", "y", ".git", "worktrees", "w2") + "\n");
+
+        var registered = Resolver(_root.Host("proj"), _root.Host("bare")).Resolve(Bash("git commit -m x", _root.Host("w2")));
+        var unregistered = Resolver(_root.Host("proj")).Resolve(Bash("git commit -m x", _root.Host("w2")));
+
+        Assert.Null(registered.Project);
+        Assert.Equal(ProjectResolver.Unconfigured, registered.Problem);
+        Assert.Equal(new ProjectResolution(null, null), unregistered);
+    }
+
+    [Fact]
     public void Outside_every_Project_and_root_is_core_only()
     {
         Assert.Equal(new ProjectResolution(null, null), Resolver(_root.Host("proj")).Resolve(Bash("git commit -m x", _root.Host("elsewhere"))));
@@ -222,6 +266,37 @@ public sealed class ProjectResolverTests : IDisposable
         Assert.False(call.DirectoryUnreadable);
     }
 
+    // git takes an empty -C as "stay here": the word is its value, never the verb.
+    [Theory]
+    [InlineData("git -C \"\" push origin main", "bash", "push")]
+    [InlineData("git -C '' commit -m x", "bash", "commit")]
+    [InlineData("git -C \"\" -C a push", "bash", "push")]
+    [InlineData("git -c \"\" push", "bash", "push")]
+    [InlineData("git --git-dir \"\" push", "bash", "push")]
+    [InlineData("git --work-tree '' push", "bash", "push")]
+    [InlineData("git -C \"\" push origin main", "powershell", "push")]
+    [InlineData("git -C '' commit -m x", "powershell", "commit")]
+    public void An_empty_option_value_is_not_the_verb(string command, string shell, string verb)
+    {
+        var call = Assert.Single(Apdlc.Core.Shell.GitCallAnalysis.Calls(command, shell));
+
+        Assert.Equal(verb, call.Verb);
+        Assert.Equal(command.Contains("-C \"\" -C a", StringComparison.Ordinal) ? "a" : null, call.Directory);
+        Assert.False(call.DirectoryUnreadable);
+    }
+
+    // After the verb an empty word is still dropped, as before: only global options keep theirs.
+    [Theory]
+    [InlineData("git commit -c \"\" -m x", "bash")]
+    [InlineData("git commit -c '' -m x", "powershell")]
+    public void An_empty_word_after_the_verb_is_dropped(string command, string shell)
+    {
+        var call = Assert.Single(Apdlc.Core.Shell.GitCallAnalysis.Calls(command, shell));
+
+        Assert.Equal("commit", call.Verb);
+        Assert.Equal(["-c", "-m", "x"], call.Args);
+    }
+
     [Theory]
     [InlineData("git -C \"$X\" commit", "bash")]
     [InlineData("git -C $(pwd) commit", "bash")]
@@ -246,5 +321,17 @@ public sealed class ProjectResolverTests : IDisposable
         Assert.Equal("repos/example/src/a.cs", ProjectResolver.ProjectRelative(project, HostPath.Normalise(_root.Host("wt", "src", "a.cs"), null), _root.Paths));
         Assert.Equal("repos/example", ProjectResolver.ProjectRelative(project, HostPath.Normalise(_root.Host("wt"), null), _root.Paths));
         Assert.Null(ProjectResolver.ProjectRelative(project, HostPath.Normalise(_root.Host("elsewhere", "a.cs"), null), _root.Paths));
+    }
+
+    [Fact]
+    public void A_worktree_inside_the_Project_root_maps_to_its_main_checkout()
+    {
+        _root.Write("proj/repos/example/.git/worktrees/x/commondir", "../..\n");
+        _root.Write("proj/repos/example/.worktrees/x/.git", "gitdir: " + _root.Host("proj", "repos", "example", ".git", "worktrees", "x") + "\n");
+        var project = new ProjectLocator(_root.Paths).Find(_root.Host("proj"))!;
+
+        Assert.Equal("repos/example/sheets/a.md",
+            ProjectResolver.ProjectRelative(project, HostPath.Normalise(_root.Host("proj", "repos", "example", ".worktrees", "x", "sheets", "a.md"), null), _root.Paths));
+        Assert.Equal("repos/example/src/a.cs", ProjectResolver.ProjectRelative(project, HostPath.Normalise(_root.Host("proj", "repos", "example", "src", "a.cs"), null), _root.Paths));
     }
 }

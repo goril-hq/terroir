@@ -175,7 +175,7 @@ what only the user can judge (decision log, 2026-11-28).
 | `core/approval-marker.json` | `core.remote-writes` | the legacy marker asks instead of passing, wherever it sits in the command |
 | `core/deploy.json` | `core.autonomy` | rows R9 and R10: a deploy denied with no route at FORBIDDEN (the default), gated at APPROVAL, passed at AUTONOMOUS; the stricter row holds; dry runs and reads pass |
 | `core/restricted.json` | `core.autonomy` | row R11: data deletion through a SQL client, cloud resource deletion, security policy changes denied without an approval, asked when marked |
-| `core/restricted-extensions.json` | `core.remote-writes`, `core.autonomy`, `core.project-access` | R11 extended by the Project (D2): `restricted_actions` in `autonomy-policy.json` and `client.json` hold the rows they name at APPROVAL at most, never lower; an unknown name or a list that cannot be read refuses every change, reads pass |
+| `core/restricted-extensions.json` | `core.remote-writes`, `core.autonomy`, `core.project-access` | R11 extended by the Project (D2): `restricted_actions` in `autonomy-policy.json` and `client.json` hold the rows they name at APPROVAL at most, never lower; an unknown name, a list that cannot be read or a file that is not JSON refuses every change, reads pass |
 | `core/repository-scope.json` | `core.remote-writes` | POL-05 and R13: a write outside the authorized repositories (B01) or to a read-only one denied with no route; AUTONOMOUS passes only inside B01, with every target known (remote from the checkout's config, worktrees, `pushurl`, URL forms) |
 | `core/autonomy-levels.json` | `core.remote-writes`, `core.autonomy` | rows R2, R3, R7 and R8 read from the Project: AUTONOMOUS passes only the calls the row covers; NOTIFY held as APPROVAL; a level the row does not allow gives its default; R7 local at APPROVAL gates commits and new branches |
 | `core/destructive-local.json` | `core.destructive-local` | work nobody can get back is asked; what git can undo passes |
@@ -1157,3 +1157,19 @@ Bash loses its backslashes, as bash itself drops them. Under `bare`, a change is
 run time while roots are registered, are refused too (the latter with a reason saying to write the
 directory literally); a quoted literal path holding parentheses is read as a directory (ps-020).
 Outside every root and Project, the core rules only.
+
+**The review of the Project of a call (2026-12-19, written, generic names).** git takes an empty
+`-C` as "stay here", so the empty word is the option's value, never the verb: `git -C "" push
+origin main` is refused as a push (h-037 Bash, h-038 PowerShell, `core/hardening.json`) and `git -C
+'' commit -m x` is held by R7 local at APPROVAL (al-052, al-053, `core/autonomy-levels.json`); both
+passed before, on master too. In `core/project-scope.json`: a write-once file rewritten through a
+worktree inside the Project root (`repos/example/.worktrees/x`) is read at its place in the main
+checkout and refused (ps-021); after a quote nested in a substitution, a second `git add` with the
+same words but another `-C` still counts, as a second Project (ps-022) or as a `-C` built at run
+time (ps-023); a `$` inside single quotes is a literal directory (ps-024 passes outside every root)
+and inside double quotes is built at run time (ps-025 refused). In
+`core/restricted-extensions.json`: an `autonomy-policy.json` that is not JSON refuses a push and
+lets `git status` through (rx-045, rx-046); `deploy` holds R9 and R10 (rx-047, rx-048); `check_in`
+holds R8 whole, shown with `gh pr merge` since the file runs with the `github` pack only (rx-049,
+rx-050). Each was checked against the same fixture without its list: the deploy and merge calls
+pass there.

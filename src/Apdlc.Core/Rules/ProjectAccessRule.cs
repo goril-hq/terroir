@@ -8,8 +8,9 @@ namespace Apdlc.Core.Rules;
 /// in service.json and the service cannot read that Project's root (the service account was never
 /// granted it), no Project rule can be judged: a call that can change something is refused with the
 /// script that grants access; a read passes. A folder outside every registered Project is not this
-/// rule's business. The same holds for a Project whose autonomy policy cannot be read: an unknown
-/// <c>restricted_actions</c> name, or a list that cannot be read (D2, <see cref="RestrictedActions"/>).
+/// rule's business. The same holds for a Project whose autonomy policy or client.json cannot be read:
+/// a file that is not JSON, an unknown <c>restricted_actions</c> name, or a list that is not a list
+/// of names (D2, <see cref="RestrictedActions"/>).
 /// </summary>
 public sealed class ProjectAccessRule(IReadOnlyList<string> projects, IPathResolver paths) : IRule
 {
@@ -35,12 +36,13 @@ public sealed class ProjectAccessRule(IReadOnlyList<string> projects, IPathResol
         "apdlc doctor names the Project; save the script printed by apdlc service script grant \"<the Project's root>\" and run it elevated.";
 
     /// <summary>
-    /// The deny reason for a Project whose R11 list cannot be judged: what was seen, and that doctor
-    /// names it. Neither the name nor the Project is quoted (a hook answer reaches the transcript).
+    /// The deny reason for a Project whose R11 list cannot be judged: either file may be the cause,
+    /// and doctor names it. Neither the name, the Project nor a path is quoted (a hook answer reaches
+    /// the transcript).
     /// </summary>
     public const string PolicyReason =
-        "This Project's autonomy policy cannot be read: it holds an unknown restricted_actions name, or a restricted_actions " +
-        "list that cannot be read, so no matrix row can judge this call. Ask the user to fix the list: apdlc doctor names what is wrong.";
+        "The Project's autonomy policy or client.json cannot be read (not JSON, an unknown restricted_actions name, or a list " +
+        "that is not a list of names), so no matrix row can judge this call: ask the user to run apdlc doctor.";
 
     /// <summary>The registered Project root holding <paramref name="cwd"/> that the service cannot read, or null.</summary>
     public string? UnreadableRoot(string? cwd)

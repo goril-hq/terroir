@@ -57,18 +57,18 @@ internal sealed record UacSetting(int? EnableLua, int? ConsentPromptBehaviorAdmi
 internal sealed record SocketAccess(UnixFileMode? Mode, IReadOnlyList<string> OpenTo);
 
 /// <summary>
+/// One registered Project as doctor reads it: its root and the text of the <c>.agentic/</c> files
+/// that hold a <c>restricted_actions</c> list (null when absent or not readable as the user).
+/// </summary>
+internal sealed record RegisteredProject(string Root, string? ClientJson, string? AutonomyJson);
+
+/// <summary>
 /// <c>apdlc doctor</c> (design 6 and 2a): which install answers and over what, that it is apdlc, one
 /// install only, browser requests refused on TCP, the port outside Windows' excluded ranges, and on
 /// a service install the socket's permissions, the service's read access, the install's folders out
 /// of the user's reach. UAC "never notify" or a NOPASSWD sudo rule are warnings: elevation is then
 /// no gesture, and elevation is what guards the loosening commands. Exit 1 when an error is found.
 /// </summary>
-/// <summary>
-/// One registered Project as doctor reads it: its root and the text of its <c>.agentic/</c> files
-/// (null when absent or not readable as the user).
-/// </summary>
-internal sealed record RegisteredProject(string Root, string? ProjectJson, string? ClientJson, string? AutonomyJson);
-
 internal static class Doctor
 {
     private const string BrowserOrigin = "http://example.com";
@@ -446,7 +446,7 @@ internal static class Doctor
         }
 
         findings.AddRange(ConfigurationFindings(list
-            .Select(r => new RegisteredProject(r, Text(r, ProjectConfig.RelativePath), Text(r, RestrictedActions.ClientRelativePath), Text(r, AutonomyPolicy.RelativePath)))
+            .Select(r => new RegisteredProject(r, Text(r, RestrictedActions.ClientRelativePath), Text(r, AutonomyPolicy.RelativePath)))
             .ToList()));
         return findings;
     }
@@ -468,7 +468,7 @@ internal static class Doctor
             var copies = group.Select(p => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(p.ClientJson!)))).Distinct().Count();
             if (copies > 1)
             {
-                findings.Add($"ERROR the client.json copies of client {group.Key} differ ({group.Count()} Projects)");
+                findings.Add($"ERROR the client.json copies of one client differ ({group.Count()} Projects)");
             }
         }
 

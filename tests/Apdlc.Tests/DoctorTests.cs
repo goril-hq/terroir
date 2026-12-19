@@ -284,25 +284,25 @@ public sealed class DoctorTests : IAsyncLifetime
     [Fact]
     public void Client_copies_must_match()
     {
-        var differ = Apdlc.Cli.Doctor.ConfigurationFindings([new("one", null, ClientA, null), new("two", null, ClientB, null), new("three", null, ClientA, null)]);
-        var same = Apdlc.Cli.Doctor.ConfigurationFindings([new("one", null, ClientA, null), new("two", null, ClientA, null)]);
-        var otherClient = Apdlc.Cli.Doctor.ConfigurationFindings([new("one", null, ClientA, null), new("two", null, ClientB.Replace("example", "other"), null)]);
+        var differ = Apdlc.Cli.Doctor.ConfigurationFindings([new("one", ClientA, null), new("two", ClientB, null), new("three", ClientA, null)]);
+        var same = Apdlc.Cli.Doctor.ConfigurationFindings([new("one", ClientA, null), new("two", ClientA, null)]);
+        var otherClient = Apdlc.Cli.Doctor.ConfigurationFindings([new("one", ClientA, null), new("two", ClientB.Replace("example", "other"), null)]);
 
-        Assert.Equal(["ERROR the client.json copies of client example differ (3 Projects)"], differ);
+        Assert.Equal(["ERROR the client.json copies of one client differ (3 Projects)"], differ);
         Assert.Empty(same);
         Assert.Empty(otherClient);
         // Bytes, not meaning: a copy that only differs by its line ending differs.
-        Assert.Single(Apdlc.Cli.Doctor.ConfigurationFindings([new("one", null, ClientA, null), new("two", null, ClientA.Replace("\n", "\r\n"), null)]));
+        Assert.Single(Apdlc.Cli.Doctor.ConfigurationFindings([new("one", ClientA, null), new("two", ClientA.Replace("\n", "\r\n"), null)]));
     }
 
     [Fact]
     public void Unknown_restricted_name_is_an_error()
     {
-        var findings = Apdlc.Cli.Doctor.ConfigurationFindings([new("one", null, null, "{ \"restricted_actions\": [\"push\", \"pushes\"] }")]);
+        var findings = Apdlc.Cli.Doctor.ConfigurationFindings([new("one", null, "{ \"restricted_actions\": [\"push\", \"pushes\"] }")]);
 
         Assert.Equal(["ERROR restricted_actions: unknown name \"pushes\""], findings);
         Assert.StartsWith("ERROR restricted_actions: client.json cannot be read",
-            Assert.Single(Apdlc.Cli.Doctor.ConfigurationFindings([new("one", null, "{ not json", null)])));
+            Assert.Single(Apdlc.Cli.Doctor.ConfigurationFindings([new("one", "{ not json", null)])));
     }
 
     [Fact]
@@ -310,8 +310,8 @@ public sealed class DoctorTests : IAsyncLifetime
     {
         // One line per Project, whatever the number of names.
         var findings = Apdlc.Cli.Doctor.ConfigurationFindings([
-            new("one", null, "{ \"restricted_actions\": [\"runtime_start\"] }", "{ \"restricted_actions\": [\"security_policy_change\", \"payment_or_pricing_rule_change\", \"message\"] }"),
-            new("two", null, null, "{ \"restricted_actions\": [\"push\", \"destructive_data_migration\"] }"),
+            new("one", "{ \"restricted_actions\": [\"runtime_start\"] }", "{ \"restricted_actions\": [\"security_policy_change\", \"payment_or_pricing_rule_change\", \"message\"] }"),
+            new("two", null, "{ \"restricted_actions\": [\"push\", \"destructive_data_migration\"] }"),
         ]);
 
         var line = Assert.Single(findings);
@@ -335,7 +335,7 @@ public sealed class DoctorTests : IAsyncLifetime
 
         Assert.Equal(Program.Found, code);
         Assert.Contains("projects   ERROR restricted_actions: unknown name \"pushes\"", output);
-        Assert.Contains("projects   ERROR the client.json copies of client example differ (2 Projects)", output);
+        Assert.Contains("projects   ERROR the client.json copies of one client differ (2 Projects)", output);
         Assert.Contains("projects   WARN restricted_actions: ", output);
         Assert.DoesNotContain(Path.Combine(_dir.Path, "one"), output);
     }
