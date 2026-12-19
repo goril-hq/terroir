@@ -1144,7 +1144,7 @@ parser accepts but `GetString` refuses, never blinds the detector: the raw scan 
 decoded view turns the lone surrogate into U+FFFD and keeps the rest of its string (sl-028 to sl-030).
 
 **The Project of a call, added 2026-12-19** (audit SEC-A04, P1 Task 2, decision D3 in its narrow
-reading). `core/project-scope.json` (ps-001 to ps-019, written, not extracted; generic names) runs
+reading). `core/project-scope.json` (ps-001 to ps-020, written, not extracted; generic names) runs
 with two registered roots (`GuardVectorTests.FileRegistered`): `proj`, a Project whose checkout
 `repos/example` has a linked worktree `wt` outside it, and `bare`, a root with no
 `.agentic/project.json`. From the worktree, the main checkout's Project judges the call: a commit
@@ -1153,5 +1153,6 @@ main checkout; `git status` and a new file pass. `git -C` into the worktree from
 every Project is judged the same way (Bash, quoted, and PowerShell); an unquoted Windows path in
 Bash loses its backslashes, as bash itself drops them. Under `bare`, a change is refused by
 `core.project-scope` and a read passes; a call touching two Projects, and a `-C` directory built at
-run time while roots are registered, are refused too. Outside every root and Project, the core
-rules only.
+run time while roots are registered, are refused too (the latter with a reason saying to write the
+directory literally); a quoted literal path holding parentheses is read as a directory (ps-020).
+Outside every root and Project, the core rules only.

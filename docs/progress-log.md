@@ -1250,4 +1250,7 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   commit-forbidden and card-reference rules read a worktree path at its place in the main checkout.
   `Service.ReadProjectIds` no longer gives a registered root the id of a Project above it.
   **Counts:** vectors 4802 (core 4050, 19 new: `project-scope.json`), packs unchanged.
-  `dotnet test --configuration Release`: 1932 tests, 1921 passed, 11 skipped.
+  `dotnet test --configuration Release`: 1932 tests, 1921 passed, 11 skipped. **Review fix:** a
+  `-C` directory built at run time gets its own reason (write the directory literally), not the
+  missing-configuration one, and a parenthesis in a quoted path is read as text (ps-020); vectors
+  4803 (core 4051).

@@ -53,8 +53,9 @@ actions would move from R11 to R7, R8, R2 and R3 at APPROVAL: a decision of the 
   Project of its main checkout, and the Project rules read its paths at their place in that
   checkout. `core.project-scope` refuses a call that can change something when its targets lie in
   two Projects, or when one lies under a registered root whose `.agentic/project.json` cannot be
-  found (a `-C` directory built at run time counts as one when any root is registered); a read
-  passes. A call whose targets all lie outside every registered root keeps the core rules only.
+  found; and, Projects being registered, when a `-C` directory is built at run time (a `$` or a
+  backtick, a bare `(` in PowerShell; a parenthesis in a quoted path is text), with a reason that
+  says to write the directory literally. A read passes. A call whose targets all lie outside every registered root keeps the core rules only.
   Not targets yet: `--git-dir`, `--work-tree`, a leading `cd`, and the paths inside shell commands.
 - **The rows a command shows are read from the Project's matrix** (decision log, 2026-11-29):
   R2, R3, R7 (local and remote) and R8 by `core.remote-writes` and `core.autonomy`, R9 and R10

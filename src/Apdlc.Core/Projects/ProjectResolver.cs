@@ -10,8 +10,9 @@ public sealed record ProjectResolution(ProjectContext? Project, string? Problem)
 /// The Project of a call from every target it names (SEC-A04): its working directory, each git
 /// call's <c>-C</c> directory, and the file of an edit. A target in a linked worktree belongs to the
 /// Project of its main checkout. D3, narrow reading: a call is refused (<c>core.project-scope</c>)
-/// only when it touches two Projects, or when one of its targets lies under a registered Project root
-/// whose configuration cannot be found; a call whose targets lie outside every registered root keeps
+/// only when it touches two Projects, when one of its targets lies under a registered Project root
+/// whose configuration cannot be found, or when, Projects being registered, a <c>-C</c> directory is
+/// built when the call runs; a call whose targets lie outside every registered root keeps
 /// the core rules only. A <c>project.json</c> that cannot be parsed throws, as
 /// <see cref="ProjectLocator.Find"/> does (the service answers HTTP 500 when enforcing).
 /// </summary>
@@ -24,6 +25,13 @@ public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string
     public const string Unconfigured =
         "this call works in a registered Project whose configuration apdlc cannot find (.agentic/project.json): ask the user to run apdlc doctor.";
 
+    /// <summary>
+    /// The problem of a call whose <c>git -C</c> directory is built when it runs (a variable, a
+    /// substitution), while Projects are registered: its Project cannot be told before it runs.
+    /// </summary>
+    public const string DirectoryBuiltAtRunTime =
+        "this call gives git -C a directory built when it runs (a variable or a substitution), so apdlc cannot tell which Project it works in: write the directory literally.";
+
     private readonly string[] _roots = registeredRoots.Select(r => HostPath.Normalise(r, null)).OfType<string>().ToArray();
 
     // The tools whose input names the file they change.
@@ -33,12 +41,13 @@ public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string
     {
         var found = new Dictionary<string, ProjectContext>(StringComparer.OrdinalIgnoreCase);
         var unconfigured = false;
+        var builtAtRunTime = false;
         foreach (var (target, isCwd) in Targets(payload))
         {
             if (target is null)
             {
                 // A -C directory built when the call runs: it may lie under any registered root.
-                unconfigured |= _roots.Length > 0;
+                builtAtRunTime |= _roots.Length > 0;
                 continue;
             }
 
@@ -70,7 +79,7 @@ public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string
             return new ProjectResolution(null, TwoProjects);
         }
 
-        return new ProjectResolution(found.Values.FirstOrDefault(), unconfigured ? Unconfigured : null);
+        return new ProjectResolution(found.Values.FirstOrDefault(), unconfigured ? Unconfigured : builtAtRunTime ? DirectoryBuiltAtRunTime : null);
     }
 
     // The call's targets as normalised host paths (null: a -C directory that cannot be read), the

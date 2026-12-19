@@ -162,8 +162,22 @@ public sealed class ProjectResolverTests : IDisposable
         var registered = Resolver(_root.Host("proj")).Resolve(Bash(command, _root.Host("elsewhere")));
         var none = Resolver().Resolve(Bash(command, _root.Host("elsewhere")));
 
-        Assert.NotNull(registered.Problem);
+        Assert.Equal(ProjectResolver.DirectoryBuiltAtRunTime, registered.Problem);
+        Assert.Contains("write the directory literally", registered.Problem);
+        Assert.DoesNotContain(".agentic/project.json", registered.Problem);
         Assert.Equal(new ProjectResolution(null, null), none);
+    }
+
+    [Fact]
+    public void A_literal_C_directory_with_parentheses_finds_its_Project()
+    {
+        _root.Write("proj/repos/x (86)/README.md", "x");
+        var dir = _root.Host("proj", "repos", "x (86)").Replace('\\', '/');
+
+        var r = Resolver(_root.Host("proj")).Resolve(Bash($"git -C \"{dir}\" commit -m x", _root.Host("elsewhere")));
+
+        Assert.Equal("example", r.Project?.Config.Id);
+        Assert.Null(r.Problem);
     }
 
     [Fact]
@@ -195,6 +209,10 @@ public sealed class ProjectResolverTests : IDisposable
     [InlineData("git -C D:\\\\x commit", "bash", "D:\\x")]
     [InlineData("git -C D:\\x commit", "powershell", "D:\\x")]
     [InlineData("git -C \"D:\\x\" commit", "powershell", "D:\\x")]
+    [InlineData("git -C \"C:/Program Files (x86)/repo\" commit", "bash", "C:/Program Files (x86)/repo")]
+    [InlineData("git -C 'C:/Program Files (x86)/repo' commit", "bash", "C:/Program Files (x86)/repo")]
+    [InlineData("git -C \"C:/Program Files (x86)/repo\" commit", "powershell", "C:/Program Files (x86)/repo")]
+    [InlineData("git -C 'C:/Program Files (x86)/repo' commit", "powershell", "C:/Program Files (x86)/repo")]
     [InlineData("git status", "bash", null)]
     public void Git_C_gives_the_directory_as_git_composes_it(string command, string shell, string? directory)
     {
@@ -211,6 +229,8 @@ public sealed class ProjectResolverTests : IDisposable
     [InlineData("git -C ok -C \"${X}\" commit", "bash")]
     [InlineData("git -C $env:X commit", "powershell")]
     [InlineData("git -C (Get-Location) commit", "powershell")]
+    [InlineData("git -C \"$(Get-Location)/x\" commit", "powershell")]
+    [InlineData("git -C \"$(pwd) (x86)\" commit", "bash")]
     public void A_C_word_that_cannot_be_read_is_unreadable(string command, string shell)
     {
         var call = Assert.Single(Apdlc.Core.Shell.GitCallAnalysis.Calls(command, shell));

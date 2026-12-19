@@ -59,7 +59,10 @@ public static class GitCallAnalysis
         /// </summary>
         public string? Directory { get; init; }
 
-        /// <summary>True when a <c>-C</c> word holds <c>$</c>, a backtick or <c>(</c>: the directory is built when it runs.</summary>
+        /// <summary>
+        /// True when the shell builds a <c>-C</c> word when it runs: a <c>$</c> or (in bash) a backtick, or (in
+        /// PowerShell) a <c>(</c> outside quotes. A parenthesis in a quoted path is text.
+        /// </summary>
         public bool DirectoryUnreadable { get; init; }
     }
 
@@ -590,7 +593,7 @@ public static class GitCallAnalysis
             {
                 var glued = w.Length > 2;
                 var spelled = raw is null ? (glued ? w : k + 1 < words.Count ? words[k + 1] : "") : glued ? raw[k] : k + 1 < raw.Count ? raw[k + 1] : "";
-                if (spelled.IndexOfAny(['$', '`', '(']) >= 0)
+                if (raw is null ? spelled.IndexOfAny(['$', '`', '(']) >= 0 : BuiltAtRunTime(spelled, bash))
                 {
                     directoryUnreadable = true;
                 }
@@ -625,6 +628,37 @@ public static class GitCallAnalysis
         return verb == "" || Dynamic(verb)
             ? new GitCall(null, [], "git with a verb in a variable: it cannot be read before it runs.") { Settings = settings, Directory = directory, DirectoryUnreadable = directoryUnreadable }
             : new GitCall(verb.ToLowerInvariant(), words.Skip(k + 1).ToList(), null) { Settings = settings, Directory = directory, DirectoryUnreadable = directoryUnreadable };
+    }
+
+    // True when the shell builds the word when it runs: outside single quotes, bash expands $ and a
+    // backtick, PowerShell expands $ and runs a bare ( as a subexpression. An escaped character, and
+    // anything in single quotes, is literal; a parenthesis in quotes is text ("Program Files (x86)").
+    private static bool BuiltAtRunTime(string word, bool bash)
+    {
+        var quote = '\0';
+        var escape = bash ? '\\' : '`';
+        for (var i = 0; i < word.Length; i++)
+        {
+            var c = word[i];
+            if (quote == '\'')
+            {
+                quote = c == '\'' ? '\0' : quote;
+            }
+            else if (c == escape)
+            {
+                i++;
+            }
+            else if (c == '$' || (bash && c == '`') || (!bash && c == '(' && quote == '\0'))
+            {
+                return true;
+            }
+            else if (c is '"' or '\'' && (quote == '\0' || c == quote))
+            {
+                quote = quote == '\0' ? c : '\0';
+            }
+        }
+
+        return false;
     }
 
     private static bool IsRooted(string p) => p.StartsWith('/') || p.StartsWith('\\') || (p.Length >= 2 && char.IsLetter(p[0]) && p[1] == ':');

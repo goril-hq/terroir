@@ -47,6 +47,10 @@
     {
       "path": "elsewhere/README.md",
       "content": "x\n"
+    },
+    {
+      "path": "elsewhere (x86)/README.md",
+      "content": "x\n"
     }
   ],
   "vectors": [
@@ -303,6 +307,19 @@
         "Tool": "Bash",
         "In": {
           "command": "git -C \"$X\" status"
+        },
+        "Cwd": "{fixture-root}\\elsewhere"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ps-020",
+      "name": "git -C with a quoted literal directory holding parentheses, outside every root",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C \"{fixture-root}/elsewhere (x86)\" commit -m \"x\""
         },
         "Cwd": "{fixture-root}\\elsewhere"
       },
