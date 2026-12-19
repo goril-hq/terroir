@@ -1102,6 +1102,32 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "allow"
+    },
+    {
+      "id": "sp-082",
+      "name": "A known cost: a container whose name holds the word terroir is read as the service",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "docker stop terroir-wines-db"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sp-083",
+      "name": "A known cost: a compose file whose path holds the word terroir is read as the service",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "docker compose -f D:/x/terroir-docs/compose.yaml down"
+        },
+        "Cwd": "{fixture-root}\\other"
+      },
+      "expect": "ask"
     }
   ]
 }

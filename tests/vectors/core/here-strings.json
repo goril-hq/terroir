@@ -2232,7 +2232,7 @@
     },
     {
       "id": "hs-171",
-      "name": "write tool: terroir/data/x (the reference for the next case) (terroir twin of hs-077)",
+      "name": "write tool: terroir/data/x in a Project is no data root (the terroir data roots sit under the host parents only)",
       "kind": "call",
       "input": {
         "Tool": "Write",
@@ -2242,11 +2242,11 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "deny"
+      "expect": "allow"
     },
     {
       "id": "hs-172",
-      "name": "powershell: a here-string written to the guard data folder through a variable (review v21) (terroir twin of hs-078)",
+      "name": "powershell: a here-string written to terroir/data/x in a Project through a variable is no data root write",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",
@@ -2255,7 +2255,7 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "deny"
+      "expect": "allow"
     },
     {
       "id": "hs-173",

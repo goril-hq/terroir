@@ -1098,8 +1098,21 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   round 2 a splat of a literal array, `$a = @('resume'); apdlc @a` (known gaps, section 10, closed
   by the data root); the service check reads the product's name anywhere in the command text, so a
   Docker stop, down or exec, or a shell write of a `.env`, whose text holds the word `terroir`
-  (a stack named `terroir-docs`, a `cd` into a `terroir` checkout first) is asked, as with `apdlc`,
-  while every other command under such a path passes. **Mutations** (the controller's
+  (a stack named `terroir-docs`, a `cd` into a `terroir` checkout first) is asked, as with `apdlc`
+  (pinned as known costs, sp-082, sp-083), and the Write tool asks for the `.env` beside any compose
+  file holding the word `terroir` (`IsServiceFolder`). **Final review fixes:** the lift pattern read a
+  path ending in the name as the program, so `git -C D:/x/terroir restore --staged f` (quoted, and with
+  backslashes) was a kill switch deny, also in shadow mode, on the repository's own path. Now a path
+  that ends in the name with no `.exe` counts only in program position (a stage start, after `&` or a
+  launcher such as `sudo`), shared by the lift, loosening and script-run patterns
+  (`SelfProtectionRule.ProductRun`); the bare name and the `.exe` by any path read as before, and no
+  existing `apdlc` refusal changed (allow: sps-231 to 235 and 7 kill switch text cases; still refused:
+  `/opt/terroir/terroir resume`, `sudo terroir resume`, sps-236 to 238 and 7 kill switch cases). The
+  `terroir` data root reads only under a data root's parents (`%LOCALAPPDATA%`, `~/.local/share`,
+  Application Support, ProgramData; `/var/lib` as before), so a Project's own `terroir/data` folder
+  is no data root (sps-243 to 245, hs-171 and hs-172 now allow; denied: sps-239 to 242 and the
+  twins); the `apdlc` form keeps its generic pattern (sps-246). The false denies that remain are in
+  `docs/known-gaps.md` (follow-ups). **Mutations** (the controller's
   mutation-tester, 21 mutations): 20 caught. The survivor is `terroir` in the self-protection
   program list of `PsCallSite`, equivalent in practice: `terroir` is a known program (the
   `KnownPrograms` twin), so a bare `terroir` call is never read at the call site. My own reversion
@@ -1110,11 +1123,12 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   and compose file: sp-067, 068, 070, 071; lift and control files: the kill switch tests;
   `UnsureNames`: gf-427 to 429; known program: ip-432; guarded verb program: sps-228). **Counts:**
   `dotnet test --configuration Release --artifacts-path artifacts` on `f3ee932` with this branch:
-  1714 tests, 1702 passed, 11 skipped, 1 failed (1698 tests on `f3ee932`; 16 new kill switch cases).
-  The failure was a performance test under load, a different one in each of two runs (heredoc git
-  reading at 154 ms against 150 ms, then a regex timeout in the 1 MB autonomy case), while two other
-  worktrees ran their suites; the 85 path timing and performance tests pass when run alone. Vectors
-  4611 (core 3859, 147 new: `self-protection-service.json` 114, `self-protection.json` 21,
-  `guard-files.json` 6, `here-strings.json` 4, `indirect-programs.json` 2), packs unchanged
-  (`azure-devops` 379, `github` 185, `gitlab` 150, `tfvc` 38). Before the rebase, on the rule code
-  before the change, 83 of the new vectors and 8 of the new kill switch cases failed.
+  1728 tests, 1717 passed, 11 skipped, 0 failed (1698 tests on `f3ee932`; 30 new kill switch cases).
+  In two earlier runs of the fix round a different performance test failed under load from other
+  worktrees' suites; the 85 path timing and performance tests passed alone, and the final run is
+  clean. Vectors 4629 (core 3877, 165 new: `self-protection-service.json` 130,
+  `self-protection.json` 23, `guard-files.json` 6, `here-strings.json` 4, `indirect-programs.json`
+  2), packs unchanged (`azure-devops` 379, `github` 185, `gitlab` 150, `tfvc` 38). Before the
+  rebase, on the rule code before the change, 83 of the new vectors and 8 of the new kill switch
+  cases failed; before the final review fixes, 9 of their vectors and 7 of their kill switch cases
+  failed.

@@ -175,18 +175,26 @@ public sealed class KillSwitchTests : IDisposable
     [InlineData("PowerShell", "Select-String -Path docs/usage.md -Pattern 'terroir resume'")]
     [InlineData("Bash", "git log --oneline --grep 'terroir restore'")]
     [InlineData("Bash", "cat <<'EOF' > notes.md\nthe user runs terroir resume\nEOF")]
+    [InlineData("Bash", "git -C D:/x/apdlc restore --staged f")]
+    [InlineData("Bash", "git -C \"D:/x/apdlc\" restore --staged f")]
+    [InlineData("PowerShell", "git -C D:\\x\\apdlc restore --staged f")]
+    [InlineData("Bash", "git -C D:/x/terroir restore --staged f")]
+    [InlineData("Bash", "git -C \"D:/x/terroir\" restore --staged f")]
+    [InlineData("PowerShell", "git -C D:\\x\\terroir restore --staged f")]
+    [InlineData("Bash", "git --work-tree=/home/someone/terroir restore f")]
     public void Text_that_names_a_lift_passes(string tool, string command)
     {
         Assert.Equal(Decision.None, Run(tool, new() { ["command"] = command }).Decision);
     }
 
-    // Known false block, pinned as it is today (rename plan Task 1, fix round 1): the lift pattern reads
-    // the verb after the product's name anywhere outside quotes, so an unquoted grep whose pattern is the
-    // name and whose first file is called resume is refused, for both names. Quoted, it passes (above).
+    // A known false deny, pinned as it is today (docs/known-gaps.md, follow-ups): the lift pattern reads
+    // the verb after the bare product name anywhere outside quotes, so an unquoted grep whose pattern is
+    // the name and whose first file is called resume is refused, for both names. Quoted, it passes
+    // (above). A fix that reads the bare name only as the program run flips this theory on purpose.
     [Theory]
     [InlineData("apdlc")]
     [InlineData("terroir")]
-    public void An_unquoted_grep_of_the_name_before_a_file_called_resume_is_refused_today(string name)
+    public void Known_false_deny_an_unquoted_grep_of_the_name_before_a_file_called_resume_see_known_gaps(string name)
     {
         Assert.Equal(Decision.Deny, Run("Bash", new() { ["command"] = $"grep {name} resume notes.md" }).Decision);
     }
@@ -206,6 +214,13 @@ public sealed class KillSwitchTests : IDisposable
     [InlineData("Bash", "sh -c 'terroir resume'")]
     [InlineData("Bash", "bash <<'EOF'\nterroir resume\nEOF")]
     [InlineData("Bash", "x=$(terroir resume)")]
+    [InlineData("Bash", "/opt/apdlc/apdlc resume")]
+    [InlineData("Bash", "/opt/terroir/terroir resume")]
+    [InlineData("Bash", "sudo terroir resume")]
+    [InlineData("Bash", "sudo /opt/terroir/terroir restore github")]
+    [InlineData("PowerShell", "& \"C:\\Program Files\\terroir\\terroir\" resume")]
+    [InlineData("Bash", "cd /tmp && /opt/terroir/terroir resume")]
+    [InlineData("Bash", "x=$(/opt/terroir/terroir resume)")]
     public void A_lift_that_runs_is_refused(string tool, string command)
     {
         Assert.Equal(Decision.Deny, Run(tool, new() { ["command"] = command }).Decision);

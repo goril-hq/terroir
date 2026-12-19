@@ -5620,7 +5620,7 @@
     },
     {
       "id": "ip-432",
-      "name": "terroir is a program the guard knows, as apdlc is: its words are not read as a guarded program's",
+      "name": "terroir is a known program, for parity with apdlc: its words are not read as a guarded program's (a planted terroir binary is the capability boundary's job)",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",

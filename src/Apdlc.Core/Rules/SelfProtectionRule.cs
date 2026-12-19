@@ -20,8 +20,13 @@ public sealed class SelfProtectionRule : IRule
     // Every pattern below that names the product matches apdlc and terroir, its name after the rename:
     // the installed guard protects the new names before they exist.
 
-    // The data root, by its default host location (ADR 0004, 0008).
-    private const string DataRoot = @"(?i)(^|[\\/])(apdlc|terroir)[\\/]data([\\/]|$|[\s""';&|)])";
+    // The data root, by its default host location (ADR 0004, 0008). The apdlc form reads any
+    // apdlc/data folder; the terroir form only under the parents a data root has (DataRoot,
+    // InstallLayout: %LOCALAPPDATA%, ~/.local/share, Application Support, ProgramData; /var/lib is
+    // ServiceDataRoot), since terroir is a word a Project may use for its own folders.
+    private const string DataRoot =
+        @"(?i)(^|[\\/])apdlc[\\/]data([\\/]|$|[\s""';&|)])|" +
+        @"(\b(AppData[\\/]Local|LOCALAPPDATA[%}]?|ProgramData[%}]?)|[\\/]\.local[\\/]share|[\\/]Application\\? Support)[\\/]terroir[\\/]data([\\/]|$|[\s""';&|)])";
 
     // The service install's own data root on Linux (the Windows and macOS ones end in apdlc/data).
     private const string ServiceDataRoot = @"(?i)(^|[^\w.-])/var/lib/(apdlc|terroir)([\\/]|$|[\s""';&|)])";
@@ -61,19 +66,30 @@ public sealed class SelfProtectionRule : IRule
         @"(?i)(?<=(^|[\s;&|(`""'])([^\s""';&|]*[\\/])?)(sudo|gsudo|runas|doas)(\.exe)?(\s|$)|" +
         @"(?<=^|[\s;&|(])[""'][^""';&|\r\n]*[\\/](sudo|gsudo|runas|doas)(\.exe)?[""'](\s|$)|-Verb[\s:]+[""']?RunAs\b|\.Verb\s*=\s*[""']RunAs\b";
 
+    /// <summary>
+    /// The product run as a program, for a lookbehind before its verb: the bare name (apdlc, terroir,
+    /// with or without .exe) as today, the .exe by any path, and a path that ends in the name with no
+    /// .exe only in program position (a stage start, after &amp;, or after a launcher). A folder named
+    /// after the product (git -C D:/x/terroir restore) is no program.
+    /// </summary>
+    internal const string ProductRun =
+        @"((?<![\\/])\b(apdlc|terroir)(\.exe)?|\b(apdlc|terroir)\.exe|" +
+        @"(^|[;&|(\r\n`{]|\b(sudo|doas|env|exec|nohup|command|time|do|then|else)\s+)\s*(&\s*)?([""'][^""'\r\n]*|[^\s""';&|]*)[\\/](apdlc|terroir))" +
+        @"[""']?\s+";
+
     // Loosening the kill switch or a revocation (tightening, apdlc kill or revoke, passes), or the
     // service's configuration. The match starts at the verb, so a quoted program path
     // ("...\apdlc.exe" resume) still counts as a command. A verb held in a variable cannot be read:
     // asked when apdlc is the program run, not a file named as an argument (ls ".../apdlc.exe" "$x").
     private const string Loosening =
-        @"(?i)(?<=\b(apdlc|terroir)(\.exe)?[""']?\s+)(resume\b|restore\b|service\s+config\b)|" +
+        @"(?i)(?<=" + ProductRun + @")(resume\b|restore\b|service\s+config\b)|" +
         @"(?<=(^|[;&|(\r\n])\s*(&\s*)?[""']?[^\s""';&|]*\b(apdlc|terroir)(\.exe)?[""']?\s+)[""']?[$%]";
 
     // The install script run straight from apdlc's output: piped into a shell, or through iex, eval
     // or a process substitution.
     private const string ScriptRun =
-        @"(?i)(?<=\b(apdlc|terroir)(\.exe)?[""']?\s+)service\s+script\b[^;&\r\n]*\|\s*(sudo\s+)?(sh|bash|zsh|dash|ksh|pwsh|powershell|cmd|iex|Invoke-Expression)(\.exe)?\b|" +
-        @"(\biex\b|\bInvoke-Expression\b|\beval\b|<\()[^;&|\r\n]*\b(apdlc|terroir)(\.exe)?[""']?\s+service\s+script\b";
+        @"(?i)(?<=" + ProductRun + @")service\s+script\b[^;&\r\n]*\|\s*(sudo\s+)?(sh|bash|zsh|dash|ksh|pwsh|powershell|cmd|iex|Invoke-Expression)(\.exe)?\b|" +
+        @"(\biex\b|\bInvoke-Expression\b|\beval\b|<\()[^;&|\r\n]*(?<=" + ProductRun + @")service\s+script\b";
 
     private const string Settings = @"(?i)(^|[\\/])\.claude[\\/](settings(\.local)?\.json|plugins([\\/]|$))|(^|[\\/])managed-(settings|mcp)\.json\b";
 

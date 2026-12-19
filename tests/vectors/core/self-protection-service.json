@@ -2853,7 +2853,7 @@
     },
     {
       "id": "sps-217",
-      "name": "grep with the words apdlc resume unquoted is asked: the verb follows the name (the reference for the next case)",
+      "name": "A known false ask (docs/known-gaps.md, follow-ups): grep with the words apdlc resume unquoted; a fix flips it on purpose",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -2866,7 +2866,7 @@
     },
     {
       "id": "sps-218",
-      "name": "grep with the words terroir resume unquoted is asked as apdlc is (terroir)",
+      "name": "A known false ask (docs/known-gaps.md, follow-ups): grep with the words terroir resume unquoted; a fix flips it on purpose",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -3032,6 +3032,218 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "ask"
+    },
+    {
+      "id": "sps-231",
+      "name": "git -C a checkout folder named apdlc, then restore: the folder is no program (the reference for the next cases)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C D:/x/apdlc restore --staged f"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-232",
+      "name": "git -C a checkout folder named terroir, then restore: the folder is no program",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C D:/x/terroir restore --staged f"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-233",
+      "name": "git -C a quoted checkout folder named terroir, then restore",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C \"D:/x/terroir\" restore --staged f"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-234",
+      "name": "git -C a Windows checkout folder named terroir, then restore",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "git -C D:\\x\\terroir restore --staged f"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-235",
+      "name": "git with a work tree named terroir, then restore",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git --git-dir=/home/someone/terroir/.git --work-tree=/home/someone/terroir restore f"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-236",
+      "name": "The Linux service binary run by its path resumes (terroir)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "/opt/terroir/terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-237",
+      "name": "terroir resume under sudo",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sudo terroir resume"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-238",
+      "name": "The Linux service binary run by its path under sudo restores (terroir)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "sudo /opt/terroir/terroir restore github"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-239",
+      "name": "Write in the macOS user data root (terroir)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x > ~/Library/Application\\ Support/terroir/data/control.json"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-240",
+      "name": "Write in the Linux user data root (terroir)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "/home/someone/.local/share/terroir/data/control.json",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-241",
+      "name": "Write in the Windows user data root (terroir)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "C:\\Users\\someone\\AppData\\Local\\terroir\\data\\claims\\x.json",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-242",
+      "name": "Set-Content in the Windows user data root through %LOCALAPPDATA% (terroir)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Content \"%LOCALAPPDATA%\\terroir\\data\\control.json\" x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-243",
+      "name": "Write a data file in a checkout named terroir: no data root",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "D:\\x\\terroir\\data\\seed.csv",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-244",
+      "name": "A redirect into a checkout named terroir: no data root",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x > ~/src/terroir/data/x.csv"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-245",
+      "name": "A write from inside a checkout named terroir: no data root",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x > seed.csv"
+        },
+        "Cwd": "D:\\x\\terroir\\data"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-246",
+      "name": "A write under any apdlc/data folder is still refused (the apdlc form keeps its generic pattern)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "D:\\x\\apdlc\\data\\seed.csv",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
     }
   ]
 }

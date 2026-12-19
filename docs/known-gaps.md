@@ -166,8 +166,13 @@ The kill switch and self-protection rules read the verb written right after the 
   writes are masked (Task 5c): a consistency follow-up, not a bypass.
 - No rule judges shell-written content as guard configuration (a body written to `.claude/settings.json`
   is asked by target, never read).
-- A false deny, not a bypass: `grep apdlc resume notes.md` (and `grep terroir resume notes.md`), with
-  the words unquoted, is refused by the kill switch rule and asked by self-protection, because the lift
-  pattern reads the word after the product's name anywhere outside quotes. The quoted form passes.
-  Pinned as it is in `KillSwitchTests` and sps-217, sps-218 (2026-12-18, rename Task 1); a fix would
-  read the verb only where the product is the program run.
+- False denies, not bypasses (2026-12-18, rename Task 1). The lift pattern
+  (`SelfProtectionRule.ProductRun`) reads the word after the bare product name anywhere outside quotes,
+  so these are refused by the kill switch rule and asked by self-protection, for both names:
+  `grep apdlc resume notes.md` with the words unquoted (the quoted form passes; pinned in
+  `KillSwitchTests` and sps-217, sps-218), and a bare relative folder named after the product before
+  a git verb, `git -C terroir restore f`. A path that ends in the name (`git -C D:/x/terroir restore f`)
+  passes since the same day: there the name counts only in program position. The kill switch's
+  control-file pattern also reads `terroir/data/control.json` in any folder, a Project's included. A
+  fix would read the bare name only where the product is the program run, and flips those pins on
+  purpose.
