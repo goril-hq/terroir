@@ -64,6 +64,10 @@ a version as its release notes, so each release needs its section here before it
   `gh pr create --title="..."` whose title names a deploy pass or are asked again, as on master.
 - A release now publishes only a commit whose `ci` run is green, and every workflow action is pinned
   by commit SHA.
+- **The guard protects the terroir names before the rename**: every name it protects for `apdlc`
+  (the kill switch lift and control file, the install folders, data roots, plugin hooks, service
+  target and service commands) is protected for `terroir` too, so the running service guards the
+  new names before they exist.
 
 ### Known limits
 
@@ -72,6 +76,9 @@ a version as its release notes, so each release needs its section here before it
   alias or function defined outside the command (your shell profile) is not seen.
 - On a local or hand-run install the kill switch's data folder is yours, so it holds against a
   bypassing session only on the service install.
+- A folder named `terroir` before `restore` or `resume` is read as the product, so
+  `git -C <path>/terroir restore` is refused (this repository is named terroir). The fix comes with
+  the rename, v0.4.0 (`docs/known-gaps.md`).
 - Reads are not scoped: one data root serves every Project, so a session can read any file its user
   can, another Client's Project included (FR-033, R1). Read scope comes with I2 or I6 (roadmap, open
   questions).

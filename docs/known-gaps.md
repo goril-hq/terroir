@@ -178,7 +178,7 @@ The kill switch and self-protection rules read the verb written right after the 
   ending in the name before such a verb, as in `ls D:/x/terroir restore`. Since this repository is
   named terroir, the git form hits its own path. An exclusion for git's folder options was tried
   and removed (2026-12-19): its value classes let a command substitution through (`git -C
-  $(/opt/apdlc/apdlc resume) status`, pinned denied in sps-315 to 338). The fix belongs to the
+  $(/opt/apdlc/apdlc resume) status`, pinned in sps-315 to 338: asked by self-protection, refused by the kill switch). The fix belongs to the
   rename (v0.4.0): read a git folder option only as a plain path (no substitution, case-sensitive
   `-C`, git as the program), since the product may be run by its path through any wrapper or
   launcher (`sh -c`, `cmd /c`, `env`, `sudo -u`, `docker exec`...). The kill switch's
