@@ -36,4 +36,4 @@ jobs:
       - name: Tests that read documents
         run: >-
           dotnet test tests/Apdlc.Tests --configuration Release
-          --filter "FullyQualifiedName~UsageDocTests|FullyQualifiedName~DocTestsJobTests|FullyQualifiedName~SkipHonestyTests|FullyQualifiedName~CiScriptTests|FullyQualifiedName~HereStringWriteTests"
+          --filter "(FullyQualifiedName~UsageDocTests|FullyQualifiedName~DocTestsJobTests|FullyQualifiedName~SkipHonestyTests|FullyQualifiedName~CiScriptTests|FullyQualifiedName~AffectedTestsScriptTests|FullyQualifiedName~HereStringWriteTests)&Category!=Timing"

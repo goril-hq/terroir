@@ -159,6 +159,7 @@ public class DispatcherFailClosedTests
     [InlineData("PowerShell", "command", "Get-ChildItem", "Deny")]
     [InlineData("Write", "file_path", @"C:\work\notes.md", "Deny")]
     [InlineData("Read", "file_path", @"C:\work\notes.md", "None")]
+    [Trait("Category", "Timing")]
     public void A_rule_that_does_not_end_is_stopped_at_the_deadline(string tool, string field, string value, string expected)
     {
         var dispatcher = new Dispatcher([new EndlessRule()], new NullAuditSink()) { Budget = ShortBudget };

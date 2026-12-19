@@ -9,6 +9,7 @@ namespace Apdlc.Tests;
 /// They run alone and are judged on the median of five runs.
 /// </summary>
 [Collection(nameof(GuardPerformanceTests))]
+[Trait("Category", "Timing")]
 public sealed class GuardPathsTimingTests : IDisposable
 {
     private readonly HostFixture _fixture = new("apdlc-linktime-");

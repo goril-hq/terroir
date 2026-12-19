@@ -17,10 +17,13 @@ Rules are proved by JSON vectors under `tests/vectors/` (format in its README), 
    stop recognising quoted or path-qualified program names, forget an option that takes a value,
    accept a name held in a variable, invert one condition, skip one shell (PowerShell or Bash).
 2. Before the first mutation, copy each file you will touch to the scratchpad or a temp folder.
-3. Pick the affected tests: `GuardVectorTests`, `VectorFileTests`, and the test class of each
-   changed file (`RemoteWritesRule` for `RemoteWritesRule.cs`, `Ps` for `Shell/Ps*.cs`). For each
-   mutation, one at a time: apply it with Edit, run
-   `dotnet test --configuration Release --filter "FullyQualifiedName~GuardVectorTests|FullyQualifiedName~VectorFileTests|FullyQualifiedName~<TestClass>" 2>&1 | grep -E "Passed!|Failed!|\[FAIL\]"`,
+3. Pick the affected tests with the script, never by hand:
+   `filter=$(bash .github/scripts/affected-tests.sh <base> 2>/dev/null)`, with the same base as step 1
+   (take it **before** the first
+   mutation and keep it). It prints a `--filter` expression, or `full` when nothing narrow covers
+   the change: then each mutation runs `dotnet test --configuration Release`. For each mutation,
+   one at a time: apply it with Edit, run
+   `dotnet test --configuration Release --filter "$filter" 2>&1 | grep -E "Passed!|Failed!|\[FAIL\]"`,
    note how many
    tests or vectors failed, then restore the file from the copy and check it is byte-identical
    (`cmp`). Never leave a mutation in place, even on error.

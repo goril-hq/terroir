@@ -97,6 +97,7 @@ public sealed class HereStringWriteTests
 
     [Theory]
     [MemberData(nameof(LongShapes))]
+    [Trait("Category", "Timing")]
     public void The_reading_is_linear(string shape, string command)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();

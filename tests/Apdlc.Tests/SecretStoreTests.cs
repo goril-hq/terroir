@@ -187,6 +187,7 @@ public sealed class SecretStoreTests : IDisposable
     }
 
     [Fact]
+    [Trait("Category", "Timing")]
     public void Find_scans_a_megabyte_in_budget()
     {
         var store = NewStore();

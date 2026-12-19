@@ -53,6 +53,7 @@ public sealed class WildcardTests
         Assert.Equal(expected, GuardShellTargets.IsLinkType(type));
 
     [Fact]
+    [Trait("Category", "Timing")]
     public void A_long_pattern_of_stars_stays_fast()
     {
         var pattern = string.Concat(Enumerable.Repeat("*a", 2000)) + "b";

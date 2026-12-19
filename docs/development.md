@@ -29,6 +29,20 @@ dotnet publish src/Apdlc.Cli -c Release -r win-x64 -o artifacts/win-x64 --disabl
 dotnet build-server shutdown
 ```
 
+While working, run only the tests a change affects. The script prints the `--filter` expression, or
+the word `full` when nothing narrow covers the change (the dispatcher, `ServiceRules`, the service,
+the Project layer, a build file, a source file its map does not know):
+
+```
+filter=$(bash .github/scripts/affected-tests.sh origin/master 2>/dev/null)
+if [ "$filter" = full ]; then dotnet test --configuration Release; else dotnet test --configuration Release --filter "$filter"; fi
+```
+
+The tests that assert elapsed time carry `[Trait("Category", "Timing")]`. The affected filter and
+the `test` and `doc tests` jobs leave them out (`Category!=Timing`); CI runs them alone in job
+`timing`. A local full `dotnet test` still runs them, and a loaded machine can fail them: run
+`dotnet test --configuration Release --filter "Category=Timing"` on its own to judge them.
+
 Native AOT for a Windows target needs the Visual Studio C++ build tools on the build machine; Linux
 targets are built in the container image (I0, `Dockerfile`), macOS targets on a Mac.
 
@@ -104,7 +118,7 @@ vectors first, then the rule, then mutations, then the progress-log record.
    `ForgePacks.cs`. A pack is accepted in a Project's `packs` once it is in `KnownPacks`; `dotnet`
    is there with no rule.
 4. **Mutations.** Break the lines the change touched in a few plausible ways, one at a time, run
-   the affected tests (the vectors and the changed files' test classes, through `--filter`), and
+   the affected tests (`.github/scripts/affected-tests.sh <base>` prints the `--filter`: the vectors and the changed files' test classes, or `full`), and
    check that a vector fails each time (the `mutation-tester` agent does it, once per pull
    request). A mutation no vector catches is a missing vector. While working, run the affected
    tests only; the full suite runs once when the slice is done, and in CI.
@@ -164,7 +178,7 @@ Each push to `master` and each pull request runs every workflow below; what a ch
   personal e-mail in a tracked file, every Markdown table row as wide as its header, every plan with
   a status line under its title, every action pinned by commit SHA (`.github/scripts/hygiene.sh`).
   The private-name check stays local: its name lists never leave the PC. Job **doc tests** runs the test classes that read documents
-  (`UsageDocTests`, `SkipHonestyTests`, `CiScriptTests`, `DocTestsJobTests`, `HereStringWriteTests`), since a change made
+  (`UsageDocTests`, `SkipHonestyTests`, `CiScriptTests`, `AffectedTestsScriptTests`, `DocTestsJobTests`, `HereStringWriteTests`), since a change made
   only of documents skips the steps of `ci`; `DocTestsJobTests` fails when a class that reads a document is
   missing from the job's filter.
 - **ci** (`.github/workflows/ci.yml`). Its first job, **changes**, lists the changed files and asks
@@ -174,7 +188,7 @@ Each push to `master` and each pull request runs every workflow below; what a ch
   still start but skip every step and pass: a job skipped as a whole, or a workflow skipped by a
   path filter, never reports its check, and a required check that never reports blocks the merge.
   A manual run, or a base commit the checkout does not hold, runs everything.
-  - **test** on Windows and Linux: the full suite, then the native AOT build and a smoke run of
+  - **test** on Windows and Linux: the full suite without the `Category=Timing` tests, then the native AOT build and a smoke run of
     the binary. On Linux the path-based tests see Windows host paths through a path map, as the
     container does (`tests/Apdlc.Tests/HostFixture.cs`). Skipped tests are pinned per job in
     `tests/expected-skips/<rid>.txt` and checked by `.github/scripts/expected-skips.sh` after the
@@ -183,6 +197,11 @@ Each push to `master` and each pull request runs every workflow below; what a ch
     every run). Both lists are confirmed by CI run 49875463796 (2026-12-16). The three
     `Category=WindowsUnelevated` tests skip on the elevated Windows runner and run in every local
     `dotnet test` on the development PC (decision log 2026-12-16).
+  - **timing** on Windows and Linux: the tests tagged `Category=Timing` (they assert elapsed time:
+    median-of-five budgets, deadlines), alone, with test collections run one at a time and a runner
+    of their own, so a loaded machine does not fail them. Thresholds are unchanged. A run that ran
+    none fails. Its check names are `timing (windows-latest)` and `timing (ubuntu-latest)`; they are
+    not in the `master` ruleset's required list yet (`.github/rulesets/master.json`).
   - **image**: the amd64 image built and smoke-tested. The arm64 image runs on demand (Actions, run
     workflow, arm64), since emulation is slow.
 

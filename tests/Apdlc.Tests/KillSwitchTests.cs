@@ -300,6 +300,7 @@ public sealed class KillSwitchTests : IDisposable
     [Theory]
     [InlineData(true, "Bash", "echo hi > a.txt")]
     [InlineData(false, "PowerShell", "")]
+    [Trait("Category", "Timing")]
     public void The_switch_acts_in_shadow_mode_on_a_command_past_the_deadline(bool endlessFirst, string tool, string command)
     {
         _store.Change("kill", null, null, "user", "test");
@@ -494,6 +495,7 @@ public sealed class KillSwitchTests : IDisposable
     }
 
     [Fact]
+    [Trait("Category", "Timing")]
     public void A_lift_does_not_outlast_the_request_deadline_waiting_for_the_lock()
     {
         _store.Change("kill", null, null, "user", "test");
@@ -739,6 +741,7 @@ public sealed class KillSwitchTests : IDisposable
 
     // Every request reads the state: a crowd of marker files must not make that slow (task 6, round 3).
     [Fact]
+    [Trait("Category", "Timing")]
     public void Thousands_of_markers_read_as_kill_all_fast()
     {
         _store.Change("revoke", "sample", "github", "user", "test");
@@ -763,6 +766,7 @@ public sealed class KillSwitchTests : IDisposable
     }
 
     [Fact]
+    [Trait("Category", "Timing")]
     public void A_huge_marker_is_not_parsed_and_reads_as_kill_all()
     {
         _store.Change("revoke", "sample", "github", "user", "test");
