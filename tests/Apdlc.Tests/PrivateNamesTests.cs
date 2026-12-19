@@ -50,6 +50,20 @@ public class PrivateNamesTests
     }
 
     [Fact]
+    public void Scanner_skips_the_git_pointer_file_of_a_linked_worktree()
+    {
+        // A worktree's .git file holds the main clone's path, which may hold a private name; a
+        // nested folder's .git file (a submodule) is skipped the same way. A .gitignore is scanned.
+        using var dir = new TempDir();
+        dir.Write(".git", "gitdir: D:/contoso/example/.git/worktrees/w\n");
+        dir.Write("sub/.git", "gitdir: ../.git/modules/contoso\n");
+        dir.Write(".gitignore", "contoso/\n");
+
+        var finding = Assert.Single(PrivateNameScanner.Scan(dir.Path, ["Contoso"]));
+        Assert.Equal(".gitignore", finding.RelativePath);
+    }
+
+    [Fact]
     public void Scanner_with_no_names_finds_nothing()
     {
         using var dir = new TempDir();

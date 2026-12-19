@@ -15,7 +15,7 @@ namespace Apdlc.Tests;
 public sealed class ServeServiceTests : IAsyncLifetime
 {
     private readonly TempDir _dir = new();
-    private readonly string _socketDir = Path.Combine(ProjectObj(), "sock", Guid.NewGuid().ToString("N")[..8]);
+    private readonly string _socketDir = ServiceTestKit.NewSocketDir();
     private readonly List<WebApplication> _apps = [];
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -36,21 +36,6 @@ public sealed class ServeServiceTests : IAsyncLifetime
         catch (DirectoryNotFoundException)
         {
         }
-    }
-
-    // Not under %TEMP%: a socket there binds but cannot be connected to on some Windows machines
-    // (spike, 2026-11-29).
-    private static string ProjectObj()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir.Parent is not null; dir = dir.Parent)
-        {
-            if (dir.Name == "bin")
-            {
-                return Path.Combine(dir.Parent.FullName, "obj");
-            }
-        }
-
-        return AppContext.BaseDirectory;
     }
 
     private FakeHost LinuxWithConfig(string json, Dictionary<string, string>? extra = null)

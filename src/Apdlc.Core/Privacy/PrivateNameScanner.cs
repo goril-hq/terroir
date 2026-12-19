@@ -12,9 +12,10 @@ public static class PrivateNameScanner
     private static readonly HashSet<string> SkippedDirectories =
         new(StringComparer.OrdinalIgnoreCase) { ".git", "bin", "obj", "artifacts", "TestResults", "node_modules", ".vs", ".idea" };
 
-    // Local-only files, never committed (git-ignored by design): .env holds the host's real paths for
-    // compose. Its committed template, .env.example, is scanned like any file.
-    private static readonly HashSet<string> SkippedFiles = new(StringComparer.OrdinalIgnoreCase) { ".env" };
+    // Local-only files, never committed: .env (git-ignored by design) holds the host's real paths for
+    // compose; its committed template, .env.example, is scanned like any file. .git is a file, not a
+    // folder, in a linked worktree or a submodule: Git's pointer to the repository's real path.
+    private static readonly HashSet<string> SkippedFiles = new(StringComparer.OrdinalIgnoreCase) { ".env", ".git" };
 
     public static IReadOnlyList<PrivateNameFinding> Scan(string root, IReadOnlyCollection<string> names) =>
         Scan(root, names, null, out _);

@@ -16,7 +16,7 @@ namespace Apdlc.Tests;
 public sealed class ServiceClientTests : IAsyncLifetime
 {
     private readonly TempDir _dir = new();
-    private readonly string _socketDir = Path.Combine(ServiceTestKit.ProjectObj(), "sock", Guid.NewGuid().ToString("N")[..8]);
+    private readonly string _socketDir = ServiceTestKit.NewSocketDir();
     private readonly List<WebApplication> _apps = [];
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -1179,9 +1179,77 @@ internal static class ServiceTestKit
         }
     }
 
-    // Not under %TEMP%: a socket there binds but cannot be connected to on some Windows machines
-    // (spike, 2026-11-29). The project's obj folder keeps the path within the socket path limit.
-    public static string ProjectObj()
+    /// <summary>Overrides <see cref="SocketRoot"/>: a short folder the tests may create sockets in.</summary>
+    public const string SocketRootVariable = "APDLC_TEST_SOCKET_ROOT";
+
+    // Room a test needs below the root: a per-class folder and the longest name a test puts in it
+    // (HookScriptTests: p1234\apdlc\run\apdlc.sock).
+    private const int SocketRoom = 40;
+
+    private static readonly Lazy<string> Root = new(() => ChooseSocketRoot(
+        Environment.GetEnvironmentVariable(SocketRootVariable),
+        Path.Combine(ProjectObj(), "sock"),
+        OperatingSystem.IsWindows(),
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        Path.GetTempPath()));
+
+    /// <summary>
+    /// The folder test sockets live under. Not under the user profile's AppData on Windows: there
+    /// a socket binds, but every connect fails with "An invalid argument was supplied", whatever the
+    /// path's length (spikes, 2026-11-29 and 2026-12-19), and such a socket file cannot be deleted
+    /// by the user afterwards. %TEMP% is under AppData, so a checkout or worktree there needs
+    /// another folder; its deep obj folder would also exceed the socket path limit.
+    /// </summary>
+    public static string SocketRoot() => Root.Value;
+
+    /// <summary>A fresh folder under <see cref="SocketRoot"/> for one test class instance (not created).</summary>
+    public static string NewSocketDir() => Path.Combine(SocketRoot(), Guid.NewGuid().ToString("N")[..8]);
+
+    /// <summary>
+    /// The project's obj folder when it suits (short enough, and on Windows outside the profile's
+    /// AppData), else a short folder: the profile's root on Windows, the temp folder elsewhere.
+    /// </summary>
+    internal static string ChooseSocketRoot(string? configured, string objSock, bool windows, string userProfile, string tempPath)
+    {
+        if (!string.IsNullOrEmpty(configured))
+        {
+            return Path.GetFullPath(configured);
+        }
+
+        if (SocketRootSuits(objSock, windows, userProfile, tempPath))
+        {
+            return objSock;
+        }
+
+        return windows
+            ? Path.Combine(userProfile, ".apdlc-test-sock")
+            : Path.Combine(tempPath, "apdlc-test-sock");
+    }
+
+    internal static bool SocketRootSuits(string root, bool windows, string userProfile, string tempPath)
+    {
+        if (!Service.SocketPathFits(root + new string('x', SocketRoom), Service.SocketPathLimit))
+        {
+            return false;
+        }
+
+        if (!windows)
+        {
+            return true;
+        }
+
+        // %TEMP% may be spelled with 8.3 short names, so it is compared as well as the profile's AppData.
+        string[] refused = [Path.Combine(userProfile, "AppData"), tempPath];
+        return !refused.Any(r => r.Length > 0 && Under(root, r));
+    }
+
+    private static bool Under(string path, string folder)
+    {
+        var prefix = folder.TrimEnd('\\', '/') + "\\";
+        return (path.Replace('/', '\\') + "\\").StartsWith(prefix.Replace('/', '\\'), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string ProjectObj()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir.Parent is not null; dir = dir.Parent)
         {
