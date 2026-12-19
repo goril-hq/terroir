@@ -293,6 +293,12 @@ The script takes the new binary and `SHA256SUMS` like `upgrade` does and runs el
 - [ ] **Step 5:** `design-conformance-reviewer` on the branch: no ADR contradicted without a decision
   log row, no stale document.
 - [ ] **Step 6: Commit** `docs: rename to terroir, with its logo`.
+- [ ] **Step 7: GitHub social preview**, once v0.4.0 is released. The repository's social preview
+  (the card a link to `goril-hq/terroir` shows) becomes `assets/brand/terroir-social-preview.png`
+  (1280 x 640, 18 KB: inside GitHub's 1280 x 640 and 1 MB). GitHub offers no API for it: the user
+  uploads it in the repository's Settings, General, Social preview, Edit, Upload an image. It is a
+  repository setting, so it is the user's step, or a session's on the user's word in that turn.
+  Check: a link to the repository pasted in a chat or a search shows the terroir card.
 
 ### Task 10: Release and cut-over (each remote step on the user's word)
 
