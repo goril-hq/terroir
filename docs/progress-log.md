@@ -1254,3 +1254,14 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   `-C` directory built at run time gets its own reason (write the directory literally), not the
   missing-configuration one, and a parenthesis in a quoted path is read as text (ps-020); vectors
   4803 (core 4051).
+
+- **Audit P1 Task 3, R11 reads `restricted_actions`** (2026-12-19, branch `fix/project-scope`,
+  SPEC-01, SPEC-03, D2): `RestrictedActions` joins the lists of `autonomy-policy.json` and
+  `client.json` (cached by file stamp); `MatrixRows.Level` holds a listed row at APPROVAL at most,
+  never lower. An unknown name or a list that cannot be read makes the policy unreadable and
+  `core.project-access` refuses changing calls (ruling R-PF6). `apdlc doctor` reports unknown names,
+  names no call shows (one WARN per Project) and differing `client.json` copies of one client. Every
+  template key is read or marked `// reserved: I<n>` (`TemplateKeysTests`). **Counts:** vectors
+  4847 (core 4095, 44 new: `restricted-extensions.json`), packs unchanged. `dotnet test
+  --configuration Release`: 1956 tests, 1945 passed, 11 skipped, 0 failed. **Mutations:** run at
+  pull request level, recorded later.

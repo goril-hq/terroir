@@ -22,7 +22,7 @@ material decision by an approver (POL-04), loaded by hash and audited.
 | R8 | Merge, pull request completion, check-in | FORBIDDEN | APPROVAL (G04 decided) |
 | R9 | Deploy non-production | FORBIDDEN | FORBIDDEN (G05 open) |
 | R10 | Deploy production | FORBIDDEN | FORBIDDEN (G06 open) |
-| R11 | Restricted actions | APPROVAL | APPROVAL; list extended by G07 (board writes, check-ins, pushes, pull requests, history rewrite, runtime starts, third-party code edits, messages, contact with an end customer, decompiling, new connector or web route, closing an item with open criteria) |
+| R11 | Restricted actions | APPROVAL | APPROVAL; list extended by G07 (board writes, check-ins, pushes, pull requests, history rewrite, runtime starts, third-party code edits, messages, contact with an end customer, decompiling, new connector or web route, closing an item with open criteria); what the guard reads of the list: below |
 | R12 | Switch model or provider | APPROVAL | APPROVAL (J07 open) |
 | R13 | Self-granted permissions, bypass, writing the guard's audit or control state, over budget, unapproved provider or route, out of scope, another Client's data | FORBIDDEN | FORBIDDEN |
 
@@ -33,6 +33,19 @@ versus remote).
 Project's G07 lists pushes, pull requests, board writes and check-ins as restricted, so its writes
 need one approval each whatever its Client's granularity (K02). To use plan approval there, those
 actions would move from R11 to R7, R8, R2 and R3 at APPROVAL: a decision of the user (POL-04).
+
+**What the guard reads of R11's list (D2, 2026-12-19).** `restricted_actions` in a Project's
+`autonomy-policy.json` and in its `client.json`, joined. The list only adds: a name holds its rows
+at APPROVAL at most and never lowers a level. `push` and `pull_request` hold R7 push,
+`local_commit` R7 local, `history_rewrite` both parts of R7, `board_write` R2 and R3, `check_in`
+and `merge` R8, `deploy` R9 and R10. `destructive_data_migration`, `irreversible_data_deletion`
+and `security_policy_change` are held by R11's own patterns whatever the list says. Ten names no call
+shows yet (`payment_or_pricing_rule_change`, `material_contractual_change`,
+`external_spending_outside_budget`, `runtime_start`, `third_party_code_edit`, `message`,
+`end_customer_contact`, `decompiling`, `new_connector_or_web_route`,
+`closing_item_with_open_criteria`) are accepted and not held; `apdlc doctor` warns. Any other name,
+or a file whose list cannot be read, makes the policy unreadable: `core.project-access` refuses
+every call that can change something until it is fixed, and doctor names what is wrong.
 
 ## 2. Enforcement design (POL-01)
 
