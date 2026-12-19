@@ -197,7 +197,8 @@ On a service install the store is the service's: **run these in an elevated term
 through the nonce door (`secret.set`, `secret.remove`, `secret.list`). Unelevated, `set` refuses
 before it reads stdin. Without a service install they change the store in the data root this
 command resolves (`APDLC_DATA`, as for the control state). `/health` reports how many secrets are
-registered (never their names), and `apdlc doctor` warns when there are none.
+registered (never their names), and `apdlc doctor` warns when there are none. A session's
+`apdlc secret set` or `remove` is put to you in the prompt, so it cannot quietly stop the detector.
 
 ### `apdlc kill` and `apdlc resume`
 

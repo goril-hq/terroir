@@ -1165,3 +1165,25 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   classify. Questions 12.59 per session (v0.3.0 12.60). The first run's p99 was 108 ms with other
   builds running (p90 54 ms); the new code replayed alone on a quiet machine gave p50 8 ms, p90 21,
   p99 45, no deadline refusal, 1 standby gap retried.
+
+- **Audit P1 Task 1B, the leak detector reads the secret store** (2026-12-19, branch
+  `fix/silent-controls-rules`; audit CTRL-01, TEST-11 secret part, decision D4): `ISecretSource`
+  became a find and count contract (names, never a value); `SecretStore` implements it and the
+  service passes the store of its data root to every hook call (service, hand-run and container
+  installs alike). `EnvironmentSecretSource` and the User-scope variables it read are gone: the
+  service account never saw them, so on a service install the detector watched nothing. The rule's
+  base64 forms now use UTF-8, as the store does (a non-ASCII value was missed). `apdlc secret set`
+  and `remove`, by both names, bare, by path, as `.exe`, wrapped in `sh -c` or `cmd /c`, and the
+  door's `secret.set` and `secret.remove`, join the loosening commands `core.self-protection` asks;
+  `secret list` and a quoted mention still pass; writes to `secrets.json` and `secrets.lock` in
+  both names' data roots are refused (already covered, now proven). End to end through
+  `ServiceRules.Build` and the dispatcher with a `SecretStore`: every leak vector as a PostToolUse
+  output, and each form of an ASCII and a non-ASCII secret in a Bash output and in a Write's
+  content, are blocked by name; neither the answer nor the audit holds a value in any form.
+  Out of scope, documented by vectors expecting nothing: a percent-encoded value and JSON `\u`
+  escapes. **Counts:** vectors 4762 (core 4010, 41 new: `secret-leak.json` 9, now 18,
+  `self-protection-service.json` 32, now 370), packs unchanged (`azure-devops` 379, `github` 185,
+  `gitlab` 150, `tfvc` 38). `dotnet test --configuration Release --artifacts-path artifacts`: 1867
+  tests, 1856 passed, 11 skipped. Before the rule change, 3 leak vectors (the UTF-8 base64 forms)
+  and 20 self-protection vectors (the set and remove asks, both names) failed, and the new tests did
+  not compile. Mutations: run by the controller once per pull request.

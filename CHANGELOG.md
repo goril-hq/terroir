@@ -6,6 +6,14 @@ a version as its release notes, so each release needs its section here before it
 
 ## [Unreleased]
 
+### Fixed
+
+- **The leak detector reads the secret store**, so it works on a service install (audit CTRL-01):
+  it reports a registered secret found in a tool's input or output, by name, never by value.
+  User-scope variables are no longer read. Register each secret with `apdlc secret set NAME`
+  (elevated on a service install). A session's `apdlc secret set` or `remove` is now asked, so it
+  cannot silently stop the detection, and a base64 form of a non-ASCII value is matched (UTF-8).
+
 ## [0.3.1] - 2026-12-19
 
 The first release from the public repository `goril-hq/terroir`; v0.3.0 and earlier stay in the

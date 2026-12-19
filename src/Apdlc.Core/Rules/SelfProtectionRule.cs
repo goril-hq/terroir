@@ -67,12 +67,14 @@ public sealed class SelfProtectionRule : IRule
         @"(?i)(?<=(^|[\s;&|(`""'])([^\s""';&|]*[\\/])?)(sudo|gsudo|runas|doas)(\.exe)?(\s|$)|" +
         @"(?<=^|[\s;&|(])[""'][^""';&|\r\n]*[\\/](sudo|gsudo|runas|doas)(\.exe)?[""'](\s|$)|-Verb[\s:]+[""']?RunAs\b|\.Verb\s*=\s*[""']RunAs\b";
 
-    // Loosening the kill switch or a revocation (tightening, apdlc kill or revoke, passes), or the
-    // service's configuration. The match starts at the verb, so a quoted program path
-    // ("...\apdlc.exe" resume) still counts as a command. A verb held in a variable cannot be read:
+    // Loosening the kill switch or a revocation (tightening, apdlc kill or revoke, passes), the
+    // service's configuration, or the secrets the leak detector watches (secret set or remove, also
+    // through the door: a removed or replaced secret is no longer caught; secret list reads). The
+    // match starts at the verb, so a quoted program path ("...\apdlc.exe" resume) still counts as a
+    // command. A verb held in a variable cannot be read:
     // asked when apdlc is the program run, not a file named as an argument (ls ".../apdlc.exe" "$x").
     private const string Loosening =
-        @"(?i)(?<=\b(apdlc|terroir)(\.exe)?[""']?\s+)(resume\b|restore\b|service\s+config\b)|" +
+        @"(?i)(?<=\b(apdlc|terroir)(\.exe)?[""']?\s+)(resume\b|restore\b|service\s+config\b|secret\s+(set|remove)\b|door\s+secret\.(set|remove)\b)|" +
         @"(?<=(^|[;&|(\r\n])\s*(&\s*)?[""']?[^\s""';&|]*\b(apdlc|terroir)(\.exe)?[""']?\s+)[""']?[$%]";
 
     // The install script run straight from apdlc's output: piped into a shell, or through iex, eval
@@ -408,7 +410,7 @@ public sealed class SelfProtectionRule : IRule
 
         if (namesApdlc && Commands(command, Loosening))
         {
-            return Ask("a command that lifts the kill switch or a revocation, or changes the service's configuration");
+            return Ask("a command that lifts the kill switch or a revocation, changes the service's configuration, or changes the secrets the leak detector watches");
         }
 
         if (Names(lower, "sudo", "runas", "doas") && Commands(command, Elevation))

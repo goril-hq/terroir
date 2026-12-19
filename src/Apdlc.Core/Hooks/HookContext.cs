@@ -75,41 +75,23 @@ public sealed class DefaultPathResolver(PathMap map, HostOs os) : IPathResolver
         p.StartsWith('/') || p.StartsWith('\\') || (p.Length >= 2 && char.IsLetter(p[0]) && p[1] == ':');
 }
 
-/// <summary>The secret values to watch for in tool input and output (secret-leak rule).</summary>
+/// <summary>
+/// The secrets the leak rule watches for. It answers with names, never a value: on a service the
+/// store keeps only hashes of each form (<see cref="SecretStore"/>), so no value is ever held.
+/// </summary>
 public interface ISecretSource
 {
-    IReadOnlyDictionary<string, string> Secrets { get; }
+    /// <summary>How many secrets are watched.</summary>
+    int Count { get; }
+
+    /// <summary>The names of the secrets whose value appears in <paramref name="text"/> in any form, sorted ordinal.</summary>
+    IReadOnlyList<string> Find(string text);
 }
 
-/// <summary>
-/// Secrets from this process's environment: variables whose name holds PAT, TOKEN, SECRET, PASSWORD
-/// or API_KEY as a word, case-sensitive, with a value of at least 16 characters. In the container
-/// they arrive by name from the host environment (compose), never written to a file.
-/// </summary>
-public sealed class EnvironmentSecretSource : ISecretSource
-{
-    private static readonly System.Text.RegularExpressions.Regex Name =
-        new("(^|_)(PAT|TOKEN|SECRET|PASSWORD|API_?KEY)(_|$)", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-
-    public EnvironmentSecretSource()
-    {
-        var found = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (System.Collections.DictionaryEntry entry in Environment.GetEnvironmentVariables())
-        {
-            if (entry.Key is string key && entry.Value is string value && Name.IsMatch(key) && value.Length >= 16)
-            {
-                found[key] = value;
-            }
-        }
-
-        Secrets = found;
-    }
-
-    public IReadOnlyDictionary<string, string> Secrets { get; }
-}
-
-/// <summary>A fixed set of secrets (tests, vectors).</summary>
+/// <summary>A fixed set of secrets by value (tests, vectors, a Project's own vector run).</summary>
 public sealed class FixedSecretSource(IReadOnlyDictionary<string, string> secrets) : ISecretSource
 {
-    public IReadOnlyDictionary<string, string> Secrets { get; } = secrets;
+    public int Count => secrets.Count;
+
+    public IReadOnlyList<string> Find(string text) => Rules.SecretLeakRule.Find(text, secrets);
 }

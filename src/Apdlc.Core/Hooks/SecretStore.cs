@@ -21,7 +21,7 @@ namespace Apdlc.Core.Hooks;
 /// under <c>secrets.lock</c> with a temp file and a rename. A value never reaches a log, an answer,
 /// an exception message or the audit.
 /// </summary>
-public sealed class SecretStore(string dataRoot)
+public sealed class SecretStore(string dataRoot) : ISecretSource
 {
     public const string Schema = "apdlc-secrets/1";
 

@@ -1,0 +1,138 @@
+using System.Text;
+using System.Text.Encodings.Web;
+using Apdlc.Core.Control;
+using Apdlc.Core.Hooks;
+using Apdlc.Core.Projects;
+using Apdlc.Core.Rules;
+
+namespace Apdlc.Tests;
+
+/// <summary>
+/// The leak detector end to end (audit CTRL-01, ruling R-PF3): a secret registered in the
+/// <see cref="SecretStore"/> of the data root, passed to the rules through <see cref="HookContext"/>
+/// as the service does, is caught in a tool's output or input by every rule the service runs. The
+/// answer and the audit name the secret, never its value in any form.
+/// </summary>
+public sealed class SecretLeakDispatchTests : IDisposable
+{
+    private const string Ascii = "example-secret-0001-qwzvbnmkdjfh";
+
+    // Non-ASCII, and its base64 (UTF-8) holds a slash: the escaped-slash form is exercised too.
+    private const string NonAscii = "example-secret-0003-\u00e9\u00e8\u00ea\u00eb\u00ff?";
+
+    private readonly TempDir _data = new();
+    private readonly HostFixture _fixture = new("apdlc-leak-");
+    private readonly SecretStore _store;
+    private readonly Dispatcher _dispatcher;
+
+    public SecretLeakDispatchTests()
+    {
+        _store = new SecretStore(_data.Path);
+        _store.Set("EXAMPLE_TOKEN", Ascii);
+        _store.Set("EXAMPLE_SECRET", NonAscii);
+        _dispatcher = new Dispatcher(
+            ServiceRules.Build(new ControlStore(_data.Path).Read, new ProjectAccessRule([], _fixture.Paths), RemoteWritePolicy.Core,
+                _ => new FileClaimStore(Path.Combine(_data.Path, "claims"))),
+            new JsonLinesAuditSink(Path.Combine(_data.Path, "audit")));
+    }
+
+    public void Dispose()
+    {
+        _fixture.Dispose();
+        _data.Dispose();
+    }
+
+    public static TheoryData<string, string, string> Leaks()
+    {
+        var data = new TheoryData<string, string, string>();
+        foreach (var (name, value) in new[] { ("EXAMPLE_TOKEN", Ascii), ("EXAMPLE_SECRET", NonAscii) })
+        {
+            foreach (var form in Forms(value))
+            {
+                data.Add(name, form, "Bash");
+                data.Add(name, form, "Write");
+            }
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Leaks))]
+    public void A_registered_secret_is_caught_by_name_never_by_value(string name, string form, string tool)
+    {
+        var answer = _dispatcher.Answer(Context(tool, form), DispatchMode.Enforce);
+
+        Assert.StartsWith("{\"decision\":\"block\",\"reason\":\"[core.secret-leak] SECRET LEAK: the value of " + name + " appeared in this " + tool + " call",
+            answer, StringComparison.Ordinal);
+        var audit = AuditText();
+        Assert.Contains("core.secret-leak:deny", audit, StringComparison.Ordinal);
+        foreach (var value in new[] { Ascii, NonAscii })
+        {
+            foreach (var f in Forms(value))
+            {
+                Assert.DoesNotContain(f, answer, StringComparison.Ordinal);
+                Assert.DoesNotContain(f, audit, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
+    public void Text_without_a_registered_value_passes()
+    {
+        Assert.Equal("{}", _dispatcher.Answer(Context("Bash", Ascii[..^1]), DispatchMode.Enforce));
+        Assert.Equal("{}", _dispatcher.Answer(Context("Write", "token=<redacted>"), DispatchMode.Enforce));
+    }
+
+    [Fact]
+    public void A_removed_secret_is_no_longer_caught()
+    {
+        Assert.True(_store.Remove("EXAMPLE_TOKEN"));
+
+        Assert.Equal("{}", _dispatcher.Answer(Context("Bash", Ascii), DispatchMode.Enforce));
+        Assert.StartsWith("{\"decision\":\"block\"", _dispatcher.Answer(Context("Bash", NonAscii), DispatchMode.Enforce), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_store_is_the_secret_source()
+    {
+        ISecretSource source = _store;
+
+        Assert.Equal(2, source.Count);
+        Assert.Equal(["EXAMPLE_SECRET", "EXAMPLE_TOKEN"], source.Find(Ascii + " " + NonAscii));
+        Assert.Empty(source.Find("nothing here"));
+    }
+
+    // The value, base64 of the value and of ":" + value (UTF-8), each also with "/" written "\/".
+    private static IEnumerable<string> Forms(string value)
+    {
+        foreach (var form in new[] { value, Convert.ToBase64String(Encoding.UTF8.GetBytes(value)), Convert.ToBase64String(Encoding.UTF8.GetBytes(":" + value)) })
+        {
+            yield return form;
+            if (form.Contains('/'))
+            {
+                yield return form.Replace("/", "\\/", StringComparison.Ordinal);
+            }
+        }
+    }
+
+    // PostToolUse of a Bash call printing the text, or of a Write whose content holds it. JSON as
+    // Claude Code writes it: non-ASCII and + unescaped; a \/ in the text stands for an escaped slash.
+    private HookContext Context(string tool, string text)
+    {
+        var encoded = "\"" + JavaScriptEncoder.UnsafeRelaxedJsonEscaping.Encode(text).Replace("\\\\/", "\\/", StringComparison.Ordinal) + "\"";
+        var cwd = JavaScriptEncoder.UnsafeRelaxedJsonEscaping.Encode(_fixture.HostRoot);
+        var (input, response) = tool == "Bash"
+            ? ("{\"command\":\"example\"}", "{\"stdout\":" + encoded + ",\"stderr\":\"\"}")
+            : ("{\"file_path\":\"" + cwd + "\\\\notes.txt\",\"content\":" + encoded + "}", "{\"success\":true}");
+        var json = "{\"session_id\":\"s\",\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"" + tool + "\",\"cwd\":\"" + cwd + "\"," +
+            "\"tool_input\":" + input + ",\"tool_response\":" + response + "}";
+        return new HookContext(HookPayload.Parse(json, "PostToolUse"), _fixture.Paths, _store, new RuleOptions());
+    }
+
+    private string AuditText()
+    {
+        var dir = Path.Combine(_data.Path, "audit");
+        return Directory.Exists(dir) ? string.Concat(Directory.GetFiles(dir).Select(File.ReadAllText)) : "";
+    }
+}
