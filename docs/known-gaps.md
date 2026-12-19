@@ -201,3 +201,7 @@ same holds for the secret verbs self-protection asks (`secret set`, `secret remo
     Project only through them is judged by the working directory's Project.
   - The two-Projects reason speaks of a call to "run once per Project", which reads oddly for a
     file tool (an edit names one file; its second Project is the working directory's).
+  - Inside a quoted heredoc fed to a program that is not a shell (a python body, for one), the
+    git words are read by a separate path that still drops every empty word, so a written
+    `git -C "" push origin main` there may take `push` for the `-C` directory. Pre-existing on
+    master. Fix direction: read those words through `KeepOptionValues` too.
