@@ -285,6 +285,20 @@ public class GuardPerformanceTests
         Assert.True(median < TimeSpan.FromMilliseconds(50), $"{shape}: median of {Timing.Runs} runs took {median}");
     }
 
+    // A script run through iex followed by many product names (rename Task 1, re-review): with a
+    // lookbehind tried after every name, the script-run pattern was quadratic (100 KB took 10 s, past
+    // the 200 ms regex timeout, so the call failed closed). Read forward, the name first, it is linear.
+    [Fact]
+    public void Many_product_names_after_iex_are_read_well_under_the_regex_timeout()
+    {
+        var command = "iex " + string.Concat(Enumerable.Repeat("a/apdlc x ", 100 * 1024 / 10));
+        var dispatcher = new Dispatcher([new SelfProtectionRule()], new NullAuditSink()) { Budget = VerdictBudget };
+        dispatcher.Evaluate(Context("cd src && cp a b"));
+        var median = Timing.Median(() => Context(command), context => Assert.Equal(Decision.None, dispatcher.Evaluate(context).Decision));
+
+        Assert.True(median < TimeSpan.FromMilliseconds(100), $"iex then 100 KB of product names: median of {Timing.Runs} runs took {median}");
+    }
+
     // Many git words in one statement: each call takes the words to the end of its statement, so
     // reading them was quadratic (a megabyte of "g''it " held tens of gigabytes). The reading is
     // bounded linearly in the text; past the bound, or past 4096 git words, the text is one unreadable

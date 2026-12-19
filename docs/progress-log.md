@@ -1068,3 +1068,90 @@ a repository from the worktree: Unix sockets under `%TEMP%` do not work on this 
 `azure-devops` 379, `github` 185, `gitlab` 150, `tfvc` 38. The performance tests failed once on a
 loaded machine (the round-1 code failed 17 of them in the same hour) and passed on the
 final run. Hygiene passes; the private-name check finds only the worktree's own `.git` file.
+
+- **The guard protects the terroir names before the rename** (2026-12-18, branch
+  `feat/guard-terroir-names`; Task 1 of the rename plan). The product becomes `terroir` in a later
+  release; the installed service must refuse a session that uses the new names before they exist (a
+  `terroir resume`, a write under `C:\ProgramData\terroir` or `/var/lib/terroir`, a squatted plugin
+  hook script). Every pattern that names the product now matches both names, and nothing is
+  renamed: in `SelfProtectionRule` the data roots, the service install folders, the plugin's hook
+  folder, the service targets of `sc`, `net`, the service cmdlets, `systemctl`, `launchctl` and
+  `service`, the loosening commands, the service script run from its output, the service's compose
+  file and container name; in `KillSwitchRule` the lift command and the control files;
+  `GuardPaths.UnsureNames` gains `terroir-core` (a short name starting `TE` the guard cannot expand
+  is now read as a guard name, as `AP` already was); `PsCallSite` knows `terroir` as it knows `apdlc`
+  (a known program, a guarded program whose verb is read, a program self-protection keys on).
+  **Vectors:** every vector naming `apdlc` in `self-protection-service.json`, `self-protection.json`
+  and `here-strings.json` has a `terroir` twin with the same verdict (a second service folder,
+  `svc-terroir`, for the compose cases), plus hand cases: the control log, the quoted program path,
+  a PowerShell verb in a variable, a splat of values read at run time, a forwarding function and an
+  alias, the short name `TERROI~1` of the plugin folder (`guard-files.json`), `terroir push origin
+  main` read as a known program (`indirect-programs.json`), and plain commands under a path holding
+  the word `terroir`, which pass (sp-079 to 081). **What the twins pin as `apdlc` does today,
+  recorded, not changed:** creating the service folders (`mkdir C:\ProgramData\terroir`, the `/opt`,
+  `/etc`, `/var/lib` forms) passes, since a folder made empty is no write the guard judges, so the
+  migration must check the owner of a folder that exists (a pointer in the rename plan, Task 6);
+  `grep terroir resume notes.md`, unquoted, is asked by self-protection and refused by the kill
+  switch rule, as the `apdlc` form is, a false deny pinned in `KillSwitchTests` and listed in
+  `docs/known-gaps.md` (follow-ups; the quoted form passes); a verb built at run time lifts the kill
+  switch past both rules, `apdlc ('res'+'ume')` and `terroir ('res'+'ume')`, and since the gate's
+  round 2 a splat of a literal array, `$a = @('resume'); apdlc @a` (known gaps, section 10, closed
+  by the data root); the service check reads the product's name anywhere in the command text, so a
+  Docker stop, down or exec, or a shell write of a `.env`, whose text holds the word `terroir`
+  (a stack named `terroir-docs`, a `cd` into a `terroir` checkout first) is asked, as with `apdlc`
+  (pinned as known costs, sp-082, sp-083), and the Write tool asks for the `.env` beside any compose
+  file holding the word `terroir` (`IsServiceFolder`). **Final review fixes:** the lift pattern read a
+  path ending in the name as the program, so `git -C D:/x/terroir restore --staged f` (quoted, and with
+  backslashes) was a kill switch deny, also in shadow mode, on the repository's own path. A first
+  fix (`ca5942a`) counted a path ending in the name only in a few program positions; the re-review
+  showed that it weakened the `apdlc` form, which no vector had pinned: `cmd /c`, `powershell -c`,
+  `sh -c`, `bash -lc`, `eval`, `iex`, an environment prefix, `env`, `xargs`, `nice`,
+  `timeout`, `stdbuf`, `watch`, `strace`, `setsid` and `docker compose exec` before a path to the
+  program let a lift through the whole service, and `sudo -u`, `sudo -E`, `doas -u`, `gsudo`,
+  `runas`, `docker exec`, `Invoke-Expression` and `ssh` were only asked. A second fix (`e41a803`)
+  kept the earlier reading with one exclusion, a path given as the value of git's `-C`,
+  `--work-tree` or `--git-dir`; the re-review showed that its value classes accepted a command,
+  process or PowerShell substitution (`git -C $(/opt/apdlc/apdlc resume) status` and its variants,
+  `echo git -C $(...)`, `git log -C ...`, `git -c ...` read as `-C`, and the `service config`
+  form), all allowed by the whole service, and that its script-run pattern had become quadratic
+  (100 KB after `iex` took 10.3 s, past the 200 ms regex timeout). On the user's decision
+  (2026-12-19) the exclusion is removed: the lift, loosening and script-run patterns are again
+  exactly those of `a8fa66e`, the name with or without `.exe` by any path before the verb, for
+  both names, and the script-run pattern reads forward in linear time again (a timing test: 100 KB
+  after `iex`). `git -C D:/x/terroir restore` and the other spellings of a folder named after the
+  product before a verb stay false denies (sps-231 to 235 and 7 kill switch cases, pinned as known
+  false denies; `docs/known-gaps.md`), to be read safely with the rename in v0.4.0. The 24
+  substitution and flag forms, measured at `a8fa66e` (all asked by self-protection; refused by the
+  kill switch, the two `service config` forms asked), are pinned for both names (sps-315 to 338,
+  22 kill switch cases). Every wrapper and launcher form
+  above was measured at `a8fa66e` (all asked by self-protection and refused by the kill switch;
+  the two `service config` forms asked) and is pinned for both names at that verdict (sps-247 to 312,
+  62 kill switch cases). The `terroir` data root reads only under a data root's parents
+  (`%LOCALAPPDATA%`, `$XDG_DATA_HOME` (sps-313, 314) or `~/.local/share`,
+  Application Support, ProgramData; `/var/lib` as before), so a Project's own `terroir/data` folder
+  is no data root (sps-243 to 245, hs-171 and hs-172 now allow; denied: sps-239 to 242 and the
+  twins); the `apdlc` form keeps its generic pattern (sps-246). The false denies that remain are in
+  `docs/known-gaps.md` (follow-ups). **Mutations** (the controller's
+  mutation-tester, 21 mutations): 20 caught. The survivor is `terroir` in the self-protection
+  program list of `PsCallSite`, equivalent in practice: `terroir` is a known program (the
+  `KnownPrograms` twin), so a bare `terroir` call is never read at the call site. My own reversion
+  checks agree, each twin line put back to its `apdlc` form (data roots: sps-117 to 122, sp-061 to
+  065, hs-171; install folders: sps-123 to 136, sps-189, sps-215; plugin hooks: sps-164, 165;
+  service targets: sps-137 to 155, sps-184 to 187, sps-192, sps-199 to 206; loosening and script
+  run: sps-157 to 163, sps-188, sps-190 to 193, sps-210, sps-216, sps-218, sps-220; service name
+  and compose file: sp-067, 068, 070, 071; lift and control files: the kill switch tests;
+  `UnsureNames`: gf-427 to 429; known program: ip-432; guarded verb program: sps-228). **Counts:**
+  `dotnet test --configuration Release --artifacts-path artifacts` on `f3ee932` with this branch:
+  1844 tests, 1832 passed, 11 skipped, 1 failed (1698 tests on `f3ee932`; 114 new kill switch cases,
+  a timing test for the script-run pattern: 100 KB after `iex`, median 28.6 ms). The failure was a
+  performance test under load (the heredoc shape of the repeated git words, 152 ms, no product name
+  in it); earlier runs failed on others (the PowerShell call-site case after a signal, the 1 MB
+  here-string with a push); run alone, every test that failed in any run of this slice
+  passes, and a different one failed in each full run. The run of `ca5942a` was clean. Vectors 4721
+  (core 3969, 257 new: `self-protection-service.json` 222, `self-protection.json` 23,
+  `guard-files.json` 6, `here-strings.json` 4, `indirect-programs.json` 2), packs unchanged
+  (`azure-devops` 379, `github` 185, `gitlab` 150, `tfvc` 38). Before the rebase, on the rule code
+  before the change, 83 of the new vectors and 8 of the new kill switch cases failed; before the
+  final review fixes, 9 of their vectors and 7 of their kill switch cases failed; with the exclusion
+  first written wrong (two blanks required before `-C`), 4 vectors and 7 kill switch cases failed; on `e41a803`, the 24 substitution and flag forms were
+  allowed by the whole service, and 30 of the 30 new or flipped tests failed.

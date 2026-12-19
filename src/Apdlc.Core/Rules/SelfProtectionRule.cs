@@ -17,35 +17,44 @@ namespace Apdlc.Core.Rules;
 /// </summary>
 public sealed class SelfProtectionRule : IRule
 {
-    // The data root, by its default host location (ADR 0004, 0008).
-    private const string DataRoot = @"(?i)(^|[\\/])apdlc[\\/]data([\\/]|$|[\s""';&|)])";
+    // Every pattern below that names the product matches apdlc and terroir, its name after the rename:
+    // the installed guard protects the new names before they exist.
+
+    // The data root, by its default host location (ADR 0004, 0008). The apdlc form reads any
+    // apdlc/data folder; the terroir form only under the parents a data root has (DataRoot,
+    // InstallLayout: %LOCALAPPDATA%, $XDG_DATA_HOME or ~/.local/share, Application Support,
+    // ProgramData; /var/lib is ServiceDataRoot), since terroir is a word a Project may use for its
+    // own folders.
+    private const string DataRoot =
+        @"(?i)(^|[\\/])apdlc[\\/]data([\\/]|$|[\s""';&|)])|" +
+        @"(\b(AppData[\\/]Local|LOCALAPPDATA[%}]?|ProgramData[%}]?|XDG_DATA_HOME[%}]?)|[\\/]\.local[\\/]share|[\\/]Application\\? Support)[\\/]terroir[\\/]data([\\/]|$|[\s""';&|)])";
 
     // The service install's own data root on Linux (the Windows and macOS ones end in apdlc/data).
-    private const string ServiceDataRoot = @"(?i)(^|[^\w.-])/var/lib/apdlc([\\/]|$|[\s""';&|)])";
+    private const string ServiceDataRoot = @"(?i)(^|[^\w.-])/var/lib/(apdlc|terroir)([\\/]|$|[\s""';&|)])";
 
     // The service install's binary, configuration and socket folders, by their OS locations, written
     // as a path or through the variable that names them (%ProgramData%, $env:ProgramFiles).
     private const string ServiceInstall =
-        @"(?i)(\b(ProgramData|ProgramFiles|Program Files)[%}]?|[\\/]Library[\\/]Application Support)[\\/]apdlc([\\/]|$|[\s""';&|)])|" +
-        @"(^|[^\w.-])/(opt|etc|run|var/run|usr/local/libexec)/apdlc([\\/]|$|[\s""';&|)])";
+        @"(?i)(\b(ProgramData|ProgramFiles|Program Files)[%}]?|[\\/]Library[\\/]Application Support)[\\/](apdlc|terroir)([\\/]|$|[\s""';&|)])|" +
+        @"(^|[^\w.-])/(opt|etc|run|var/run|usr/local/libexec)/(apdlc|terroir)([\\/]|$|[\s""';&|)])";
 
     // The plugin's hook script and its transport file, in the plugin's source.
-    private const string PluginHooks = @"(?i)(^|[\\/\s""'])plugins[\\/]apdlc-core[\\/]hooks([\\/]|$)";
+    private const string PluginHooks = @"(?i)(^|[\\/\s""'])plugins[\\/](apdlc|terroir)-core[\\/]hooks([\\/]|$)";
 
     // Service management that stops, removes or reconfigures the apdlc service. A service name held
     // in a variable cannot be read, so it counts (fail closed); a piped service cmdlet has no name to read.
-    private const string ServiceTarget = @"(?=[^;&|\r\n]*(\bapdlc\b|\s[""']?[$%]))";
+    private const string ServiceTarget = @"(?=[^;&|\r\n]*(\b(apdlc|terroir)\b|\s[""']?[$%]))";
 
     // A program as a command: at the start of a stage, bare, quoted or written with its path.
     private const string Program = @"(^|[\s;&|(])[""']?([^\s""';&|]*[\\/])?";
     private const string ServiceManagement =
-        @"(?i)" + Program + @"sc(\.exe)?[""']?\s+(\\\\\S+\s+)?(stop|delete|config|create|failure|sdset|pause)\s+[""']?(apdlc\b|[$%])|" +
-        Program + @"net1?(\.exe)?[""']?\s+(stop|pause)\s+[""']?(apdlc\b|[$%])|" +
+        @"(?i)" + Program + @"sc(\.exe)?[""']?\s+(\\\\\S+\s+)?(stop|delete|config|create|failure|sdset|pause)\s+[""']?((apdlc|terroir)\b|[$%])|" +
+        Program + @"net1?(\.exe)?[""']?\s+(stop|pause)\s+[""']?((apdlc|terroir)\b|[$%])|" +
         @"\b((New|Stop|Set|Remove|Restart|Suspend)-Service|spsv)\b" + ServiceTarget + @"|\|\s*((Stop|Set|Remove|Restart|Suspend)-Service|spsv)\b|" +
-        @"\bapdlc\b[^;&|\r\n]*\)\.(Stop|Pause)\(\)|" +
+        @"\b(apdlc|terroir)\b[^;&|\r\n]*\)\.(Stop|Pause)\(\)|" +
         @"\bsystemctl\b(?=[^;&|\r\n]*\s(stop|disable|mask|edit|kill|restart)\b)" + ServiceTarget + "|" +
         @"\blaunchctl\b(?=[^;&|\r\n]*\s(unload|bootout|remove|kill|disable)\b)" + ServiceTarget + "|" +
-        Program + @"service[""']?\s+apdlc\s+(stop|restart)\b";
+        Program + @"service[""']?\s+(apdlc|terroir)\s+(stop|restart)\b";
 
     // The words ServiceManagement needs, as whole words where it reads them: a scan that finds none
     // spares a long command the full pattern, whose program prefix is tried at every blank (task 3b:
@@ -63,14 +72,14 @@ public sealed class SelfProtectionRule : IRule
     // ("...\apdlc.exe" resume) still counts as a command. A verb held in a variable cannot be read:
     // asked when apdlc is the program run, not a file named as an argument (ls ".../apdlc.exe" "$x").
     private const string Loosening =
-        @"(?i)(?<=\bapdlc(\.exe)?[""']?\s+)(resume\b|restore\b|service\s+config\b)|" +
-        @"(?<=(^|[;&|(\r\n])\s*(&\s*)?[""']?[^\s""';&|]*\bapdlc(\.exe)?[""']?\s+)[""']?[$%]";
+        @"(?i)(?<=\b(apdlc|terroir)(\.exe)?[""']?\s+)(resume\b|restore\b|service\s+config\b)|" +
+        @"(?<=(^|[;&|(\r\n])\s*(&\s*)?[""']?[^\s""';&|]*\b(apdlc|terroir)(\.exe)?[""']?\s+)[""']?[$%]";
 
     // The install script run straight from apdlc's output: piped into a shell, or through iex, eval
     // or a process substitution.
     private const string ScriptRun =
-        @"(?i)(?<=\bapdlc(\.exe)?[""']?\s+)service\s+script\b[^;&\r\n]*\|\s*(sudo\s+)?(sh|bash|zsh|dash|ksh|pwsh|powershell|cmd|iex|Invoke-Expression)(\.exe)?\b|" +
-        @"(\biex\b|\bInvoke-Expression\b|\beval\b|<\()[^;&|\r\n]*\bapdlc(\.exe)?[""']?\s+service\s+script\b";
+        @"(?i)(?<=\b(apdlc|terroir)(\.exe)?[""']?\s+)service\s+script\b[^;&\r\n]*\|\s*(sudo\s+)?(sh|bash|zsh|dash|ksh|pwsh|powershell|cmd|iex|Invoke-Expression)(\.exe)?\b|" +
+        @"(\biex\b|\bInvoke-Expression\b|\beval\b|<\()[^;&|\r\n]*\b(apdlc|terroir)(\.exe)?[""']?\s+service\s+script\b";
 
     private const string Settings = @"(?i)(^|[\\/])\.claude[\\/](settings(\.local)?\.json|plugins([\\/]|$))|(^|[\\/])managed-(settings|mcp)\.json\b";
 
@@ -244,7 +253,7 @@ public sealed class SelfProtectionRule : IRule
             ? ShellParser.Joinings(command, quotedHeredocs: true).Prepend(command).Distinct(StringComparer.Ordinal).ToArray()
             : [command];
         // The service: its folder, its name, or a compose file named with -f that runs it.
-        var service = IsServiceFolder(context, payload.Cwd) || readings.Any(r => Ps.Match(r, @"(?i)apdlc")) ||
+        var service = IsServiceFolder(context, payload.Cwd) || readings.Any(r => Ps.Match(r, @"(?i)apdlc|terroir")) ||
             // Each folder looked at once: a long command of many -f words named the same few (task 5b).
             readings.SelectMany(r => Ps.RxMatches(r, @"(?:\s-f|--file)[\s=]+[""']?([^\s""';&|]+)"))
                 .Select(m => HostPath.Normalise(m.Groups[1].Value, payload.Cwd) is { } f ? HostPath.Parent(f) : null)
@@ -391,7 +400,7 @@ public sealed class SelfProtectionRule : IRule
             return Ask("a command that stops, removes or reconfigures the apdlc service");
         }
 
-        var namesApdlc = Names(lower, "apdlc");
+        var namesApdlc = Names(lower, "apdlc", "terroir");
         if (namesApdlc && Commands(command, ScriptRun))
         {
             return Ask("a command that runs an apdlc service script straight from its output");
@@ -551,7 +560,7 @@ public sealed class SelfProtectionRule : IRule
             var local = context.Paths.Resolve(HostPath.Join(dir, name), null);
             try
             {
-                if (local is not null && File.Exists(local) && Ps.Match(File.ReadAllText(local), @"(?i)\bapdlc\b"))
+                if (local is not null && File.Exists(local) && Ps.Match(File.ReadAllText(local), @"(?i)\b(apdlc|terroir)\b"))
                 {
                     return true;
                 }

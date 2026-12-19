@@ -28,9 +28,11 @@ public sealed class KillSwitchRule(Func<ControlState> control) : IRule, IEnforce
     };
 
     // The verb right after the program, as run (a quoted path to apdlc.exe included); text that only
-    // names it (grep, echo, a commit message, a note written by heredoc) is not a lift.
-    private const string LiftCommand = @"(?i)(?<=\bapdlc(\.exe)?[""']?\s+)(resume|restore)\b";
-    private const string ControlFile = @"(?i)[\\/]apdlc[\\/]data[\\/]control(\.json|\.lock|\.kill|-log\.jsonl)\b";
+    // names it (grep, echo, a commit message, a note written by heredoc) is not a lift. A folder that
+    // ends in the name before a verb (git -C D:/x/terroir restore) reads as the program too: a known
+    // false deny (docs/known-gaps.md), kept until the rename reads the folder safely.
+    private const string LiftCommand = @"(?i)(?<=\b(apdlc|terroir)(\.exe)?[""']?\s+)(resume|restore)\b";
+    private const string ControlFile = @"(?i)[\\/](apdlc|terroir)[\\/]data[\\/]control(\.json|\.lock|\.kill|-log\.jsonl)\b";
 
     public string Id => "core.kill-switch";
 

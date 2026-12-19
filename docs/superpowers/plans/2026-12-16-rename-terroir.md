@@ -211,6 +211,9 @@ The script takes the new binary and `SHA256SUMS` like `upgrade` does and runs el
    install leaves it) and the `terroir` layout, account and group are either absent or exactly what
    a previous run of this script left (owner, ACL, marker file `migrated-from-apdlc` in the config
    folder). Anything else: refuse, name it, change nothing.
+   The guard does not stop a session from creating an empty `C:\ProgramData\terroir` (or `/opt`,
+   `/etc`, `/var/lib` forms) before this runs (Task 1, sps-212 to 214): check the owner of every
+   pre-existing folder, never only that it exists.
 2. Stop the `apdlc` service; copy (not move) its data root to the `terroir` one, then the config
    (`service.json`: `port`, `mode`, `packs`, `projects`; `socket` dropped if it was the default).
 3. Run install's own steps for `terroir` (account, group, ACLs, nonce folder, service), re-grant each

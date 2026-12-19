@@ -36,7 +36,7 @@ public static partial class PsIndirection
     /// <summary>The programs core.self-protection keys on by name, judged at the call site.</summary>
     public static IReadOnlyList<string> SelfProtectionPrograms { get; } =
     [
-        "git", "docker", "wsl", "claude", "sc.exe", "net", "systemctl", "launchctl", "service", "apdlc", "Stop-Process",
+        "git", "docker", "wsl", "claude", "sc.exe", "net", "systemctl", "launchctl", "service", "apdlc", "terroir", "Stop-Process",
         "Set-Content", "Copy-Item", "Move-Item", "Remove-Item", "New-Item",
     ];
 
@@ -106,7 +106,7 @@ public static partial class PsIndirection
         "sc", "more",
         // The guarded programs: the rules judge them as written.
         "git", "gh", "az", "glab", "tf", "curl", "wget", "docker", "wsl", "claude", "net", "systemctl", "launchctl", "service",
-        "sudo", "gsudo", "runas", "doas", "apdlc", "taskkill", "pkill", "killall",
+        "sudo", "gsudo", "runas", "doas", "apdlc", "terroir", "taskkill", "pkill", "killall",
         // The row programs of the autonomy rows (final review fix wave, 3c): those rows read them
         // with their own arguments (a word they cannot read where a verb may stand is refused there),
         // so they are no unknown program to judge as git. Not sls: it is Select-String's alias.
@@ -683,7 +683,7 @@ public static partial class PsIndirection
     private const string NamedOption = @"^-[A-Za-z][A-Za-z0-9]+$";
 
     // The programs whose verb the rules read, besides the remote-write ones (the file cmdlets take paths).
-    private static readonly string[] VerbPrograms = ["irm", "iwr", "docker", "wsl", "claude", "sc.exe", "net", "systemctl", "launchctl", "service", "apdlc"];
+    private static readonly string[] VerbPrograms = ["irm", "iwr", "docker", "wsl", "claude", "sc.exe", "net", "systemctl", "launchctl", "service", "apdlc", "terroir"];
 
     // Whether a program word names a guarded program whose verb the rules read (by its own name, or by path with .exe).
     private static bool Guarded(string program)

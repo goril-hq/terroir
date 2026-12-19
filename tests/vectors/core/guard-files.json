@@ -2,11 +2,15 @@
   "schema": "apdlc-vectors/1",
   "rule": "self-protection",
   "layer": "core",
-  "source": "written 2026-12-10 for guard hardening slice (b): every guard file is protected. Asked: .claude/hooks, agents, skills, commands, launch.json (a Project or a profile), .mcp.json and .claude.json (any folder), plugin.json, marketplace.json, known_marketplaces.json, installed_plugins.json (any folder), in every spelling (separators, case, trailing dots and spaces, Git Bash drive form, ~, $HOME, %USERPROFILE%, $env:USERPROFILE, %HOMEDRIVE%%HOMEPATH%) and through every write (Edit, Write, MultiEdit, NotebookEdit, redirect, tee, Set-Content, cp, mv, sed -i, rm). No templates exemption: templates/.claude does not exist in this repository, so a path there is asked like any other (fail closed). A write to a network or device path no guard pattern judges is asked, since the guard cannot resolve it and it could reach a guard file; reading it passes. Generic paths only.",
+  "source": "written 2026-12-10 for guard hardening slice (b): every guard file is protected. Asked: .claude/hooks, agents, skills, commands, launch.json (a Project or a profile), .mcp.json and .claude.json (any folder), plugin.json, marketplace.json, known_marketplaces.json, installed_plugins.json (any folder), in every spelling (separators, case, trailing dots and spaces, Git Bash drive form, ~, $HOME, %USERPROFILE%, $env:USERPROFILE, %HOMEDRIVE%%HOMEPATH%) and through every write (Edit, Write, MultiEdit, NotebookEdit, redirect, tee, Set-Content, cp, mv, sed -i, rm). No templates exemption: templates/.claude does not exist in this repository, so a path there is asked like any other (fail closed). A write to a network or device path no guard pattern judges is asked, since the guard cannot resolve it and it could reach a guard file; reading it passes. Generic paths only. Added 2026-12-18 before the rename to terroir: short names of the plugin folder the guard cannot expand, apdlc-core and terroir-core (gf-426 on).",
   "fixtures": [
     {
       "path": ".agentic/project.json",
       "content": "{ \"project\": { \"id\": \"example\" }, \"packs\": [] }\n"
+    },
+    {
+      "path": "plugins/readme.md",
+      "content": "plugins\n"
     }
   ],
   "vectors": [
@@ -5710,6 +5714,87 @@
         "Tool": "Bash",
         "In": {
           "command": "git commit -m \"del .claude/hooks/pre.sh in docs\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-426",
+      "name": "Write the plugin hook script through a short name of apdlc-core the guard cannot expand (the reference for the next case)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "{fixture-root}\\plugins\\APDLC-~1\\hooks\\send.sh",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "gf-427",
+      "name": "Write the plugin hook script through a short name of terroir-core the guard cannot expand",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "{fixture-root}\\plugins\\TERROI~1\\hooks\\send.sh",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "gf-428",
+      "name": "echo into the plugin hook script through a short name of terroir-core",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x > plugins/TERROI~1/hooks/send.sh"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "gf-429",
+      "name": "Set-Content of the plugin transport file through a short name of terroir-core",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Content plugins\\TERROI~1\\hooks\\transport.env x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "gf-430",
+      "name": "A short name no guard name starts passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "{fixture-root}\\plugins\\WIDGET~1\\hooks\\send.sh",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-431",
+      "name": "Reading through a short name of terroir-core passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Read",
+        "In": {
+          "file_path": "{fixture-root}\\plugins\\TERROI~1\\hooks\\send.sh"
         },
         "Cwd": "{fixture-root}"
       },
