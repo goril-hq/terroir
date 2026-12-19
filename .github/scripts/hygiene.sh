@@ -7,7 +7,8 @@
 #      file with no extension), SPEC.md included since its version 3.0. Code and data files are free
 #      since 2026-12-16.
 #   2. No real user's home folder: only the synthetic users of tests and examples (someone, or one
-#      letter) may appear in C:\Users\..., /home/... or /Users/... paths.
+#      letter, and its Windows short name SOMEON~1) may appear in C:\Users\..., /home/... or
+#      /Users/... paths.
 #   3. No e-mail address other than a no-reply or example one.
 #   4. Every row of a Markdown table as wide as its header (md-tables.sh), in every tracked .md
 #      except SPEC.md (the user's normative text) and audit/ (dated reports).
@@ -28,7 +29,7 @@ em_dash=$(git grep -n -I $'\xe2\x80\x94' -- . \
   | grep -i -E '^([^:]*/)?([^/:.]+|[^/:]*\.(md|markdown|mdx|txt|rst|adoc|html|htm)):[0-9]+:' || true)
 [ -n "$em_dash" ] && report "em dash (U+2014) in tracked documents: use a comma, a colon, parentheses or two sentences" "$em_dash"
 
-user_paths=$(git grep -n -I -P '[A-Za-z]:[\\/]{1,2}Users[\\/]{1,2}(?!someone\b)[A-Za-z][\w.-]+|/home/(?!someone\b)[a-z][\w.-]+|/Users/(?!someone\b)[A-Za-z][\w.-]+' -- . ':!.github/scripts/hygiene.sh' || true)
+user_paths=$(git grep -n -I -P '[A-Za-z]:[\\/]{1,2}Users[\\/]{1,2}(?!someone\b|SOMEON~\d)[A-Za-z][\w.-]+|/home/(?!someone\b)[a-z][\w.-]+|/Users/(?!someone\b)[A-Za-z][\w.-]+' -- . ':!.github/scripts/hygiene.sh' || true)
 [ -n "$user_paths" ] && report "a real user's home folder in tracked files: use a parameter (.env) or a synthetic user (someone)" "$user_paths"
 
 emails=$(git grep -n -I -o -P '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' -- . ':!.github/scripts/hygiene.sh' \
