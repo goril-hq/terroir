@@ -1,9 +1,12 @@
-# agentic-pdlc
+# terroir
+
+**A [GoRil](https://github.com/goril-hq) product.**
+
+*Dream beyond. Go real.*
 
 A guard and, later, an operator for AI coding sessions on my own machine.
 
-A GoRil product. It is being renamed **terroir** (plan:
-`docs/superpowers/plans/2026-12-16-rename-terroir.md`).
+Previously known as **agentic-pdlc**, the project is transitioning to **terroir** (see the [rename plan](docs/superpowers/plans/2026-12-16-rename-terroir.md)). Existing command and component names remain unchanged.
 
 Today (v0.3.1) it is a **policy check on every tool call a Claude Code session makes**: before a
 command runs or a file is written, a hook sends the call to a small local service, `apdlc`, which
