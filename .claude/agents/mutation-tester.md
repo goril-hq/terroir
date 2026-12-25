@@ -11,7 +11,7 @@ Rules are proved by JSON vectors under `tests/vectors/` (format in its README), 
 ## Method
 
 1. Find the changed lines: `git diff <base> -- src/` with the base you were given, else the merge
-   base with `origin/master`. Mutate **only those lines**, never code the change left untouched.
+   base with `origin/main`. Mutate **only those lines**, never code the change left untouched.
    Read the rule and its vectors, then list 3 to 10 **plausible** mutations of the changed lines
    (fewer when the diff is small), the bugs a careful author could still make: drop one write verb or method, treat a write method as a read,
    stop recognising quoted or path-qualified program names, forget an option that takes a value,

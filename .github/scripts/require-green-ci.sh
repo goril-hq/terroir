@@ -14,7 +14,7 @@
 #                                    REQUIRE_GREEN_TIMEOUT s (default 5400), then exit 1,
 #                                    "ci still running on <sha>"
 #   only completed, none succeeded   exit 1, "ci did not pass on <sha>"
-#   no run at all (rare since 2026-12-18: ci runs on every commit; a run cancelled or lost): poll up to
+#   no run at all: poll up to
 #                                    REQUIRE_GREEN_NONE_TIMEOUT s (default 300), then exit 1 with
 #                                    the command that starts one on the tag (GITHUB_REF_NAME)
 #
