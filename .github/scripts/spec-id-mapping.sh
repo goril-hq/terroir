@@ -2,7 +2,7 @@
 # Checks that a specification change gives every old ID a recorded fate (SPEC.md §0.2: IDs are
 # stable, a retired ID is never reused). Used for the 2.2 to 3.0 rewrite:
 #
-#   bash .github/scripts/spec-id-mapping.sh <(git show master:SPEC.md) \
+#   bash .github/scripts/spec-id-mapping.sh <(git show main:SPEC.md) \
 #     docs/spec-history/2026-11-29-v2.2-to-v3.0.md SPEC.md
 #
 #   1. Every ID of the old spec has a row in the mapping table (first column).

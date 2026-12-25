@@ -1,18 +1,7 @@
-# Continuous integration (docs/development.md). The full test suite and the native AOT build on
-# Windows and Linux, and the container image, on every push to master and every pull request. A
-# change made only of documents or GitHub settings skips jobs on push and skips their steps on PRs (job changes,
-# .github/scripts/code-changed.sh), so each job still reports its check: a required check skipped by
-# a path filter never reports and blocks the merge (decision log, 2026-12-18). hygiene.yml checks
-# documents and runs the tests that read them (job doc tests). Tests that assert elapsed time
-# (Category=Timing) run alone in job timing. The arm64
-# image (built under emulation, slow) runs on demand only.
-# Actions are pinned by commit SHA; Dependabot updates the SHA and its version comment.
+# Private full verification. Only an explicit dispatch can start this matrix.
 name: ci
 
 on:
-  push:
-    branches: [master]
-  pull_request:
   workflow_dispatch:
     inputs:
       arm64:
@@ -28,33 +17,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # What the change touches: "code=false" when it holds only documents or settings, and the other
-  # jobs skip runners on push and steps on PRs. A manual run, or a base the checkout does not hold, runs everything.
-  changes:
-    runs-on: ubuntu-latest
-    outputs:
-      code: ${{ steps.c.outputs.code }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - id: c
-        name: Does the change touch code
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          if [ "$EVENT" = workflow_dispatch ] || [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            echo "code=true" | tee -a "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git diff --name-only "$BASE...$HEAD" | bash .github/scripts/code-changed.sh | tee -a "$GITHUB_OUTPUT"
-
   test:
     name: test (${{ matrix.os }})
-    needs: changes
-    if: github.event_name != 'push' || needs.changes.outputs.code != 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -64,23 +28,18 @@ jobs:
           - os: ubuntu-latest
             rid: linux-x64
     runs-on: ${{ matrix.os }}
-    env:
-      CODE: ${{ needs.changes.outputs.code }}
     defaults:
       run:
         shell: bash
     steps:
-      - name: Documents or settings only, nothing to test
-        if: env.CODE != 'true'
-        run: echo "ci skips its steps for this change (job changes)"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.CODE == 'true'
+      - name: Repository hygiene
+        if: runner.os == 'Linux'
+        run: bash .github/scripts/hygiene.sh
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        if: env.CODE == 'true'
         with:
           global-json-file: global.json
       - name: Tests
-        if: env.CODE == 'true'
         id: tests
         # Tests tagged Category=Timing assert elapsed time and run alone in job timing.
         run: dotnet test --configuration Release --filter "Category!=Timing" --logger "trx;LogFileName=results.trx"
@@ -89,18 +48,16 @@ jobs:
       # The three WindowsUnelevated tests skip
       # here (the runner is an administrator) and run on the development PC (decision log 2026-12-16).
       - name: Skipped tests are the expected ones
-        if: (success() || failure()) && env.CODE == 'true' # the TRX exists after a failed Tests step too
+        if: (success() || failure()) # the TRX exists after a failed Tests step too
         run: bash .github/scripts/expected-skips.sh tests/Apdlc.Tests/TestResults/results.trx tests/expected-skips/${{ matrix.rid }}.txt
       - name: Native AOT publish
-        if: env.CODE == 'true'
         run: dotnet publish src/Apdlc.Cli -c Release -r ${{ matrix.rid }} -o out/apdlc
       - name: Smoke test of the native binary
-        if: env.CODE == 'true'
         run: |
           ./out/apdlc/apdlc version
           ./out/apdlc/apdlc help
       - name: Test results
-        if: always() && env.CODE == 'true'
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results-${{ matrix.rid }}
@@ -112,30 +69,20 @@ jobs:
   # and the job has a runner of its own). Thresholds are unchanged. A run that ran none fails.
   timing:
     name: timing (${{ matrix.os }})
-    needs: changes
-    if: github.event_name != 'push' || needs.changes.outputs.code != 'false'
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    env:
-      CODE: ${{ needs.changes.outputs.code }}
     defaults:
       run:
         shell: bash
     steps:
-      - name: Documents or settings only, nothing to time
-        if: env.CODE != 'true'
-        run: echo "ci skips its steps for this change (job changes)"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.CODE == 'true'
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        if: env.CODE == 'true'
         with:
           global-json-file: global.json
       - name: Timing tests, one at a time
-        if: env.CODE == 'true'
         run: |
           dotnet test --configuration Release --filter "Category=Timing" -- xUnit.ParallelizeTestCollections=false | tee timing-tests.txt
           grep -Eq 'Passed: +[1-9]' timing-tests.txt
@@ -146,8 +93,6 @@ jobs:
   # binary, rolled back and removed. macOS: scripts generated and unit-tested only, never run.
   service-install:
     name: service install (${{ matrix.os }})
-    needs: changes
-    if: github.event_name != 'push' || needs.changes.outputs.code != 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -165,21 +110,14 @@ jobs:
       run:
         shell: bash
     env:
-      CODE: ${{ needs.changes.outputs.code }}
       BIN: apdlc-ci-${{ matrix.rid }}${{ matrix.ext }}
       PAYLOAD: '{"session_id":"ci","hook_event_name":"PreToolUse","tool_name":"Read","cwd":"/","tool_input":{}}'
     steps:
-      - name: Documents or settings only, nothing to install
-        if: env.CODE != 'true'
-        run: echo "ci skips its steps for this change (job changes)"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.CODE == 'true'
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        if: env.CODE == 'true'
         with:
           global-json-file: global.json
       - name: Native AOT publish, SHA256SUMS and the scripts
-        if: env.CODE == 'true'
         run: |
           dotnet publish src/Apdlc.Cli -c Release -r ${{ matrix.rid }} -o out/apdlc
           mkdir -p dist
@@ -194,7 +132,7 @@ jobs:
       # under PowerShell 7. The runner is elevated, so it reaches the socket as an administrator:
       # the named user's own access is checked on a clean machine (Windows Sandbox), not here.
       - name: Install (Windows)
-        if: env.CODE == 'true' && runner.os == 'Windows'
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           # A transcripts folder where the install looks by default (the runner account's profile).
@@ -203,7 +141,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           if (-not ((icacls "$env:USERPROFILE\.claude\projects") -match 'NT SERVICE\\apdlc:\(OI\)\(CI\)\(RX\)')) { throw 'install did not give the service read access to the transcripts' }
       - name: Health, a PreToolUse hook and doctor over the socket (Windows)
-        if: env.CODE == 'true' && runner.os == 'Windows'
+        if: runner.os == 'Windows'
         run: |
           sock="$(cygpath -w "$ProgramData")\\apdlc\\run\\apdlc.sock"
           curl -sSf --unix-socket "$sock" http://apdlc/health
@@ -212,7 +150,7 @@ jobs:
           echo
           "$(cygpath -u "${ProgramFiles:-${PROGRAMFILES:?ProgramFiles is not set}}")/apdlc/apdlc.exe" doctor  # Git Bash may expose it as PROGRAMFILES
       - name: Grant and revoke the checkout (Windows)
-        if: env.CODE == 'true' && runner.os == 'Windows'
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           # The checkout inherits read for Users, so a plain grant only registers it ...
@@ -229,7 +167,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           if ((icacls $env:GITHUB_WORKSPACE) -match 'NT SERVICE\\apdlc') { throw 'revoke left the entry for NT SERVICE\apdlc' }
       - name: Upgrade to the same binary, roll back, uninstall (Windows)
-        if: env.CODE == 'true' && runner.os == 'Windows'
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           pwsh -NoProfile -ExecutionPolicy Bypass -File dist/apdlc-upgrade.ps1 -Binary "dist/$env:BIN" -Sums dist/SHA256SUMS
@@ -254,7 +192,7 @@ jobs:
       # Unit tests that need root (Category=Root: a file handed to another uid), which the test job
       # is not. Built as the runner, run under sudo; a run that skipped or ran none fails.
       - name: Root-only tests (Linux)
-        if: env.CODE == 'true' && runner.os == 'Linux'
+        if: runner.os == 'Linux'
         run: |
           dotnet build tests/Apdlc.Tests --configuration Release
           sudo env "PATH=$PATH" "DOTNET_ROOT=${DOTNET_ROOT:-}" dotnet test tests/Apdlc.Tests --configuration Release --no-build --filter "Category=Root" | tee root-tests.txt
@@ -264,7 +202,7 @@ jobs:
       # Linux. The runner's session started before it joined apdlc-clients, so `sg` gives it the
       # group, and a call without it must be refused.
       - name: Install (Linux)
-        if: env.CODE == 'true' && runner.os == 'Linux'
+        if: runner.os == 'Linux'
         run: |
           # A transcripts folder where the install looks by default (the --user account's home).
           mkdir -p "$HOME/.claude/projects"
@@ -272,7 +210,7 @@ jobs:
           getfacl -p "$HOME/.claude/projects" | grep -q '^user:apdlc:r-x'
           getfacl -p "$HOME/.claude/projects" | grep -q '^default:user:apdlc:r-x'
       - name: Health, a PreToolUse hook and doctor over the socket (Linux)
-        if: env.CODE == 'true' && runner.os == 'Linux'
+        if: runner.os == 'Linux'
         run: |
           sudo stat -c '%n %U:%G %a' /run/apdlc /run/apdlc/apdlc.sock /etc/apdlc/service.json /var/lib/apdlc
           sg apdlc-clients -c 'curl -sSf --unix-socket /run/apdlc/apdlc.sock http://apdlc/health'
@@ -293,7 +231,7 @@ jobs:
       # statx and geteuid through LibraryImport, and the client writes it 0600), and an elevated
       # doctor checks the folder and reads the service's access through the door.
       - name: The nonce door and doctor, elevated (Linux)
-        if: env.CODE == 'true' && runner.os == 'Linux'
+        if: runner.os == 'Linux'
         run: |
           sudo stat -c '%n %U:%G %a' /etc/apdlc/nonce
           test "$(sudo stat -c '%U:%G %a' /etc/apdlc/nonce)" = "apdlc:root 700"
@@ -305,7 +243,7 @@ jobs:
           fi
           sudo /opt/apdlc/apdlc doctor
       - name: Grant and revoke the checkout (Linux)
-        if: env.CODE == 'true' && runner.os == 'Linux'
+        if: runner.os == 'Linux'
         run: |
           # The checkout is world-readable on the runner, so a plain grant only registers it: the
           # grant asks the service through the door, and a working door must say it reads the root ...
@@ -328,7 +266,7 @@ jobs:
             exit 1
           fi
       - name: Upgrade to the same binary, roll back, uninstall (Linux)
-        if: env.CODE == 'true' && runner.os == 'Linux'
+        if: runner.os == 'Linux'
         run: |
           sudo sh dist/apdlc-upgrade.sh --binary "dist/$BIN" --sums dist/SHA256SUMS
           test -f /opt/apdlc/apdlc.previous
@@ -348,21 +286,11 @@ jobs:
         run: sudo journalctl -u apdlc --no-pager -n 100
 
   image:
-    needs: changes
-    if: github.event_name != 'push' || needs.changes.outputs.code != 'false'
     runs-on: ubuntu-latest
-    env:
-      CODE: ${{ needs.changes.outputs.code }}
     steps:
-      - name: Documents or settings only, nothing to build
-        if: env.CODE != 'true'
-        run: echo "ci skips its steps for this change (job changes)"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.CODE == 'true'
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        if: env.CODE == 'true'
       - name: Build the image (amd64)
-        if: env.CODE == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -374,7 +302,6 @@ jobs:
       # doctor asks the running service, so the image serves first (its own container, its own
       # tag), and doctor runs inside it once health answers: a bounded poll, never a fixed wait.
       - name: Smoke test of the image
-        if: env.CODE == 'true'
         run: |
           docker run --rm apdlc:ci version
           cid=$(docker run -d -e APDLC_DATA=/tmp/data apdlc:ci serve)

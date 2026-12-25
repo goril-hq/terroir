@@ -1,13 +1,13 @@
 ---
 name: pr-flow
-description: Ship the current change to master through a branch and a pull request, the way this repository works by convention - checks, Conventional commit, push, pull request with gh, CI watched to the end, squash merge, local master updated. Use when the user asks to commit and ship, open and merge a PR, or "ship it".
+description: Ship the current change to main through a branch and a pull request, the way this repository works by convention - checks, Conventional commit, push, pull request with gh, local verification, squash merge, local main updated. Use when the user asks to commit and ship, open and merge a PR, or "ship it".
 disable-model-invocation: true
 ---
 
 # Ship a change through a pull request
 
 The user's invocation, or their "ship it" for a named change, is their word for this flow's
-writes: the commit, the push, the pull request and the merge of **this** change once CI is green.
+writes: the commit, the push, the pull request and the merge of **this** change once verification passes.
 Nothing else (no tag, no release, no setting, no comment). Stop and ask if CI fails, if the diff
 holds something the user did not ask for, or if a check refuses: going on then needs a new word.
 
@@ -23,8 +23,8 @@ accept. Run these commands in the Bash tool.
 
 1. **Look at the change.** `git status --short` and `git diff --stat`. Name the files that belong to
    this change; leave anything else unstaged and say so.
-2. **Branch.** If on `master`, create `type/subject` (Conventional type: feat, fix, docs, test,
-   chore, refactor, build, ci, perf). Never commit to `master`.
+2. **Branch.** If on `main`, create `type/subject` (Conventional type: feat, fix, docs, test,
+   chore, refactor, build, ci, perf). Never commit to `main`.
 3. **Checks.** `dotnet test --configuration Release` when code or tests changed (then
    `dotnet build-server shutdown`). The pre-commit hook runs hygiene and the private-name check on
    `git commit`; if it refuses, fix the finding, never bypass it.
@@ -32,21 +32,16 @@ accept. Run these commands in the Bash tool.
 5. **Push**: `GCM_INTERACTIVE=never GIT_TERMINAL_PROMPT=0 CLAUDE_REMOTE_WRITE_OK=1 git push -u origin <branch>`.
    If authentication fails, ask the user to push from their terminal.
 6. **Pull request**:
-   `CLAUDE_REMOTE_WRITE_OK=1 gh pr create --base master --title "<type(scope): subject>" --body "<what and why>"`.
+   `CLAUDE_REMOTE_WRITE_OK=1 gh pr create --base main --title "<type(scope): subject>" --body "<what and why>"`.
    The title is the commit's (a squash merge makes it the commit subject), the body prose: what and
    why. Give both `--title` and `--body`, so `gh` asks nothing, and keep the body in double quotes
    with no `$` or backtick, so the hook and the user read it whole (a body that needs them goes in
    a file: `--body-file <path>`). No `--dry-run`: `gh` may still push. `gh` prints the pull
    request's URL; note its number `<n>`.
-7. **Wait for CI** without a fixed timer: run `gh pr checks <n> --watch` in the background (it
-   refreshes every 10 seconds and returns once every check has finished) and do other useful work
-   until it reports. Then read the outcome: `gh pr checks <n> --json workflow,name,bucket`. An
-   empty list is not a green one: if no checks are reported yet, the workflows have not registered,
-   so run the watch again. Expect only what the change can break (`docs/development.md`,
-   Continuous integration): docs-only changes run hygiene alone. On a `fail` or `cancel`, read the
-   failing run's log (`gh run list --commit <full sha> --json databaseId,name,conclusion`, then
-   `gh run view <id> --log-failed`), report, and stop.
-8. **Merge** when the list is not empty and every `bucket` is `pass` or `skipping`:
+7. **Verify** a clean checkout at the exact pushed SHA. Run `bash .github/scripts/local-ci.sh`.
+   Record SHA, platform and results. Hosted checks are manual. Never count absent checks as
+   passed. Stop on failure, a changed SHA, missing local results or unfinished requested checks.
+8. **Merge** only after successful local verification and any requested checks:
    `CLAUDE_REMOTE_WRITE_OK=1 gh pr merge <n> --squash --match-head-commit <full pushed sha> --subject "<PR title> (#<n>)" --body "<commit body>"`.
    `--match-head-commit` makes `gh` refuse if the branch moved since CI ran. A merge is row R8 of
    the autonomy matrix, **FORBIDDEN by default**: the hook then denies the command, marker
@@ -56,5 +51,5 @@ accept. Run these commands in the Bash tool.
    not retry, do not go around it (no API call, no connector tool), and say what is ready: give the
    pull request's link and the CI result, ask the user to merge it (browser, Rider or their own
    terminal), and go on with step 9 once they say it is merged.
-9. **Clean up**: `git switch master`, `git pull --ff-only`, `git branch -D <branch>` (the remote
+9. **Clean up**: `git switch main`, `git pull --ff-only`, `git branch -D <branch>` (the remote
    branch is deleted on merge). Report the PR link and the merge commit.

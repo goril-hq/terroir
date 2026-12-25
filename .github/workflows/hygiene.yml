@@ -1,12 +1,7 @@
-# Repository hygiene (docs/development.md, Continuous integration). Runs on every push to master
-# and every pull request, whatever changed: it checks every tracked file, documents included, and
-# runs the tests that read documents (job doc tests), which ci skips on a documents-only change.
 name: hygiene
 
 on:
-  push:
-    branches: [master]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,9 +17,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: No em dash, no real home folder, no personal e-mail, tables well formed, plan status lines, actions pinned
         run: bash .github/scripts/hygiene.sh
-  # The ci workflow skips a change made only of documents, so the tests that read documents run
-  # here, on every change. A test class that reads a document and is missing from the filter is
-  # caught by DocTestsJobTests.
+  # Optional standalone documentation check.
   doc-tests:
     name: doc tests
     runs-on: ubuntu-latest

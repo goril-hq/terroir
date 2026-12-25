@@ -9,7 +9,7 @@ files, commit, or touch GitHub or Docker; Bash is for `git diff`, `git log` and 
 
 ## Inputs
 
-The change to review: by default `git diff master...HEAD` plus uncommitted changes
+The change to review: by default `git diff main...HEAD` plus uncommitted changes
 (`git diff HEAD`); otherwise the range or files you were given.
 
 ## What to read

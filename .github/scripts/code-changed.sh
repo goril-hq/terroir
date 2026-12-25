@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Does a change touch anything ci tests? The ci workflow's first job pipes the changed files into
-# this script and skips the steps of its other jobs, not the jobs, when the answer is no: a job
-# skipped by a path filter or a job condition never reports its check, and a required check that
-# never reports blocks the merge (docs/development.md, Pull requests into a protected master).
+# Classify source changes for local tools.
 #
 #   git diff --name-only <base>...<head> | code-changed.sh
 #   code-changed.sh <file of paths>

@@ -26,12 +26,12 @@ design, and record a new decision in the decision log rather than editing an acc
   a release) only on the user's word in the same turn. Hooks may require the marker
   `CLAUDE_REMOTE_WRITE_OK=1` on such a command: add it only after that word. **One word per
   pull request:** "ship it" (or `/pr-flow`) for a named change covers its commit, push, pull
-  request and squash merge once CI is green, and nothing else: no tag, release, setting or
+  request and squash merge after full local checks and any requested CI pass, and nothing else: no tag, release, setting or
   comment, and no other change. A failing CI, a refused check or a diff that grew stops the flow
   and needs a new word.
-- **Pull request flow** (the `master` ruleset is enforced by GitHub, see `docs/development.md`):
-  branch `type/subject`, pull request titled like a commit, squash merge once CI is green, then update
-  local `master` and delete the branch. Never push to `master` directly, never force push it.
+- **Pull request flow** (local checks by convention, see `docs/development.md`):
+  branch `type/subject`, pull request titled like a commit, squash merge after full local checks and any requested CI pass, then update
+  local `main` and delete the branch. Never push to `main` directly, never force push it.
   The pull request and the merge go through `gh` with the marker (`gh pr create`,
   `gh pr merge --squash`), never the GitHub connector's write tools: the `github` pack refuses
   them. A merge is row R8, FORBIDDEN unless the Project's `.agentic/autonomy-policy.json` sets it

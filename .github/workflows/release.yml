@@ -6,19 +6,19 @@
 #     SHA-256 sums. The release waits for the Linux and Windows binaries only: the macOS ones
 #     (untested) are attached afterwards, when GitHub's macOS runners have built both, and a
 #     release stays without them when those runners never start (decision log, 2026-12-10).
-# A pull request that changes this workflow or the Dockerfile runs it as a dry run, building and
-# smoke-testing without pushing or releasing anything: a Dockerfile change builds the image only,
-# a change to this workflow builds everything (the native binaries include two macOS runners).
+# Manual dispatch is a dry run. Native builds are opt-in for dry runs.
 # A tag waits for a green `ci` on the tagged commit (job `gate`).
 name: release
 
 on:
   push:
     tags: ["v*.*.*"]
-  pull_request:
-    paths:
-      - .github/workflows/release.yml
-      - Dockerfile
+  workflow_dispatch:
+    inputs:
+      natives:
+        description: Include native builds (also starts macOS runners)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,7 +32,7 @@ env:
 
 jobs:
   # A release publishes only a commit whose ci run is green (docs/development.md, Releases). Skipped
-  # on a pull request: a dry run publishes nothing. image, native and native-macos need it with
+  # on manual dispatch: a dry run publishes nothing. image, native and native-macos need it with
   # !cancelled() (not always(): a cancelled tag run must publish nothing), so that a skipped gate does
   # not skip them, and then test the results themselves;
   # release and release-macos keep the plain needs, so a failed gate stops them.
@@ -63,14 +63,8 @@ jobs:
       - id: scope
         name: What the run builds
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          natives=true
-          if [ "$PUBLISH" != true ]; then
-            git fetch --quiet --depth=1 origin "$BASE"
-            git diff --name-only "$BASE" HEAD | grep -qx .github/workflows/release.yml || natives=false
-          fi
-          echo "natives=$natives" | tee -a "$GITHUB_OUTPUT"
+          NATIVES: ${{ github.event_name == 'push' || inputs.natives }}
+        run: echo "natives=$NATIVES" >> "$GITHUB_OUTPUT"
       - id: v
         name: The tag matches the project version
         run: |
