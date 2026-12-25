@@ -198,8 +198,8 @@ Each push to `master` and each pull request runs every workflow below; what a ch
   `.github/scripts/code-changed.sh` whether any needs ci. When the change holds only documents
   (`*.md` at the root, `docs/`, the templates' `.md`), GitHub settings (Dependabot, release
   categories, rulesets) or the Claude Code tooling (`.claude/`, `.mcp.json`), the jobs below
-  still start but skip every step and pass: a job skipped as a whole, or a workflow skipped by a
-  path filter, never reports its check, and a required check that never reports blocks the merge.
+  skip runner allocation on push to master. On pull requests each job still starts and skips
+  its steps to preserve existing check names. Hygiene and document tests always run.
   A manual run, or a base commit the checkout does not hold, runs everything.
   - **test** on Windows and Linux: the full suite without the `Category=Timing` tests, then the native AOT build and a smoke run of
     the binary. On Linux the path-based tests see Windows host paths through a path map, as the

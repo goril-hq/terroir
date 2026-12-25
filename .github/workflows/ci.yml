@@ -1,6 +1,6 @@
 # Continuous integration (docs/development.md). The full test suite and the native AOT build on
 # Windows and Linux, and the container image, on every push to master and every pull request. A
-# change made only of documents or GitHub settings runs the jobs but skips their steps (job changes,
+# change made only of documents or GitHub settings skips jobs on push and skips their steps on PRs (job changes,
 # .github/scripts/code-changed.sh), so each job still reports its check: a required check skipped by
 # a path filter never reports and blocks the merge (decision log, 2026-12-18). hygiene.yml checks
 # documents and runs the tests that read them (job doc tests). Tests that assert elapsed time
@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   # What the change touches: "code=false" when it holds only documents or settings, and the other
-  # jobs then skip their steps. A manual run, or a base the checkout does not hold, runs everything.
+  # jobs skip runners on push and steps on PRs. A manual run, or a base the checkout does not hold, runs everything.
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -54,6 +54,7 @@ jobs:
   test:
     name: test (${{ matrix.os }})
     needs: changes
+    if: github.event_name != 'push' || needs.changes.outputs.code != 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -112,6 +113,7 @@ jobs:
   timing:
     name: timing (${{ matrix.os }})
     needs: changes
+    if: github.event_name != 'push' || needs.changes.outputs.code != 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -145,6 +147,7 @@ jobs:
   service-install:
     name: service install (${{ matrix.os }})
     needs: changes
+    if: github.event_name != 'push' || needs.changes.outputs.code != 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -346,6 +349,7 @@ jobs:
 
   image:
     needs: changes
+    if: github.event_name != 'push' || needs.changes.outputs.code != 'false'
     runs-on: ubuntu-latest
     env:
       CODE: ${{ needs.changes.outputs.code }}
