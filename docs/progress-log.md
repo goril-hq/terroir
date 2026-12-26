@@ -1347,3 +1347,15 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     fourth, a timing test on Linux, met the 200 ms limit of one pattern once; the same test passes on the
     development PC at 100 ms, with the same margin before the rename and before the project-scope slice.
     The second run (on `e1149d3`) was green on every job. **Not run yet:** the macOS script on a Mac.
+
+- **v0.4.0** (2026-12-26, branch `chore/release-v0.4.0`): the first version named terroir. It holds the
+  leak detector on the secret store #21, the Project of a call found from every target and
+  `restricted_actions` #25, the rename with its migration #27, and the repository and CI changes since
+  v0.3.1. Gate (`tools/replay/gate.mjs`, the published v0.3.1 binary checked against its SHA256SUMS, a
+  fresh extraction of the first Project's main folder): 74,628 calls in 286 sessions from 2026-09-14 to
+  2026-12-17. New refusals 17, all `core.claims` asks in one session, a resumed copy of an earlier one: the
+  Project of a call is now found from its files, so a claim asks as it does inside the Project (#25). None
+  is new with the rename. Questions 13.47 per session (v0.3.1 13.41), p50 4 ms, p90 11, p99 28, max 235, no
+  deadline refusal. Formally a fail on two criteria, accepted with #25. Every session of this extraction is
+  in the larger one of 2026-12-19 (81,844 calls, 311 sessions) that the rename was replayed on; the rules
+  have not changed since.

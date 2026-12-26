@@ -4,7 +4,7 @@ What changes for me in each version, newest first. The release workflow publishe
 a version as its release notes, so each release needs its section here before it is tagged
 (`docs/development.md`, Releases).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-26
 
 **The product is now named `terroir`; up to v0.3.x it was `apdlc`. Every name changes and no alias is
 kept.** Follow "Upgrade" below, in order. The upgrade script does not cover this step: a migrate
