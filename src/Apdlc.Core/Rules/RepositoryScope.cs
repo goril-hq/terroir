@@ -1,6 +1,5 @@
 using System.Text.RegularExpressions;
 using Apdlc.Core.Hooks;
-using Apdlc.Core.Platform;
 using Apdlc.Core.Projects;
 using Apdlc.Core.Shell;
 
@@ -357,33 +356,16 @@ public static class RepositoryScope
             {
                 config = Path.Combine(git, "config");
             }
-            else if (File.Exists(git) && Regex.Match(File.ReadAllText(git), @"(?m)^gitdir:\s*(.+?)\s*$") is { Success: true } g)
+            else if (File.Exists(git) && WorktreeLink.Read(HostPath.Join(top, ".git"), top, p => context.Paths.Resolve(p, null)) is { } link)
             {
-                // The gitdir and the commondir are file content: a network or device path in either
-                // is never opened (the remotes are then unknown), and both go through the resolver.
-                var gitdir = NetworkPath.Is(g.Groups[1].Value) ? null : HostPath.Normalise(g.Groups[1].Value, top);
-                var local = gitdir is null ? null : context.Paths.Resolve(gitdir, null);
-                if (local is null)
+                // A linked worktree: the remotes are in the common folder's config (unknown when it
+                // is on a network or device path, which WorktreeLink never opens).
+                if (context.Paths.Resolve(link.CommonDir, null) is not { } commonLocal)
                 {
                     return null;
                 }
 
-                var common = Path.Combine(local, "commondir");
-                if (File.Exists(common))
-                {
-                    var text = File.ReadAllText(common).Trim();
-                    var commonHost = NetworkPath.Is(text) ? null : HostPath.Normalise(text, gitdir);
-                    if (commonHost is null || context.Paths.Resolve(commonHost, null) is not { } commonLocal)
-                    {
-                        return null;
-                    }
-
-                    config = Path.Combine(commonLocal, "config");
-                }
-                else
-                {
-                    config = Path.Combine(local, "config");
-                }
+                config = Path.Combine(commonLocal, "config");
             }
             else
             {

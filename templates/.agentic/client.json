@@ -7,7 +7,7 @@
     "id": ""                   // short identifier; the same in each Project's project.json "client"
   },
 
-  "ai_policy": {               // K01; until answered, nothing beyond the operator's declared setup
+  "ai_policy": {               // K01; until answered, nothing beyond the operator's declared setup // reserved: I2
     "ref": "",                 // path, inside the Project, of the client's policy document
     "providers": [],           // narrows the operator's approved list (I01); empty: the operator's list
     "connectors": "forbidden", // MCP servers and connectors: forbidden | with-consent | listed
@@ -16,28 +16,29 @@
     "data_to_model": ""        // what client data may reach a model, as the policy states it
   },
 
-  "approval_granularity": "per-write",   // K02: plan | per-write; per-write until the user confirms
+  "approval_granularity": "per-write",   // K02: plan | per-write; per-write until the user confirms // reserved: I2
                                          // that a plan approval meets this client's policy
 
-  "language": {                // K03: rules for client-facing text
+  "language": {                // K03: rules for client-facing text // reserved: I2
     "client_facing": "",       // e.g. "fr"
     "internal": "en",
     "notes": ""                // terms kept untranslated, tone, and other conventions
   },
 
-  "approvers": [],             // K04: empty means the operator only (H05)
+  "approvers": [],             // K04: empty means the operator only (H05) // reserved: I2
 
-  "background_mode": false,    // K05: needs J01 confirmed and admission in force as well (§7.1)
+  "background_mode": false,    // K05: needs J01 confirmed and admission in force as well (§7.1) // reserved: I7
 
-  "constraints": {             // A06, B08, D06: what must never be violated
+  "constraints": {             // A06, B08, D06: what must never be violated // reserved: I2
     "business": [],            // A06; also sets the materiality threshold (§1.1)
     "hosting_and_network": [], // B08
     "data_protection": ""      // D06: privacy, retention, residency of stored knowledge and evidence
   },
 
-  "success": "",               // A07: what a successful outcome of the system is for this client
+  "success": "",               // A07: what a successful outcome of the system is for this client // reserved: I5
 
-  "sources": "targeted",       // E01: targeted | listed | broad, as the AI policy allows
+  "sources": "targeted",       // E01: targeted | listed | broad, as the AI policy allows // reserved: I6
 
-  "restricted_actions": []     // G07: extensions of R11 for every Project of this client
+  "restricted_actions": []     // G07: extensions of R11 for every Project of this client, added to each Project's
+                               // own list; the names autonomy-policy.json lists (an unknown name refuses every change)
 }

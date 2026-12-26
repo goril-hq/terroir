@@ -1238,3 +1238,61 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   equivalent and left. **Counts:** vectors 4783 (core 4031, 7 new: `secret-leak.json` 31,
   `self-protection-service.json` 378), packs unchanged. `dotnet test --configuration Release
   --artifacts-path artifacts`: 1893 tests, 1882 passed, 11 skipped.
+
+- **Audit P1 Task 2, the Project of a call from every target** (2026-12-19, branch
+  `fix/project-scope`, SEC-A04, D3 narrow reading): `ProjectResolver` finds the Project from the
+  cwd, each `git -C` directory (`GitCall.Directory`, several composed as git does, read from the word
+  as the shell passes it; `GitCall.DirectoryUnreadable` for a `$`, a backtick or `(`) and the file of
+  an edit tool; a target in a linked worktree takes its main checkout's Project. The worktree reader
+  is one helper (`WorktreeLink`) for the resolver, `RepositoryScope` and `GitRunConfig`. New rule
+  `core.project-scope`, after `core.project-access`: a changing call that touches two Projects, or a
+  target under a registered root without its configuration, is refused; reads pass. The write-once,
+  commit-forbidden and card-reference rules read a worktree path at its place in the main checkout.
+  `Service.ReadProjectIds` no longer gives a registered root the id of a Project above it.
+  **Counts:** vectors 4802 (core 4050, 19 new: `project-scope.json`), packs unchanged.
+  `dotnet test --configuration Release`: 1932 tests, 1921 passed, 11 skipped. **Review fix:** a
+  `-C` directory built at run time gets its own reason (write the directory literally), not the
+  missing-configuration one, and a parenthesis in a quoted path is read as text (ps-020); vectors
+  4803 (core 4051).
+
+- **Audit P1 Task 3, R11 reads `restricted_actions`** (2026-12-19, branch `fix/project-scope`,
+  SPEC-01, SPEC-03, D2): `RestrictedActions` joins the lists of `autonomy-policy.json` and
+  `client.json` (cached by file stamp); `MatrixRows.Level` holds a listed row at APPROVAL at most,
+  never lower. An unknown name or a list that cannot be read makes the policy unreadable and
+  `core.project-access` refuses changing calls (ruling R-PF6). `apdlc doctor` reports unknown names,
+  names no call shows (one WARN per Project) and differing `client.json` copies of one client. Every
+  template key is read or marked `// reserved: I<n>` (`TemplateKeysTests`). **Counts:** vectors
+  4847 (core 4095, 44 new: `restricted-extensions.json`), packs unchanged. `dotnet test
+  --configuration Release`: 1956 tests, 1945 passed, 11 skipped, 0 failed. **Mutations:** run at
+  pull request level, recorded later.
+
+- **Audit P1, final review fixes of the project-scope branch** (2026-12-19, branch
+  `fix/project-scope`): the empty value of a git global option that takes one (`git -C "" push`,
+  `git -C '' commit`, also `-c`, `--git-dir`, `--work-tree`) is that option's, never the verb; the
+  guard took `origin` or `x` for the verb, so the push and the commit passed, on master too.
+  `ProjectResolver.ProjectRelative` tries the linked worktree first, so a worktree inside the
+  Project root (`repos/example/.worktrees/x`) is read at its place in the main checkout. The
+  resolver applies the unreadable-root and root's-own-Project checks to a worktree's main checkout
+  as well. The `core.project-access` reason names both files and every cause; doctor's line on
+  differing `client.json` copies no longer names the client. **Counts:** vectors 4862 (core 4110,
+  15 new: `hardening.json` 38, `autonomy-levels.json` 53, `project-scope.json` 25,
+  `restricted-extensions.json` 50), packs unchanged. `dotnet test --configuration Release`: 1972
+  tests, 1961 passed, 11 skipped, 0 failed. **Mutations, pull request level** (base `6fcc9b6`,
+  `dotnet test --filter "Category!=Timing"` each): the branch's first run, 26 run, 21 caught, 5
+  survived; this wave kills M8 and M9 (ps-022, ps-023, the dedupe key of the nested-quote re-read),
+  M12 (ps-024, a `$` in single quotes) and M26 (a locked `autonomy-policy.json` is read again on the
+  next call); M22 is equivalent (every caller passes a part for R7). On the lines this wave
+  changed, 12 run (F1 to F9, and M8, M9, M12 again), 12 caught: F2 (the option prefix never ends)
+  and F6 (a worktree's main checkout read only when its folder has no Project) survived the first
+  pass and are caught by two tests added for them.
+  **Gate** (`tools/replay/gate.mjs`, the published v0.3.1 binary checked against its
+  SHA256SUMS, against this branch): replay of 81,844 calls (311 sessions, packs
+  `azure-devops,tfvc`, enforce): v0.3.1 allow 75163, deny 2765, ask 3916; this branch allow 75129,
+  deny 2765, ask 3950. New refusals 34, questions 12.70 per session (v0.3.1 12.59), p99 34 ms; no
+  `core.deadline` refusal. The criteria fail on the 34 asks. All 34 are `core.claims` asks in one
+  session: a resumed copy of an earlier session (new session id, its working folder outside every
+  Project) writing files of a Project checkout that its predecessor had claimed. v0.3.1 judged
+  those calls by the core rules only, because the working folder lay outside every Project; the
+  Project is now found from the file targets (SEC-A04), so the claim asks as it already does for a
+  resumed session working inside the Project. Classified as the expected effect of this change,
+  not a false block; no fix.

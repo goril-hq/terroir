@@ -6,8 +6,37 @@ a version as its release notes, so each release needs its section here before it
 
 ## [Unreleased]
 
+**Before installing, run `apdlc doctor`: a `restricted_actions` name outside the vocabulary, a
+`restricted_actions` that is not a list of names, or an `autonomy-policy.json` or `client.json` that
+is not valid JSON now refuses every changing call in that Project.** A registered root without its
+own `.agentic/project.json` no longer takes the id of the Project above it: doctor reports it as an
+ERROR, `apdlc kill` and `revoke` cannot name it, and `core.project-scope` refuses every changing call
+under it until it has its own `project.json`.
+The vocabulary is in the template `templates/.agentic/autonomy-policy.json` (the comment above
+`restricted_actions`) and in `docs/security-and-autonomy.md` (R11).
+
+### Added
+
+- **A Project's `restricted_actions` hold matrix rows** (audit SPEC-01): the lists in
+  `autonomy-policy.json` and `client.json` add to R11. `push` and `pull_request` hold R7 push,
+  `local_commit` R7 local, `history_rewrite` both, `board_write` R2 and R3, `check_in` and
+  `merge` R8, `deploy` R9 and R10: a held row is at APPROVAL at most, never lower than the matrix
+  says. `apdlc doctor` reports an unknown name (ERROR), the names no call shows yet (one WARN per
+  Project), and `client.json` copies of one client that differ between Projects (ERROR).
+- **The templates say what is read** (audit SPEC-03): each key the guard does not read yet carries
+  `// reserved: I<n>`, the increment that will read it.
+
 ### Fixed
 
+- **The Project of a call is found from every target** (audit SEC-A04): the cwd, a linked
+  worktree's main checkout, `git -C` directories and the files of edit tools. A commit or a
+  write-once file reached through a worktree in a temp folder is judged by its Project's rules. A
+  changing call that touches two Projects, or a registered Project whose configuration cannot be
+  read, or a `-C` directory built at run time under a registered root, is refused; reads pass.
+- **An empty `git -C ""` no longer hides the verb**: git stays in the working directory, and the
+  guard took the verb for the directory, so `git -C "" push` passed and `git -C '' commit` was not
+  held by R7. An empty value of a git option that takes one (`-C`, `-c`, `--git-dir`,
+  `--work-tree` and the others) is now read as that option's.
 - **The leak detector reads the secret store**, so it works on a service install (audit CTRL-01):
   it reports a registered secret found in a tool's input or output, by name, never by value.
   User-scope variables are no longer read: **an install that relied on them now watches nothing

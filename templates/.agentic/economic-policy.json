@@ -4,9 +4,9 @@
 // system.db); a Project's limits here only narrow them (J04). value_unit, shadow prices, the value
 // ratio and the priority classes serve Annex A only (A.4), for a Project that enables discovery.
 {
-  "value_unit": "EUR",         // Annex A (A.4), default: budget currency
+  "value_unit": "EUR",         // Annex A (A.4), default: budget currency // reserved: I8
 
-  "providers": [               // J01, I01: approved providers and models only
+  "providers": [               // J01, I01: approved providers and models only // reserved: I3
     {
       "id": "",
       "billing_model": "",     // subscription | subscription-quota | metered | enterprise
@@ -40,12 +40,12 @@
     }
   ],
 
-  "budget": {                  // J02
+  "budget": {                  // J02 // reserved: I3
     "max_per_period": null,
     "currency": "EUR"
   },
 
-  "limits": {                  // J04, null = not set
+  "limits": {                  // J04, null = not set // reserved: I3
     "daily": null,
     "weekly": null,
     "per_task": null,
@@ -57,19 +57,19 @@
     "max_concurrent_paid_operations": null
   },
 
-  "admission": {
+  "admission": {   // reserved: I3
     "estimate_contingency_pct": 50,         // ECON-07
     "capacity_check_interval_minutes": 60,  // §9.5
     "record_only_days": 7                   // ADR 0007: calibrate estimates before enforcing
   },
 
-  "constrained_state": {       // §9.4 (p6 frequency and min value ratio: Annex A)
+  "constrained_state": {       // §9.4 (p6 frequency and min value ratio: Annex A) // reserved: I3
     "p6_frequency_factor": 0.25,
     "concurrency_factor": 0.5,
     "min_value_ratio": 2.0
   },
 
-  "priority_classes": {        // Annex A (A.4); P1 and P2 are the essential operations of §3 (J06)
+  "priority_classes": {        // Annex A (A.4); P1 and P2 are the essential operations of §3 (J06) // reserved: I8
     "P1": { "name": "security-incidents-and-critical-failures", "reserve_eligible": true },
     "P2": { "name": "workflow-recovery-and-essential-checks", "reserve_eligible": true },
     "P3": { "name": "high-impact-defects-and-reliability", "reserve_eligible": false },

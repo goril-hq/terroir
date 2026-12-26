@@ -67,6 +67,8 @@ cover() {
       add KillSwitchTests RouteTierTests ;;
     src/Apdlc.Core/Rules/ProjectAccessRule.cs)
       add ProjectAccessTests ShellNestingTests ;;
+    src/Apdlc.Core/Rules/ProjectScopeRule.cs)
+      add ProjectResolverTests ProjectAccessTests ;;
     src/Apdlc.Core/Rules/SelfProtectionRule.cs | src/Apdlc.Core/Rules/GuardPaths.cs | src/Apdlc.Core/Rules/GitRunConfig.cs)
       add GuardPathsTests ;;
     src/Apdlc.Core/Rules/GuardShellTargets.cs)
@@ -78,7 +80,7 @@ cover() {
     src/Apdlc.Core/Shell/RemoteWriteAnalyzer.cs | src/Apdlc.Core/Shell/HttpCallAnalysis.cs | src/Apdlc.Core/Shell/PosixProgramLeaves.cs)
       add AnalyzerTimeoutTests HereStringWriteTests ReplaceEachTests RemoteWritesVectorTests ;;
     src/Apdlc.Core/Shell/GitCallAnalysis.cs | src/Apdlc.Core/Shell/ShellParser.cs | src/Apdlc.Core/Shell/ShellWrites.cs | src/Apdlc.Core/Shell/CommitAnalysis.cs)
-      add JoinContinuationsTests ShellNestingTests RemoteWritesVectorTests GuardPathsTests VectorRuleTests ;;
+      add JoinContinuationsTests ShellNestingTests RemoteWritesVectorTests GuardPathsTests VectorRuleTests ProjectResolverTests ;;
     src/Apdlc.Core/Shell/ShellNesting.cs)
       add ShellNestingTests ;;
     src/Apdlc.Core/Platform/PathMap.cs | src/Apdlc.Core/Platform/NetworkPath.cs)

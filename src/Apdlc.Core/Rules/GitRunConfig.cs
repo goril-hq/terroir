@@ -680,14 +680,7 @@ internal static class GitRunConfig
 
                 if (File.Exists(local))
                 {
-                    var gitdir = Regex.Match(ReadText(dotGit, Resolve) ?? "", @"^gitdir:\s*(.+?)\s*$", RegexOptions.Multiline);
-                    if (!gitdir.Success || HostPath.Normalise(gitdir.Groups[1].Value, dir) is not { } gd)
-                    {
-                        return [];
-                    }
-
-                    var common = ReadText(HostPath.Join(gd, "commondir"), Resolve)?.Trim() is { Length: > 0 } c ? HostPath.Normalise(c, gd) ?? gd : gd;
-                    return IncludedFiles(HostPath.Join(common, "config"), Resolve);
+                    return WorktreeLink.Read(dotGit, dir, Resolve) is { } link ? IncludedFiles(HostPath.Join(link.CommonDir, "config"), Resolve) : [];
                 }
             }
         }

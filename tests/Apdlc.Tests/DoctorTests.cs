@@ -263,6 +263,83 @@ public sealed class DoctorTests : IAsyncLifetime
         Assert.Equal(2, output.Split('\n').Count(l => l.StartsWith("projects", StringComparison.Ordinal)));
     }
 
+    [Fact]
+    public void A_registered_root_without_its_own_project_json_takes_no_id_from_above()
+    {
+        // A root registered below a Project: the id above it is not that root's, so kill and revoke
+        // cannot name it (the Project resolver refuses its changing calls the same way).
+        var parent = _dir.Write("parent/.agentic/project.json", "{ \"project\": { \"id\": \"example\" } }");
+        var nested = Directory.CreateDirectory(Path.Combine(_dir.Path, "parent", "nested")).FullName;
+        var paths = new Apdlc.Core.Hooks.DefaultPathResolver(PathMap.Parse(null), OperatingSystem.IsWindows() ? HostOs.Windows : HostOs.Linux);
+        var locator = new Apdlc.Core.Projects.ProjectLocator(paths);
+        var parentRoot = Path.GetDirectoryName(Path.GetDirectoryName(parent))!;
+
+        Assert.Equal(["ERROR a registered Project has no project.id: kill and revoke cannot name it"], Apdlc.Cli.Doctor.ProjectFindings([nested], paths));
+        Assert.Empty(Apdlc.Cli.Doctor.ProjectFindings([parentRoot], paths));
+    }
+
+    private const string ClientA = "{ \"client\": { \"id\": \"example\" }, \"restricted_actions\": [] }\n";
+    private const string ClientB = "{ \"client\": { \"id\": \"example\" }, \"restricted_actions\": [\"push\"] }\n";
+
+    [Fact]
+    public void Client_copies_must_match()
+    {
+        var differ = Apdlc.Cli.Doctor.ConfigurationFindings([new("one", ClientA, null), new("two", ClientB, null), new("three", ClientA, null)]);
+        var same = Apdlc.Cli.Doctor.ConfigurationFindings([new("one", ClientA, null), new("two", ClientA, null)]);
+        var otherClient = Apdlc.Cli.Doctor.ConfigurationFindings([new("one", ClientA, null), new("two", ClientB.Replace("example", "other"), null)]);
+
+        Assert.Equal(["ERROR the client.json copies of one client differ (3 Projects)"], differ);
+        Assert.Empty(same);
+        Assert.Empty(otherClient);
+        // Bytes, not meaning: a copy that only differs by its line ending differs.
+        Assert.Single(Apdlc.Cli.Doctor.ConfigurationFindings([new("one", ClientA, null), new("two", ClientA.Replace("\n", "\r\n"), null)]));
+    }
+
+    [Fact]
+    public void Unknown_restricted_name_is_an_error()
+    {
+        var findings = Apdlc.Cli.Doctor.ConfigurationFindings([new("one", null, "{ \"restricted_actions\": [\"push\", \"pushes\"] }")]);
+
+        Assert.Equal(["ERROR restricted_actions: unknown name \"pushes\""], findings);
+        Assert.StartsWith("ERROR restricted_actions: client.json cannot be read",
+            Assert.Single(Apdlc.Cli.Doctor.ConfigurationFindings([new("one", "{ not json", null)])));
+    }
+
+    [Fact]
+    public void Not_recognisable_names_are_a_warning()
+    {
+        // One line per Project, whatever the number of names.
+        var findings = Apdlc.Cli.Doctor.ConfigurationFindings([
+            new("one", "{ \"restricted_actions\": [\"runtime_start\"] }", "{ \"restricted_actions\": [\"security_policy_change\", \"payment_or_pricing_rule_change\", \"message\"] }"),
+            new("two", null, "{ \"restricted_actions\": [\"push\", \"destructive_data_migration\"] }"),
+        ]);
+
+        var line = Assert.Single(findings);
+        Assert.StartsWith("WARN restricted_actions: ", line);
+        Assert.Contains("payment_or_pricing_rule_change, message, runtime_start", line);
+        Assert.DoesNotContain("security_policy_change", line);
+    }
+
+    [Fact]
+    public void Doctor_reads_the_restricted_actions_of_each_registered_Project()
+    {
+        _dir.Write("one/.agentic/project.json", "{ \"project\": { \"id\": \"one\" } }");
+        _dir.Write("one/.agentic/autonomy-policy.json", "{ \"restricted_actions\": [\"pushes\", \"message\"] }");
+        _dir.Write("one/.agentic/client.json", ClientA);
+        _dir.Write("two/.agentic/project.json", "{ \"project\": { \"id\": \"two\" } }");
+        _dir.Write("two/.agentic/client.json", ClientB);
+        var config = _dir.Write("config/service.json", $"{{ \"projects\": [{Json(Path.Combine(_dir.Path, "one"))}, {Json(Path.Combine(_dir.Path, "two"))}] }}");
+        var host = Host(extra: new() { [Program.ServiceConfigVariable] = config, ["APDLC_SOCKET"] = Path.Combine(_socketDir, "none.sock") });
+
+        var (code, output) = Doctor(host);
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("projects   ERROR restricted_actions: unknown name \"pushes\"", output);
+        Assert.Contains("projects   ERROR the client.json copies of one client differ (2 Projects)", output);
+        Assert.Contains("projects   WARN restricted_actions: ", output);
+        Assert.DoesNotContain(Path.Combine(_dir.Path, "one"), output);
+    }
+
     private static string Json(string path) => System.Text.Json.JsonSerializer.Serialize(path);
 
     [Fact]

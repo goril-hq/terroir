@@ -57,6 +57,12 @@ internal sealed record UacSetting(int? EnableLua, int? ConsentPromptBehaviorAdmi
 internal sealed record SocketAccess(UnixFileMode? Mode, IReadOnlyList<string> OpenTo);
 
 /// <summary>
+/// One registered Project as doctor reads it: its root and the text of the <c>.agentic/</c> files
+/// that hold a <c>restricted_actions</c> list (null when absent or not readable as the user).
+/// </summary>
+internal sealed record RegisteredProject(string Root, string? ClientJson, string? AutonomyJson);
+
+/// <summary>
 /// <c>apdlc doctor</c> (design 6 and 2a): which install answers and over what, that it is apdlc, one
 /// install only, browser requests refused on TCP, the port outside Windows' excluded ranges, and on
 /// a service install the socket's permissions, the service's read access, the install's folders out
@@ -128,10 +134,16 @@ internal static class Doctor
             try
             {
                 var settings = ServiceSettings.Load(ServiceClient.ConfigFile(host) ?? "");
-                var locator = new ProjectLocator(new DefaultPathResolver(PathMap.FromEnvironment(host), host.Os));
-                foreach (var finding in ProjectFindings(settings.Projects, locator))
+                foreach (var finding in ProjectFindings(settings.Projects, new DefaultPathResolver(PathMap.FromEnvironment(host), host.Os)))
                 {
-                    Error("projects", finding);
+                    if (finding.StartsWith("ERROR ", StringComparison.Ordinal))
+                    {
+                        Error("projects", finding["ERROR ".Length..]);
+                    }
+                    else
+                    {
+                        Line("projects", finding);
+                    }
                 }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or InvalidOperationException)
@@ -405,16 +417,88 @@ internal static class Doctor
     }
 
     /// <summary>
-    /// A registered Project that <c>kill</c> and <c>revoke</c> cannot name: no <c>project.id</c>, or a
-    /// <c>project.json</c> that cannot be read. One line each, never the path (doctor may be run by a session).
+    /// What is wrong with the registered Projects, read as the user: a Project that <c>kill</c> and
+    /// <c>revoke</c> cannot name (no <c>project.id</c>, or a <c>project.json</c> that cannot be read),
+    /// then <see cref="ConfigurationFindings"/> on each root's <c>.agentic/</c> files. Each line starts
+    /// with its level and never names a path (doctor may be run by a session).
     /// </summary>
-    internal static IReadOnlyList<string> ProjectFindings(IEnumerable<string> roots, ProjectLocator locator) =>
-        Service.ReadProjectIds(roots, locator)
+    internal static IReadOnlyList<string> ProjectFindings(IEnumerable<string> roots, IPathResolver paths)
+    {
+        var list = roots.ToList();
+        var findings = Service.ReadProjectIds(list, new ProjectLocator(paths))
             .Where(p => p.Id is null)
             .Select(p => p.Unreadable
-                ? "a registered Project's project.json cannot be read: kill and revoke cannot name it"
-                : "a registered Project has no project.id: kill and revoke cannot name it")
+                ? "ERROR a registered Project's project.json cannot be read: kill and revoke cannot name it"
+                : "ERROR a registered Project has no project.id: kill and revoke cannot name it")
             .ToList();
+
+        string? Text(string root, string relative)
+        {
+            try
+            {
+                return paths.Resolve(HostPath.Join(root, relative), null) is { } local && File.Exists(local) ? File.ReadAllText(local) : null;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Reported by the access lines: the service, not the user, must read it.
+                return null;
+            }
+        }
+
+        findings.AddRange(ConfigurationFindings(list
+            .Select(r => new RegisteredProject(r, Text(r, RestrictedActions.ClientRelativePath), Text(r, AutonomyPolicy.RelativePath)))
+            .ToList()));
+        return findings;
+    }
+
+    /// <summary>
+    /// The registered Projects' configuration, from the files' text (null: no file): the copies of
+    /// one client's <c>client.json</c> differ (compared by SHA-256 of the bytes, per <c>client.id</c>);
+    /// a <c>restricted_actions</c> name the guard does not know, or a list that cannot be read (an
+    /// ERROR: core.project-access refuses every change in that Project); names no call shows yet (one
+    /// WARN per Project).
+    /// </summary>
+    internal static IReadOnlyList<string> ConfigurationFindings(IReadOnlyList<RegisteredProject> projects)
+    {
+        var findings = new List<string>();
+        foreach (var group in projects
+            .Where(p => p.ClientJson is not null && ClientId(p.ClientJson) is { Length: > 0 })
+            .GroupBy(p => ClientId(p.ClientJson!)!, StringComparer.Ordinal))
+        {
+            var copies = group.Select(p => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(p.ClientJson!)))).Distinct().Count();
+            if (copies > 1)
+            {
+                findings.Add($"ERROR the client.json copies of one client differ ({group.Count()} Projects)");
+            }
+        }
+
+        foreach (var project in projects)
+        {
+            var set = RestrictedActions.Parse(project.AutonomyJson, project.ClientJson);
+            findings.AddRange(set.Unreadable.Select(f => $"ERROR restricted_actions: {f} cannot be read (not JSON, or restricted_actions is not a list of names): the guard refuses every change in that Project"));
+            findings.AddRange(set.Unknown.Select(n => $"ERROR restricted_actions: unknown name \"{n}\""));
+            if (set.NotEnforced.Count > 0)
+            {
+                findings.Add($"WARN restricted_actions: no call shows these actions yet, so the guard does not hold them: {string.Join(", ", set.NotEnforced)}");
+            }
+        }
+
+        return findings;
+    }
+
+    private static string? ClientId(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("client", out var c) &&
+                c.ValueKind == JsonValueKind.Object && c.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString() : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>
     /// What doctor says of the secret store's count, as /health reports it (D4: one machine-wide

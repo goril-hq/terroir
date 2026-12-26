@@ -1,0 +1,414 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "project-scope",
+  "layer": "core",
+  "source": "written 2026-12-19 for SEC-A04 (the Project of a call from every target: the cwd, a linked worktree's main checkout, git -C, file targets; D3 narrow reading); generic names; registered roots {fixture-root}/proj and {fixture-root}/bare through GuardVectorTests.FileRegistered",
+  "fixtures": [
+    {
+      "path": "proj/.agentic/project.json",
+      "content": "{\n  \"project\": {\n    \"id\": \"example\"\n  },\n  \"packs\": [],\n  \"rules\": {\n    \"commit_forbidden\": [\n      {\n        \"repositories\": \"^repos/example$\",\n        \"files\": [\n          \"src/Mock.cs\"\n        ],\n        \"pattern\": \"const\\\\s+bool\\\\s+(USE_MOCK\\\\w*)\\\\s*=\\\\s*true\",\n        \"reason\": \"A mock that reaches a build silently fakes a real signal.\"\n      }\n    ],\n    \"write_once\": [\n      \"^repos/example/sheets/[^/]+\\\\.md$\"\n    ]\n  }\n}\n"
+    },
+    {
+      "path": "proj/repos/example/.git/HEAD",
+      "content": "ref: refs/heads/main\n"
+    },
+    {
+      "path": "proj/repos/example/.git/worktrees/wt/commondir",
+      "content": "../..\n"
+    },
+    {
+      "path": "proj/repos/example/.git/worktrees/wt/gitdir",
+      "content": "{fixture-root}/wt/.git\n"
+    },
+    {
+      "path": "proj/repos/example/src/Mock.cs",
+      "content": "class Mock {\n    public const bool USE_MOCK_DOOR = false;\n}\n"
+    },
+    {
+      "path": "wt/.git",
+      "content": "gitdir: {fixture-root}/proj/repos/example/.git/worktrees/wt\n"
+    },
+    {
+      "path": "wt/src/Mock.cs",
+      "content": "class Mock {\n    public const bool USE_MOCK_DOOR = true;\n}\n"
+    },
+    {
+      "path": "wt/sheets/applied.md",
+      "content": "applied\n"
+    },
+    {
+      "path": "other/.agentic/project.json",
+      "content": "{\n  \"project\": {\n    \"id\": \"other\"\n  },\n  \"packs\": []\n}\n"
+    },
+    {
+      "path": "bare/repos/x/README.md",
+      "content": "x\n"
+    },
+    {
+      "path": "elsewhere/README.md",
+      "content": "x\n"
+    },
+    {
+      "path": "elsewhere (x86)/README.md",
+      "content": "x\n"
+    },
+    {
+      "path": "proj/repos/example/.git/worktrees/x/commondir",
+      "content": "../..\n"
+    },
+    {
+      "path": "proj/repos/example/.git/worktrees/x/gitdir",
+      "content": "{fixture-root}/proj/repos/example/.worktrees/x/.git\n"
+    },
+    {
+      "path": "proj/repos/example/.worktrees/x/.git",
+      "content": "gitdir: {fixture-root}/proj/repos/example/.git/worktrees/x\n"
+    },
+    {
+      "path": "proj/repos/example/.worktrees/x/sheets/applied.md",
+      "content": "applied\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "ps-001",
+      "name": "commit from a temp worktree: the main checkout's Project forbids it",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git commit -m \"x\""
+        },
+        "Cwd": "{fixture-root}\\wt"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ps-002",
+      "name": "a write-once file rewritten through its worktree path",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "{fixture-root}\\wt\\sheets\\applied.md",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}\\wt"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ps-003",
+      "name": "status from the worktree",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status"
+        },
+        "Cwd": "{fixture-root}\\wt"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ps-004",
+      "name": "a new write-once file through the worktree path",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "{fixture-root}\\wt\\sheets\\new.md",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}\\wt"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ps-005",
+      "name": "commit with git -C into the worktree from a folder outside every Project",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C \"{fixture-root}/wt\" commit -m \"x\""
+        },
+        "Cwd": "{fixture-root}\\elsewhere"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ps-006",
+      "name": "commit with git -C, a quoted Windows path, from outside every Project",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C \"{fixture-root}\\wt\" commit -m \"x\""
+        },
+        "Cwd": "{fixture-root}\\elsewhere"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ps-007",
+      "name": "PowerShell commit with git -C into the worktree",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "git -C {fixture-root}\\wt commit -m \"x\""
+        },
+        "Cwd": "{fixture-root}\\elsewhere"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ps-008",
+      "name": "commit in the main checkout, switches off",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C \"{fixture-root}/proj/repos/example\" commit -m \"x\""
+        },
+        "Cwd": "{fixture-root}\\elsewhere"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ps-009",
+      "name": "a write under a registered root with no project.json",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "{fixture-root}\\bare\\repos\\x\\new.md",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}\\bare\\repos\\x"
+      },
+      "expect": "deny",
+      "service": "deny by core.project-scope"
+    },
+    {
+      "id": "ps-010",
+      "name": "a commit under a registered root with no project.json",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git commit -m \"x\""
+        },
+        "Cwd": "{fixture-root}\\bare\\repos\\x"
+      },
+      "expect": "deny",
+      "service": "deny by core.project-scope"
+    },
+    {
+      "id": "ps-011",
+      "name": "status under a registered root with no project.json",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status"
+        },
+        "Cwd": "{fixture-root}\\bare\\repos\\x"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ps-012",
+      "name": "a read under a registered root with no project.json",
+      "kind": "call",
+      "input": {
+        "Tool": "Read",
+        "In": {
+          "file_path": "{fixture-root}\\bare\\repos\\x\\README.md"
+        },
+        "Cwd": "{fixture-root}\\bare\\repos\\x"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ps-013",
+      "name": "a write in a second Project from the worktree",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "{fixture-root}\\other\\a.md",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}\\wt"
+      },
+      "expect": "deny",
+      "service": "deny by core.project-scope"
+    },
+    {
+      "id": "ps-014",
+      "name": "git -C into a second Project from the worktree",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C \"{fixture-root}/other\" add a.md"
+        },
+        "Cwd": "{fixture-root}\\wt"
+      },
+      "expect": "deny",
+      "service": "deny by core.project-scope"
+    },
+    {
+      "id": "ps-015",
+      "name": "git -C with a directory in a variable, registered roots present",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C \"$X\" commit -m \"x\""
+        },
+        "Cwd": "{fixture-root}\\elsewhere"
+      },
+      "expect": "deny",
+      "service": "deny by core.project-scope"
+    },
+    {
+      "id": "ps-016",
+      "name": "git -C with a directory from a substitution, registered roots present",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C $(pwd) commit -m \"x\""
+        },
+        "Cwd": "{fixture-root}\\elsewhere"
+      },
+      "expect": "deny",
+      "service": "deny by core.project-scope"
+    },
+    {
+      "id": "ps-017",
+      "name": "a write outside every Project and registered root",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "{fixture-root}\\elsewhere\\new.md",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}\\elsewhere"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ps-018",
+      "name": "commit outside every Project and registered root",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git commit -m \"x\""
+        },
+        "Cwd": "{fixture-root}\\elsewhere"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ps-019",
+      "name": "git -C with a directory in a variable, read only",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C \"$X\" status"
+        },
+        "Cwd": "{fixture-root}\\elsewhere"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ps-020",
+      "name": "git -C with a quoted literal directory holding parentheses, outside every root",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C \"{fixture-root}/elsewhere (x86)\" commit -m \"x\""
+        },
+        "Cwd": "{fixture-root}\\elsewhere"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ps-021",
+      "name": "a write-once file rewritten through a worktree inside the Project root",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "{fixture-root}\\proj\\repos\\example\\.worktrees\\x\\sheets\\applied.md",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}\\proj\\repos\\example\\.worktrees\\x"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ps-022",
+      "name": "after a quote nested in a substitution, the same git add in a second Project still counts",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C \"{fixture-root}/wt\" add a.md; echo \"$(echo \"'\")\"; git -C \"{fixture-root}/other\" add a.md"
+        },
+        "Cwd": "{fixture-root}\\elsewhere"
+      },
+      "expect": "deny",
+      "service": "deny by core.project-scope"
+    },
+    {
+      "id": "ps-023",
+      "name": "after a quote nested in a substitution, the same git add with a -C built at run time still counts",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C \"{fixture-root}/elsewhere\" add a.md; echo \"$(echo \"'\")\"; git -C \"{fixture-root}/elsewhere\" -C \"$X\" add a.md"
+        },
+        "Cwd": "{fixture-root}\\elsewhere"
+      },
+      "expect": "deny",
+      "service": "deny by core.project-scope"
+    },
+    {
+      "id": "ps-024",
+      "name": "git -C with a dollar sign in single quotes is literal, outside every root",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C '{fixture-root}/p$1' commit -m x"
+        },
+        "Cwd": "{fixture-root}\\elsewhere"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ps-025",
+      "name": "git -C with a dollar sign in double quotes is built at run time, registered roots present",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C \"{fixture-root}/p$1\" commit -m x"
+        },
+        "Cwd": "{fixture-root}\\elsewhere"
+      },
+      "expect": "deny",
+      "service": "deny by core.project-scope"
+    }
+  ]
+}

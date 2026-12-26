@@ -110,6 +110,10 @@ public sealed class GuardVectorTests : IDisposable
         new RemoteWritesRule(RemoteWritePolicy.FromList("azure-devops,tfvc,github,gitlab")), new AutonomyRule());
 
     [Fact]
+    public void Restricted_extension_vectors() => Run("core/restricted-extensions.json",
+        new RemoteWritesRule(RemoteWritePolicy.FromList("github")), new AutonomyRule(), new ProjectAccessRule([], _fixture.Paths));
+
+    [Fact]
     public void Repository_scope_vectors() => Run("core/repository-scope.json",
         new RemoteWritesRule(RemoteWritePolicy.FromList("azure-devops,tfvc,github,gitlab")), new AutonomyRule());
 
@@ -121,6 +125,9 @@ public sealed class GuardVectorTests : IDisposable
     public void Here_string_vectors() => Run("core/here-strings.json",
         new SelfProtectionRule(), new RemoteWritesRule(RemoteWritePolicy.FromList("azure-devops,tfvc,github,gitlab")), new AutonomyRule(), new DestructiveLocalRule(), new EgressRule(),
         new EmDashRule(), new SecretWriteRule());
+
+    [Fact]
+    public void Project_scope_vectors() => Run("core/project-scope.json", new ProjectScopeRule(), new WriteOnceRule(), new CommitForbiddenRule());
 
     [Fact]
     public void Azure_devops_repository_scope_vectors() => Run("packs/azure-devops/repository-scope.json",
@@ -136,16 +143,26 @@ public sealed class GuardVectorTests : IDisposable
         ["packs/github/pr-flow.json"] = "github",
         ["packs/tfvc/server.json"] = "azure-devops,tfvc",
         ["core/autonomy-levels.json"] = "azure-devops,tfvc,github,gitlab",
+        ["core/restricted-extensions.json"] = "github",
         ["core/repository-scope.json"] = "azure-devops,tfvc,github,gitlab",
         ["core/network-paths.json"] = "azure-devops,tfvc,github,gitlab",
         ["core/here-strings.json"] = "azure-devops,tfvc,github,gitlab",
+    };
+
+    // The Project roots each file's vectors assume registered in service.json ({fixture-root} names
+    // the fixture folder); every other file runs with none, as a service with no Project list.
+    private static readonly Dictionary<string, string[]> FileRegistered = new(StringComparer.Ordinal)
+    {
+        ["core/project-scope.json"] = ["{fixture-root}/proj", "{fixture-root}/bare"],
     };
 
     private void Run(string relative, params IRule[] rules)
     {
         using var data = new TempDir();
         var control = new ControlStore(data.Path);
-        var service = ServiceRules.Build(control.Read, new ProjectAccessRule([], _fixture.Paths),
+        var registered = FileRegistered.GetValueOrDefault(relative, []).Select(r => Subst(r)).ToArray();
+        var access = new ProjectAccessRule(registered, _fixture.Paths);
+        var service = ServiceRules.Build(control.Read, access,
             RemoteWritePolicy.FromList(FilePacks.GetValueOrDefault(relative, "")),
             _ => new FileClaimStore(Path.Combine(data.Path, "claims")));
 
@@ -156,7 +173,7 @@ public sealed class GuardVectorTests : IDisposable
             _fixture.Write(f.GetProperty("path").GetString()!, Subst(f.GetProperty("content").GetString()!));
         }
 
-        var locator = new ProjectLocator(_fixture.Paths);
+        var resolver = new ProjectResolver(new ProjectLocator(_fixture.Paths), registered, _fixture.Paths, access.UnreadableRoot);
         var failures = new List<string>();
         var count = 0;
         foreach (var v in doc.GetProperty("vectors").EnumerateArray())
@@ -166,7 +183,7 @@ public sealed class GuardVectorTests : IDisposable
             var cwd = Subst(input.GetProperty("Cwd").GetString()!);
             var json = "{\"session_id\":\"vector\",\"tool_name\":\"" + JsonEncodedText.Encode(input.GetProperty("Tool").GetString()!) +
                 "\",\"cwd\":\"" + JsonEncodedText.Encode(cwd) + "\",\"tool_input\":" + Subst(input.GetProperty("In").GetRawText(), json: true) + "}";
-            var got = Verdict(rules, json, cwd, locator);
+            var got = Verdict(rules, json, resolver);
             var expect = v.GetProperty("expect").GetString()!;
             if (got != expect)
             {
@@ -176,7 +193,7 @@ public sealed class GuardVectorTests : IDisposable
             // The same call through every rule the service runs: what the file's rule passes must
             // not be refused or asked by another (the kill switch acts in shadow mode too), and
             // what it asks or refuses is never passed.
-            var whole = Verdict(service, json, cwd, locator, annotate: true);
+            var whole = Verdict(service, json, resolver, annotate: true);
             // A vector whose whole-service verdict differs from its own rule's says so in "service".
             if (v.TryGetProperty("service", out var service2) ? !whole.StartsWith(service2.GetString()!, StringComparison.Ordinal) :
                 expect == "allow" ? whole != "allow" : !(whole.StartsWith("ask", StringComparison.Ordinal) || whole.StartsWith("deny", StringComparison.Ordinal)))
@@ -189,15 +206,15 @@ public sealed class GuardVectorTests : IDisposable
         Assert.True(failures.Count == 0, $"{failures.Count} of {count} vectors failed:\n" + string.Join("\n", failures));
     }
 
-    private string Verdict(IReadOnlyList<IRule> rules, string json, string cwd, ProjectLocator locator, bool annotate = false)
+    private string Verdict(IReadOnlyList<IRule> rules, string json, ProjectResolver resolver, bool annotate = false)
     {
         try
         {
             var payload = HookPayload.Parse(json, "PreToolUse");
-            ProjectContext? project;
+            ProjectResolution resolution;
             try
             {
-                project = locator.Find(cwd);
+                resolution = resolver.Resolve(payload);
             }
             catch (Exception e) when (e is not OutOfMemoryException)
             {
@@ -207,7 +224,7 @@ public sealed class GuardVectorTests : IDisposable
                 return annotate ? "deny by the project.json load (" + e.GetType().Name + ")" : "deny";
             }
 
-            var context = new HookContext(payload, _fixture.Paths, new FixedSecretSource(new Dictionary<string, string>()), new RuleOptions(), project);
+            var context = new HookContext(payload, _fixture.Paths, new FixedSecretSource(new Dictionary<string, string>()), new RuleOptions(), resolution.Project, resolution.Problem);
             var result = new Dispatcher(rules, new NullAuditSink()).Evaluate(context);
             var got = result.Decision.ToString().ToLowerInvariant();
             return got == "none" ? "allow" : !annotate ? got : got + " by " + string.Join(",", result.Verdicts.Where(v => v.Decision != Decision.None).Select(v => v.RuleId));

@@ -8,7 +8,9 @@ namespace Apdlc.Core.Rules;
 /// in service.json and the service cannot read that Project's root (the service account was never
 /// granted it), no Project rule can be judged: a call that can change something is refused with the
 /// script that grants access; a read passes. A folder outside every registered Project is not this
-/// rule's business.
+/// rule's business. The same holds for a Project whose autonomy policy or client.json cannot be read:
+/// a file that is not JSON, an unknown <c>restricted_actions</c> name, or a list that is not a list
+/// of names (D2, <see cref="RestrictedActions"/>).
 /// </summary>
 public sealed class ProjectAccessRule(IReadOnlyList<string> projects, IPathResolver paths) : IRule
 {
@@ -33,6 +35,15 @@ public sealed class ProjectAccessRule(IReadOnlyList<string> projects, IPathResol
         "apdlc cannot read this Project, so no Project rule can judge this call. Ask the user to grant the service access: " +
         "apdlc doctor names the Project; save the script printed by apdlc service script grant \"<the Project's root>\" and run it elevated.";
 
+    /// <summary>
+    /// The deny reason for a Project whose R11 list cannot be judged: either file may be the cause,
+    /// and doctor names it. Neither the name, the Project nor a path is quoted (a hook answer reaches
+    /// the transcript).
+    /// </summary>
+    public const string PolicyReason =
+        "The Project's autonomy policy or client.json cannot be read (not JSON, an unknown restricted_actions name, or a list " +
+        "that is not a list of names), so no matrix row can judge this call: ask the user to run apdlc doctor.";
+
     /// <summary>The registered Project root holding <paramref name="cwd"/> that the service cannot read, or null.</summary>
     public string? UnreadableRoot(string? cwd)
     {
@@ -43,7 +54,7 @@ public sealed class ProjectAccessRule(IReadOnlyList<string> projects, IPathResol
 
         foreach (var project in projects)
         {
-            if (HostPath.Normalise(project, null) is { } root && Within(dir, root) && !CanRead(project))
+            if (HostPath.Normalise(project, null) is { } root && HostPath.Within(dir, root) && !CanRead(project))
             {
                 return project;
             }
@@ -54,12 +65,14 @@ public sealed class ProjectAccessRule(IReadOnlyList<string> projects, IPathResol
 
     public RuleVerdict Evaluate(HookContext context)
     {
-        if (UnreadableRoot(context.Payload.Cwd) is null || !Dispatcher.CanChange(context))
+        var unreadable = UnreadableRoot(context.Payload.Cwd) is not null;
+        var policy = !unreadable && context.Project is not null && !RestrictedActions.For(context).Readable;
+        if (!(unreadable || policy) || !Dispatcher.CanChange(context))
         {
             return RuleVerdict.None(Id);
         }
 
-        return new RuleVerdict(Id, Decision.Deny, Reason);
+        return new RuleVerdict(Id, Decision.Deny, unreadable ? Reason : PolicyReason);
     }
 
     private bool CanRead(string project)
@@ -82,17 +95,5 @@ public sealed class ProjectAccessRule(IReadOnlyList<string> projects, IPathResol
         {
             return false;
         }
-    }
-
-    private static bool Within(string dir, string root)
-    {
-        var comparison = root.Length > 1 && root[1] == ':' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        if (string.Equals(dir, root, comparison))
-        {
-            return true;
-        }
-
-        var prefix = root.TrimEnd('\\', '/');
-        return dir.Length > prefix.Length + 1 && dir.StartsWith(prefix, comparison) && dir[prefix.Length] is '\\' or '/';
     }
 }

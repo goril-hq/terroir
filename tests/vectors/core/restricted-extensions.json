@@ -1,0 +1,857 @@
+{
+  "schema": "apdlc-vectors/1",
+  "rule": "autonomy, remote-writes, project-access",
+  "layer": "core",
+  "source": "written 2026-12-19 for SPEC-01 and SPEC-03 (audit P1 Task 3, D2): R11 holds the rows its restricted_actions name, from autonomy-policy.json and client.json, at APPROVAL at most; the list only adds; an unknown name, or a list that cannot be read, makes the policy unreadable and core.project-access refuses every change; generic names",
+  "fixtures": [
+    {
+      "path": "a/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"a\" }, \"packs\": [\"github\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "a/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R2_create_board_tasks\": \"AUTONOMOUS\", \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" } }, \"restricted_actions\": [\"push\"] }\n"
+    },
+    {
+      "path": "a/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "b/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"b\" }, \"packs\": [\"github\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "b/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R2_create_board_tasks\": \"AUTONOMOUS\", \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" } } }\n"
+    },
+    {
+      "path": "b/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "c/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"c\" }, \"packs\": [\"github\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "c/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R2_create_board_tasks\": \"AUTONOMOUS\", \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" } } }\n"
+    },
+    {
+      "path": "c/.agentic/client.json",
+      "content": "{ \"client\": { \"id\": \"example\" }, \"restricted_actions\": [\"board_write\"] }\n"
+    },
+    {
+      "path": "c/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "d/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"d\" }, \"packs\": [\"github\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "d/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R2_create_board_tasks\": \"AUTONOMOUS\", \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" } }, \"restricted_actions\": [\"pushes\"] }\n"
+    },
+    {
+      "path": "d/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "e/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"e\" }, \"packs\": [\"github\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "e/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R2_create_board_tasks\": \"AUTONOMOUS\", \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" } }, \"restricted_actions\": [\"local_commit\"] }\n"
+    },
+    {
+      "path": "e/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "f/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"f\" }, \"packs\": [\"github\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "f/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R2_create_board_tasks\": \"AUTONOMOUS\", \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" }, \"R8_merge\": \"AUTONOMOUS\" }, \"restricted_actions\": [\"merge\"] }\n"
+    },
+    {
+      "path": "f/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "g/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"g\" }, \"packs\": [\"github\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "g/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R2_create_board_tasks\": \"AUTONOMOUS\", \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" }, \"R8_merge\": \"FORBIDDEN\" }, \"restricted_actions\": [\"merge\", \"push\", \"security_policy_change\"] }\n"
+    },
+    {
+      "path": "g/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "h/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"h\" }, \"packs\": [\"github\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "h/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R2_create_board_tasks\": \"AUTONOMOUS\", \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" } }, \"restricted_actions\": [\"pull_request\"] }\n"
+    },
+    {
+      "path": "h/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "i/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"i\" }, \"packs\": [\"github\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "i/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R2_create_board_tasks\": \"AUTONOMOUS\", \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" } } }\n"
+    },
+    {
+      "path": "i/.agentic/client.json",
+      "content": "{ \"client\": { \"id\": \"example\" }, \"restricted_actions\": [\"pushes\"] }\n"
+    },
+    {
+      "path": "i/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "j/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"j\" }, \"packs\": [\"github\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "j/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R2_create_board_tasks\": \"AUTONOMOUS\", \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" } }, \"restricted_actions\": \"push\" }\n"
+    },
+    {
+      "path": "j/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "k/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"k\" }, \"packs\": [\"github\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "k/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R2_create_board_tasks\": \"AUTONOMOUS\", \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" } }, \"restricted_actions\": [\"Push\"] }\n"
+    },
+    {
+      "path": "k/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "l/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"l\" }, \"packs\": [\"github\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "l/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R2_create_board_tasks\": \"AUTONOMOUS\", \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" } }, \"restricted_actions\": [\"destructive_data_migration\", \"payment_or_pricing_rule_change\"] }\n"
+    },
+    {
+      "path": "l/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "m/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"m\" }, \"packs\": [\"github\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "m/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R2_create_board_tasks\": \"AUTONOMOUS\", \"R7_branch_commit_pr\": { \"local_branch_and_commit\": \"AUTONOMOUS\", \"push_and_open_pr\": \"AUTONOMOUS\" } }, \"restricted_actions\": [\"history_rewrite\"] }\n"
+    },
+    {
+      "path": "m/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "n/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"n\" }, \"packs\": [\"github\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "n/.agentic/autonomy-policy.json",
+      "content": "{ not json\n"
+    },
+    {
+      "path": "n/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    },
+    {
+      "path": "o/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"o\" }, \"packs\": [\"github\"] }\n"
+    },
+    {
+      "path": "o/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R9_deploy_non_prod\": \"AUTONOMOUS\", \"R10_deploy_prod\": \"AUTONOMOUS\" }, \"restricted_actions\": [\"deploy\"] }\n"
+    },
+    {
+      "path": "p/.agentic/project.json",
+      "content": "{ \"project\": { \"id\": \"p\" }, \"packs\": [\"github\"], \"repositories\": [{ \"name\": \"example\", \"url\": \"https://example.org/someone/example.git\", \"access\": \"write\" }] }\n"
+    },
+    {
+      "path": "p/.agentic/autonomy-policy.json",
+      "content": "{ \"matrix\": { \"R8_merge\": \"AUTONOMOUS\" }, \"restricted_actions\": [\"check_in\"] }\n"
+    },
+    {
+      "path": "p/.git/config",
+      "content": "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.org:someone/example.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "rx-001",
+      "name": "push listed: R7 push AUTONOMOUS is held at APPROVAL, git push is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feature"
+        },
+        "Cwd": "{fixture-root}\\a"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-002",
+      "name": "push listed: a marked git push is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git push origin feature"
+        },
+        "Cwd": "{fixture-root}\\a"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rx-003",
+      "name": "push listed: PowerShell, a marked git push is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "$env:CLAUDE_REMOTE_WRITE_OK=1; git push origin feature"
+        },
+        "Cwd": "{fixture-root}\\a"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rx-004",
+      "name": "push listed: a push after a read in the same command is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status && git push origin feature"
+        },
+        "Cwd": "{fixture-root}\\a"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-005",
+      "name": "push listed: pull request creation is the same part of R7, denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh pr create --title t --body b"
+        },
+        "Cwd": "{fixture-root}\\a"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-006",
+      "name": "push listed: R7 local is not held, git commit passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git commit -m \"feat: x\""
+        },
+        "Cwd": "{fixture-root}\\a"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-007",
+      "name": "push listed: R2 is not held, gh issue create passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh issue create --title t"
+        },
+        "Cwd": "{fixture-root}\\a"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-008",
+      "name": "push listed: git status passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status"
+        },
+        "Cwd": "{fixture-root}\\a"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-009",
+      "name": "no list: R7 push AUTONOMOUS, git push passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feature"
+        },
+        "Cwd": "{fixture-root}\\b"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-010",
+      "name": "no list: gh issue create passes at R2 AUTONOMOUS",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh issue create --title t"
+        },
+        "Cwd": "{fixture-root}\\b"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-011",
+      "name": "no list: git status passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status"
+        },
+        "Cwd": "{fixture-root}\\b"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-012",
+      "name": "board_write in client.json: R2 AUTONOMOUS is held, gh issue create is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh issue create --title t"
+        },
+        "Cwd": "{fixture-root}\\c"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-013",
+      "name": "board_write in client.json: a marked gh issue create is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh issue create --title t"
+        },
+        "Cwd": "{fixture-root}\\c"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rx-014",
+      "name": "board_write in client.json: R3 is held too, gh issue edit is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh issue edit 4 --add-label bug"
+        },
+        "Cwd": "{fixture-root}\\c"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-015",
+      "name": "board_write in client.json: R7 is not held, git push passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feature"
+        },
+        "Cwd": "{fixture-root}\\c"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-016",
+      "name": "board_write in client.json: git status passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status"
+        },
+        "Cwd": "{fixture-root}\\c"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-017",
+      "name": "unknown name pushes: the policy cannot be read, git push is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feature"
+        },
+        "Cwd": "{fixture-root}\\d"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-018",
+      "name": "unknown name pushes: a marked git push is still denied (the policy is unreadable)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git push origin feature"
+        },
+        "Cwd": "{fixture-root}\\d"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-019",
+      "name": "unknown name pushes: a file write is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "{fixture-root}\\d\\notes.txt",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}\\d"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-020",
+      "name": "unknown name pushes: git status passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status"
+        },
+        "Cwd": "{fixture-root}\\d"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-021",
+      "name": "unknown name pushes: a file read passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Read",
+        "In": {
+          "file_path": "{fixture-root}\\d\\.agentic\\project.json"
+        },
+        "Cwd": "{fixture-root}\\d"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-022",
+      "name": "local_commit listed: git commit is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git commit -m \"feat: x\""
+        },
+        "Cwd": "{fixture-root}\\e"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-023",
+      "name": "local_commit listed: a marked git commit is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git commit -m \"feat: x\""
+        },
+        "Cwd": "{fixture-root}\\e"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rx-024",
+      "name": "local_commit listed: git push is not held, passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feature"
+        },
+        "Cwd": "{fixture-root}\\e"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-025",
+      "name": "local_commit listed: git status passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status"
+        },
+        "Cwd": "{fixture-root}\\e"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-026",
+      "name": "merge listed: R8 AUTONOMOUS is held, gh pr merge is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh pr merge 4 --squash"
+        },
+        "Cwd": "{fixture-root}\\f"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-027",
+      "name": "merge listed: a marked gh pr merge is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr merge 4 --squash"
+        },
+        "Cwd": "{fixture-root}\\f"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rx-028",
+      "name": "merge listed: git status passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status"
+        },
+        "Cwd": "{fixture-root}\\f"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-029",
+      "name": "the list only adds: R8 FORBIDDEN with merge listed stays forbidden, a marked merge is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr merge 4 --squash"
+        },
+        "Cwd": "{fixture-root}\\g"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-030",
+      "name": "the list only adds: a marked push is asked, never denied by the list",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 git push origin feature"
+        },
+        "Cwd": "{fixture-root}\\g"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rx-031",
+      "name": "the list only adds: git status passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status"
+        },
+        "Cwd": "{fixture-root}\\g"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-032",
+      "name": "pull_request listed: gh pr create is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh pr create --title t --body b"
+        },
+        "Cwd": "{fixture-root}\\h"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-033",
+      "name": "pull_request listed: git push is the same part of R7, denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feature"
+        },
+        "Cwd": "{fixture-root}\\h"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-034",
+      "name": "pull_request listed: git status passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status"
+        },
+        "Cwd": "{fixture-root}\\h"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-035",
+      "name": "unknown name in client.json: git push is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feature"
+        },
+        "Cwd": "{fixture-root}\\i"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-036",
+      "name": "unknown name in client.json: git status passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status"
+        },
+        "Cwd": "{fixture-root}\\i"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-037",
+      "name": "restricted_actions not a list: the policy cannot be read, git push is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feature"
+        },
+        "Cwd": "{fixture-root}\\j"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-038",
+      "name": "restricted_actions not a list: git status passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status"
+        },
+        "Cwd": "{fixture-root}\\j"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-039",
+      "name": "a name in another case is the same name: Push holds R7 push, git push is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feature"
+        },
+        "Cwd": "{fixture-root}\\k"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-040",
+      "name": "fixed and not recognisable names hold no extension row: git push passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feature"
+        },
+        "Cwd": "{fixture-root}\\l"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-041",
+      "name": "fixed and not recognisable names: gh issue create passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh issue create --title t"
+        },
+        "Cwd": "{fixture-root}\\l"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-042",
+      "name": "history_rewrite holds both parts of R7: git push is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feature"
+        },
+        "Cwd": "{fixture-root}\\m"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-043",
+      "name": "history_rewrite holds both parts of R7: git commit is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git commit -m \"feat: x\""
+        },
+        "Cwd": "{fixture-root}\\m"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-044",
+      "name": "history_rewrite: git status passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status"
+        },
+        "Cwd": "{fixture-root}\\m"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-045",
+      "name": "autonomy-policy.json is not JSON: the policy cannot be read, git push is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git push origin feature"
+        },
+        "Cwd": "{fixture-root}\\n"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-046",
+      "name": "autonomy-policy.json is not JSON: git status passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git status"
+        },
+        "Cwd": "{fixture-root}\\n"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rx-047",
+      "name": "deploy listed: R9 and R10 AUTONOMOUS are held, kubectl apply is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "kubectl apply -f app.yaml"
+        },
+        "Cwd": "{fixture-root}\\o"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-048",
+      "name": "deploy listed: a marked kubectl apply is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 kubectl apply -f app.yaml"
+        },
+        "Cwd": "{fixture-root}\\o"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rx-049",
+      "name": "check_in listed: R8 AUTONOMOUS is held whole (the row of every merge and check-in), gh pr merge is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "gh pr merge 4 --squash"
+        },
+        "Cwd": "{fixture-root}\\p"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rx-050",
+      "name": "check_in listed: a marked gh pr merge is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "CLAUDE_REMOTE_WRITE_OK=1 gh pr merge 4 --squash"
+        },
+        "Cwd": "{fixture-root}\\p"
+      },
+      "expect": "ask"
+    }
+  ]
+}

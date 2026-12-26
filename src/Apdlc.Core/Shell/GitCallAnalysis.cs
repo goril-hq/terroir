@@ -51,6 +51,19 @@ public static class GitCallAnalysis
         /// <c>key=$VARIABLE</c> (its value comes from the environment, so it cannot be read).
         /// </summary>
         public IReadOnlyList<string> Settings { get; init; } = [];
+
+        /// <summary>
+        /// The directory the call runs in when it sets one with <c>-C</c>, as written (relative to the
+        /// working directory or rooted); several <c>-C</c> compose as git does (a relative one is taken
+        /// from the one before it, an empty one is ignored). Null when the call has no <c>-C</c>.
+        /// </summary>
+        public string? Directory { get; init; }
+
+        /// <summary>
+        /// True when the shell builds a <c>-C</c> word when it runs: a <c>$</c> or (in bash) a backtick, or (in
+        /// PowerShell) a <c>(</c> outside quotes. A parenthesis in a quoted path is text.
+        /// </summary>
+        public bool DirectoryUnreadable { get; init; }
     }
 
     /// <summary>
@@ -148,7 +161,8 @@ public static class GitCallAnalysis
 
         return calls;
 
-        static string Key(GitCall c) => string.Join("\u0001", [c.Verb ?? "", c.Unreadable ?? "", c.Foreign ? "1" : "0", .. c.Args]);
+        static string Key(GitCall c) =>
+            string.Join("\u0001", [c.Verb ?? "", c.Unreadable ?? "", c.Foreign ? "1" : "0", c.Directory ?? "", c.DirectoryUnreadable ? "1" : "0", .. c.Args]);
     }
 
     private static List<GitCall> ReadJoinedCalls(string t, bool bash, TextMap map)
@@ -293,8 +307,8 @@ public static class GitCallAnalysis
                 return calls;
             }
 
-            var words = HttpCallAnalysis.SplitCallWords(t[start..end], bash).Select(w => Joined(w, bash)).Where(w => w != "").ToList();
-            var call = Read(words) with { Foreign = foreign };
+            var split = KeepOptionValues(HttpCallAnalysis.SplitCallWords(t[start..end], bash).Select(w => (Raw: w, Word: Joined(w, bash))).ToList());
+            var call = Read(split.ConvertAll(p => p.Word), split.ConvertAll(p => p.Raw), bash) with { Foreign = foreign };
 
             // git fed its verb by xargs: the verb comes from text the rule cannot read. A statement is
             // read once, however many git words it holds: each read starts where the last one stopped.
@@ -547,10 +561,40 @@ public static class GitCallAnalysis
         return s.Length;
     }
 
-    private static GitCall Read(List<string> words)
+    // Drops the words the shell passes empty, but not the value of a global option before the verb:
+    // git -C "" push stays in the cwd and pushes, so the empty word is -C's, never the verb's place.
+    private static List<(string Raw, string Word)> KeepOptionValues(List<(string Raw, string Word)> words)
+    {
+        var kept = new List<(string Raw, string Word)>(words.Count);
+        var options = true;
+        for (var i = 0; i < words.Count; i++)
+        {
+            var w = words[i].Word;
+            if (options && Ps.In(w, ValueOptions) && i + 1 < words.Count)
+            {
+                kept.Add(words[i]);
+                kept.Add(words[++i]);
+                continue;
+            }
+
+            if (w != "")
+            {
+                options &= w.StartsWith('-');
+                kept.Add(words[i]);
+            }
+        }
+
+        return kept;
+    }
+
+    // raw: the same words as written (quotes and escapes kept), to read a -C directory as the shell
+    // passes it; null when only the joined words are known.
+    private static GitCall Read(List<string> words, List<string>? raw = null, bool bash = true)
     {
         var k = 0;
         var settings = new List<string>();
+        string? directory = null;
+        var directoryUnreadable = false;
         while (k < words.Count && words[k].StartsWith('-'))
         {
             var w = words[k];
@@ -570,12 +614,32 @@ public static class GitCallAnalysis
                 settings.Add(name != "--config-env" ? value : eq < 0 ? value + "=$" : value[..(eq + 1)] + "$" + value[(eq + 1)..]);
             }
 
+            // -C <path> or -C<path>: the directory, read from the word as written.
+            if (w.StartsWith("-C", StringComparison.Ordinal))
+            {
+                var glued = w.Length > 2;
+                var spelled = raw is null ? (glued ? w : k + 1 < words.Count ? words[k + 1] : "") : glued ? raw[k] : k + 1 < raw.Count ? raw[k + 1] : "";
+                if (raw is null ? spelled.IndexOfAny(['$', '`', '(']) >= 0 : BuiltAtRunTime(spelled, bash))
+                {
+                    directoryUnreadable = true;
+                }
+                else
+                {
+                    var path = raw is null ? spelled : ShellWord(spelled, bash);
+                    path = !glued ? path : path.StartsWith("-C", StringComparison.Ordinal) ? path[2..] : w[2..];
+                    if (path != "")
+                    {
+                        directory = directory is null || IsRooted(path) ? path : directory.TrimEnd('/', '\\') + "/" + path;
+                    }
+                }
+            }
+
             k += w.Contains('=') || (name is "-c" or "-C" && w.Length > 2) || !Ps.In(name, ValueOptions) ? 1 : 2;
         }
 
         if (k >= words.Count)
         {
-            return new GitCall(null, [], null) { Settings = settings };
+            return new GitCall(null, [], null) { Settings = settings, Directory = directory, DirectoryUnreadable = directoryUnreadable };
         }
 
         // A closing code-span backtick or punctuation after the verb is not part of it.
@@ -588,8 +652,85 @@ public static class GitCallAnalysis
         }
 
         return verb == "" || Dynamic(verb)
-            ? new GitCall(null, [], "git with a verb in a variable: it cannot be read before it runs.") { Settings = settings }
-            : new GitCall(verb.ToLowerInvariant(), words.Skip(k + 1).ToList(), null) { Settings = settings };
+            ? new GitCall(null, [], "git with a verb in a variable: it cannot be read before it runs.") { Settings = settings, Directory = directory, DirectoryUnreadable = directoryUnreadable }
+            : new GitCall(verb.ToLowerInvariant(), words.Skip(k + 1).ToList(), null) { Settings = settings, Directory = directory, DirectoryUnreadable = directoryUnreadable };
+    }
+
+    // True when the shell builds the word when it runs: outside single quotes, bash expands $ and a
+    // backtick, PowerShell expands $ and runs a bare ( as a subexpression. An escaped character, and
+    // anything in single quotes, is literal; a parenthesis in quotes is text ("Program Files (x86)").
+    private static bool BuiltAtRunTime(string word, bool bash)
+    {
+        var quote = '\0';
+        var escape = bash ? '\\' : '`';
+        for (var i = 0; i < word.Length; i++)
+        {
+            var c = word[i];
+            if (quote == '\'')
+            {
+                quote = c == '\'' ? '\0' : quote;
+            }
+            else if (c == escape)
+            {
+                i++;
+            }
+            else if (c == '$' || (bash && c == '`') || (!bash && c == '(' && quote == '\0'))
+            {
+                return true;
+            }
+            else if (c is '"' or '\'' && (quote == '\0' || c == quote))
+            {
+                quote = quote == '\0' ? c : '\0';
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsRooted(string p) => p.StartsWith('/') || p.StartsWith('\\') || (p.Length >= 2 && char.IsLetter(p[0]) && p[1] == ':');
+
+    // A word as the shell passes it to the program: quotes removed, escapes applied. Bash keeps a
+    // backslash inside double quotes unless it escapes $, `, " or \, and every character inside
+    // single quotes; PowerShell escapes with a backtick and doubles a quote inside single quotes.
+    private static string ShellWord(string word, bool bash)
+    {
+        var sb = new System.Text.StringBuilder(word.Length);
+        var quote = '\0';
+        var escape = bash ? '\\' : '`';
+        for (var i = 0; i < word.Length; i++)
+        {
+            var c = word[i];
+            if (quote == '\'')
+            {
+                if (c != '\'')
+                {
+                    sb.Append(c);
+                }
+                else if (!bash && i + 1 < word.Length && word[i + 1] == '\'')
+                {
+                    sb.Append(c);
+                    i++;
+                }
+                else
+                {
+                    quote = '\0';
+                }
+            }
+            else if (c == escape && i + 1 < word.Length && (quote == '\0' || !bash || word[i + 1] is '$' or '`' or '"' or '\\'))
+            {
+                sb.Append(word[++i]);
+            }
+            else if (c is '"' or '\'' && (quote == '\0' || c == quote))
+            {
+                quote = quote == '\0' ? c : '\0';
+            }
+            else
+            {
+                sb.Append(c);
+            }
+        }
+
+        return sb.ToString();
     }
 
     private static bool Dynamic(string w) => w.StartsWith('$') || w.Contains("$(", StringComparison.Ordinal) || w.Contains('`');

@@ -191,3 +191,17 @@ same holds for the secret verbs self-protection asks (`secret set`, `secret remo
   control-file pattern also reads `terroir/data/control.json` in any folder, a Project's included. A
   fix would read the name only where the product is the program run, and flips those pins on
   purpose.
+- The Project of a call (audit SEC-A04, review of 2026-12-19), one follow-up each:
+  - `core.commit-forbidden` and `core.commit-message` read the directory of a commit from
+    `CommitAnalysis.CommitDirectory` (one plain `-C`, by pattern), not from `GitCall.Directory`
+    (several `-C` composed, quotes read), so the two readings can name different folders.
+  - An edit whose `file_path` is spelled `\\?\X:\...` or `\\localhost\X$\...` names a local file
+    the resolver and `core.write-once` do not map, so its Project and write-once patterns are missed.
+  - `--git-dir`, `--work-tree`, a leading `cd` and `~` are not targets: a call that reaches a
+    Project only through them is judged by the working directory's Project.
+  - The two-Projects reason speaks of a call to "run once per Project", which reads oddly for a
+    file tool (an edit names one file; its second Project is the working directory's).
+  - Inside a quoted heredoc fed to a program that is not a shell (a python body, for one), the
+    git words are read by a separate path that still drops every empty word, so a written
+    `git -C "" push origin main` there may take `push` for the `-C` directory. Pre-existing on
+    master. Fix direction: read those words through `KeepOptionValues` too.

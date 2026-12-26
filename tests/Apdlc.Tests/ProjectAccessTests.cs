@@ -113,6 +113,36 @@ public sealed class ProjectAccessTests : IAsyncLifetime
     private static string Touch => "{\"command\":\"touch a.txt\"}";
 
     [Fact]
+    public async Task A_readable_registered_root_without_its_configuration_denies_a_change_and_passes_a_read()
+    {
+        Directory.CreateDirectory(Sub);
+        File.WriteAllText(Path.Combine(Project, "a.txt"), "x");
+
+        var change = await Post("enforce", Payload("Bash", Sub, Touch));
+        var read = await Post("enforce", Payload("Bash", Sub, "{\"command\":\"git status\"}"));
+
+        Assert.Contains("\"permissionDecision\":\"deny\"", change);
+        Assert.Contains("whose configuration apdlc cannot find (.agentic/project.json)", change);
+        Assert.DoesNotContain("apdlc cannot read this Project", change);
+        Assert.Equal("{}", read);
+    }
+
+    [Fact]
+    public async Task A_temp_worktree_of_a_registered_Project_is_judged_by_its_rules()
+    {
+        // The Project forbids rewriting its sheets; the same file through a worktree in another folder is refused too.
+        _dir.Write("proj/.agentic/project.json", "{ \"project\": { \"id\": \"example\" }, \"rules\": { \"write_once\": [\"^repos/example/sheets/\"] } }");
+        _dir.Write("proj/repos/example/.git/worktrees/wt/commondir", "../..\n");
+        _dir.Write("wt/.git", "gitdir: " + Path.Combine(Project, "repos", "example", ".git", "worktrees", "wt") + "\n");
+        var sheet = _dir.Write("wt/sheets/a.md", "applied\n");
+
+        var body = await Post("enforce", Payload("Write", Path.Combine(_dir.Path, "wt"), JsonSerializer.Serialize(new { file_path = sheet, content = "x" })));
+
+        Assert.Contains("\"permissionDecision\":\"deny\"", body);
+        Assert.Contains("already exists", body);
+    }
+
+    [Fact]
     public async Task An_unreadable_registered_project_denies_a_bash_call_with_the_grant_hint()
     {
         var body = await Post("enforce", Payload("Bash", Sub, Touch));

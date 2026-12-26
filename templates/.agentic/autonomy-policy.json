@@ -25,6 +25,16 @@
     "R13_forbidden": "FORBIDDEN"                  // fixed
   },
 
+  // R11 (D2): what the guard reads. The list only adds: a name holds its matrix rows at APPROVAL at most.
+  //   Rows held: push, pull_request (R7 push); local_commit (R7 local); history_rewrite (R7 push and local:
+  //   every local commit then needs approval, since the guard cannot tell a rewrite from a commit yet);
+  //   board_write (R2, R3); check_in, merge (R8); deploy (R9, R10).
+  //   Always held by R11 itself: destructive_data_migration, irreversible_data_deletion, security_policy_change.
+  //   Accepted, not held yet (no call shows them; apdlc doctor warns): payment_or_pricing_rule_change,
+  //   material_contractual_change, external_spending_outside_budget, runtime_start, third_party_code_edit,
+  //   message, end_customer_contact, decompiling, new_connector_or_web_route, closing_item_with_open_criteria.
+  //   Any other name makes the policy unreadable: every change in the Project is refused until it is fixed.
+  // client.json adds its own list to this one.
   "restricted_actions": [      // R11 defaults (§6.2). Extend via G07. Never items of a delivery plan (§6.6).
     "destructive_data_migration",
     "irreversible_data_deletion",
@@ -37,12 +47,12 @@
   // Approvers (H05) and the approval channel (H07) are the operator's (operator.json); a Client may
   // add approvers (K04, client.json). A Project never adds its own (§4.1).
 
-  "escalation": {              // H08 (ADR 0006)
+  "escalation": {              // H08 (ADR 0006) // reserved: I2
     "reminder_after_hours": 24,
     "silence_is_approval": false     // fixed (§6.5.3)
   },
 
-  "limits": {                  // G10 / §6.7
+  "limits": {                  // G10 / §6.7 // reserved: I3
     "concurrent_implementations": 1,              // per session
     "concurrent_background_implementations": 1,   // across all background runs
     "writer_sessions_per_pc": 2,
@@ -53,9 +63,9 @@
     "kill_switch_seconds": 60  // SEC-11
   },
 
-  "autonomous_risk_ceiling": "no restricted actions, no data migrations",   // §7.5 (h)
+  "autonomous_risk_ceiling": "no restricted actions, no data migrations",   // §7.5 (h) // reserved: I7
 
-  "human_coordination": {      // C10
+  "human_coordination": {      // C10 // reserved: I4
     "skip_items_assigned_to_humans": true,
     "claim_label": "",         // empty: claims are local only
     "stop_and_escalate_on_human_change": true

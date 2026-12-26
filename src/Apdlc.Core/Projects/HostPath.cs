@@ -102,6 +102,22 @@ public static class HostPath
         return null;
     }
 
+    /// <summary>
+    /// True when <paramref name="dir"/> is <paramref name="root"/> or lies below it (both normalised):
+    /// a drive path compares without case, a POSIX one with it.
+    /// </summary>
+    public static bool Within(string dir, string root)
+    {
+        var comparison = root.Length > 1 && root[1] == ':' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (string.Equals(dir, root, comparison))
+        {
+            return true;
+        }
+
+        var prefix = root.TrimEnd('\\', '/');
+        return dir.Length > prefix.Length + 1 && dir.StartsWith(prefix, comparison) && dir[prefix.Length] is '\\' or '/';
+    }
+
     public static bool IsRooted(string p) => p.StartsWith('/') || p.StartsWith('\\') || (p.Length >= 2 && char.IsLetter(p[0]) && p[1] == ':');
 
     private static char Separator(string p) => p.Length >= 2 && p[1] == ':' ? '\\' : '/';

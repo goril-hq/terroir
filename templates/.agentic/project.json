@@ -3,16 +3,16 @@
 // Copy this folder to <project-root>/.agentic/ and fill it in.
 // Never put secret values here: reference credentials by name only (SEC-04).
 {
-  "products": [                // A01; a Project may hold several products
+  "products": [                // A01; a Project may hold several products // reserved: I4
     { "id": "", "name": "", "board_tag": "" }   // board_tag: how the board scopes this product, if it shares a board
   ],
 
   "project": {
     "id": "",
-    "name": "",
+    "name": "",   // reserved: I5
     "root": "",                // absolute path of the Project root
-    "client": "",              // the Client this Project belongs to (§4.1); its constraints are in client.json
-    "discovery": false         // true enables Annex A (telemetry, findings, prioritisation, outcomes)
+    "client": "",              // the Client this Project belongs to (§4.1); its constraints are in client.json // reserved: I2
+    "discovery": false         // true enables Annex A (telemetry, findings, prioritisation, outcomes) // reserved: I8
   },
 
   "packs": [],                 // enabled technology packs, e.g. ["azure-devops", "tfvc", "gitlab", "dotnet"] (ADR 0002)
@@ -40,11 +40,11 @@
     }
   ],
 
-  "checks": [                  // the verification gate's automated part (§7.7), per repository or product line
+  "checks": [                  // the verification gate's automated part (§7.7), per repository or product line // reserved: I4
     { "scope": "", "command": "" }   // run from the repository root; exit code 0 = pass
   ],
 
-  "board": {                   // C01, C02
+  "board": {                   // C01, C02 // reserved: I4
     "system": "",              // e.g. azure-devops, jira, gitlab, github
     "project_key": "",
     "credential_ref": "",      // read access; name of the secret, not its value
@@ -52,15 +52,15 @@
     "state_mapping": {}        // C08: internal state (§7.4) to board state
   },
 
-  "environments": [            // B04
+  "environments": [            // B04 // reserved: I4
     { "name": "", "deploy_level_row": "" }   // name: local | bench | dev | staging | prod; row: R9 or R10 (§6.2), or none
   ],
 
-  "telemetry": [               // D01, D05: read-only by default (POL-06)
+  "telemetry": [               // D01, D05: read-only by default (POL-06) // reserved: I9
     { "name": "", "type": "", "access": "read-only", "credential_ref": "" }   // type: logs | metrics | traces | ...
   ],
 
-  "data_constraints": {        // B08, D06
+  "data_constraints": {        // B08, D06 // reserved: I6
     "residency": "",
     "retention": "",
     "anonymization": ""

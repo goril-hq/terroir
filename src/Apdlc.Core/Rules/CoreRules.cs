@@ -101,15 +101,18 @@ public sealed class CommitMessageRule : IRule
         }
 
         var requireCard = context.Options.RequireCardReference ||
-                          (context.Project is { } project && RequiresCard(project, RepositoryTop(context, HostPath.Normalise(directory, payload.Cwd))));
+                          (context.Project is { } project && RequiresCard(project, RepositoryTop(context, HostPath.Normalise(directory, payload.Cwd)), context.Paths));
         var problem = Problem(texts, requireCard);
         return problem is null ? RuleVerdict.None(Id) : new RuleVerdict(Id, Decision.Deny, problem);
     }
 
-    /// <summary>Whether a commit in the repository at <paramref name="repositoryHostPath"/> names its card (rules.card_reference_repositories).</summary>
-    public static bool RequiresCard(ProjectContext project, string? repositoryHostPath)
+    /// <summary>
+    /// Whether a commit in the repository at <paramref name="repositoryHostPath"/> names its card
+    /// (rules.card_reference_repositories); a linked worktree is taken at its main checkout's place.
+    /// </summary>
+    public static bool RequiresCard(ProjectContext project, string? repositoryHostPath, IPathResolver? paths = null)
     {
-        var rel = HostPath.Relative(repositoryHostPath, project.HostRoot);
+        var rel = paths is null ? HostPath.Relative(repositoryHostPath, project.HostRoot) : ProjectResolver.ProjectRelative(project, repositoryHostPath, paths);
         return rel is not null && project.Config.Rules.CardReferenceRepositories.Any(p => p.IsMatch(rel));
     }
 

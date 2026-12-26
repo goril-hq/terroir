@@ -7,7 +7,9 @@ namespace Apdlc.Core.Projects;
 /// The configured level of a row of a Project's autonomy matrix (`.agentic/autonomy-policy.json`,
 /// spec 3.0 §6.2). Only what the guard reads before action IDs exist: a row's level, by its prefix
 /// (`R8` finds `R8_merge`). No Project, no file, no row, an unreadable file or a level the row does
-/// not allow gives the row's default for a new Project, so the guard fails closed (SEC-17).
+/// not allow gives the row's default for a new Project, so the guard fails closed (SEC-17). A file
+/// that is not JSON also makes the Project's R11 list unreadable (<see cref="RestrictedActions"/>):
+/// core.project-access then refuses every call that can change something, whatever the row's level.
 /// </summary>
 public static class AutonomyPolicy
 {

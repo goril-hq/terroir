@@ -22,7 +22,7 @@ material decision by an approver (POL-04), loaded by hash and audited.
 | R8 | Merge, pull request completion, check-in | FORBIDDEN | APPROVAL (G04 decided) |
 | R9 | Deploy non-production | FORBIDDEN | FORBIDDEN (G05 open) |
 | R10 | Deploy production | FORBIDDEN | FORBIDDEN (G06 open) |
-| R11 | Restricted actions | APPROVAL | APPROVAL; list extended by G07 (board writes, check-ins, pushes, pull requests, history rewrite, runtime starts, third-party code edits, messages, contact with an end customer, decompiling, new connector or web route, closing an item with open criteria) |
+| R11 | Restricted actions | APPROVAL | APPROVAL; list extended by G07 (board writes, check-ins, pushes, pull requests, history rewrite, runtime starts, third-party code edits, messages, contact with an end customer, decompiling, new connector or web route, closing an item with open criteria); what the guard reads of the list: below |
 | R12 | Switch model or provider | APPROVAL | APPROVAL (J07 open) |
 | R13 | Self-granted permissions, bypass, writing the guard's audit or control state, over budget, unapproved provider or route, out of scope, another Client's data | FORBIDDEN | FORBIDDEN |
 
@@ -33,6 +33,21 @@ versus remote).
 Project's G07 lists pushes, pull requests, board writes and check-ins as restricted, so its writes
 need one approval each whatever its Client's granularity (K02). To use plan approval there, those
 actions would move from R11 to R7, R8, R2 and R3 at APPROVAL: a decision of the user (POL-04).
+
+**What the guard reads of R11's list (D2, 2026-12-19).** `restricted_actions` in a Project's
+`autonomy-policy.json` and in its `client.json`, joined. The list only adds: a name holds its rows
+at APPROVAL at most and never lowers a level. `push` and `pull_request` hold R7 push,
+`local_commit` R7 local, `history_rewrite` both parts of R7 (so every local commit needs
+approval: the guard cannot tell a rewrite from a commit yet), `board_write` R2 and R3, `check_in`
+and `merge` R8, `deploy` R9 and R10. `destructive_data_migration`, `irreversible_data_deletion`
+and `security_policy_change` are held by R11's own patterns whatever the list says. Ten names no call
+shows yet (`payment_or_pricing_rule_change`, `material_contractual_change`,
+`external_spending_outside_budget`, `runtime_start`, `third_party_code_edit`, `message`,
+`end_customer_contact`, `decompiling`, `new_connector_or_web_route`,
+`closing_item_with_open_criteria`) are accepted and not held; `apdlc doctor` warns. Any other name,
+a `restricted_actions` that is not a list of names, or an `autonomy-policy.json` or `client.json`
+that is not JSON, makes the policy unreadable: `core.project-access` refuses every call that can
+change something until it is fixed, and doctor names what is wrong.
 
 ## 2. Enforcement design (POL-01)
 
@@ -46,6 +61,19 @@ actions would move from R11 to R7, R8, R2 and R3 at APPROVAL: a decision of the 
 - **One dispatcher per hook event** (ADR 0005) is the policy enforcement point for every tool call.
   Order: kill switch and revocations, R13, approval-gated actions (R2, R3, R5 to R12), hygiene,
   coordination. A module that errors fails closed for R13 and R11 and is reported.
+- **The Project of a call comes from every target it names** (2026-12-19, audit SEC-A04, decision
+  D3 in its narrow reading): the working directory, each `git -C` directory (several composed as
+  git does), and the file of `Edit`, `Write`, `MultiEdit` or `NotebookEdit`. A target in a linked
+  worktree (a temp-folder worktree, relative `--relative-paths` links included) belongs to the
+  Project of its main checkout, and the Project rules read its paths at their place in that
+  checkout. `core.project-scope` refuses a call that can change something when its targets lie in
+  two Projects, or when one (or the main checkout of a linked worktree it names) lies under a
+  registered root whose own `.agentic/project.json` cannot be found, or that the service cannot read
+  (a working directory there is `core.project-access`'s); and, Projects being registered, when a
+  `-C` directory is built at run time (a `$` or a backtick, a bare `(` in PowerShell; a parenthesis
+  in a quoted path is text), with a reason that says to write the directory literally. A read
+  passes. A call whose targets all lie outside every registered root keeps the core rules only.
+  Not targets yet: `--git-dir`, `--work-tree`, a leading `cd`, and the paths inside shell commands.
 - **The rows a command shows are read from the Project's matrix** (decision log, 2026-11-29):
   R2, R3, R7 (local and remote) and R8 by `core.remote-writes` and `core.autonomy`, R9 and R10
   (deploys, the stricter of the two, since a command does not say which environment) and R11

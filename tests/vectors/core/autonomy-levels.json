@@ -729,6 +729,32 @@
         "Cwd": "{fixture-root}\\default"
       },
       "expect": "deny"
+    },
+    {
+      "id": "al-052",
+      "name": "R7 local APPROVAL: an empty -C hides nothing, git -C '' commit is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "git -C '' commit -m x"
+        },
+        "Cwd": "{fixture-root}\\local"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "al-053",
+      "name": "R7 local APPROVAL: PowerShell, git -C '' commit is denied",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "git -C '' commit -m x"
+        },
+        "Cwd": "{fixture-root}\\local"
+      },
+      "expect": "deny"
     }
   ]
 }
