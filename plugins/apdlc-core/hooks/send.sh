@@ -8,7 +8,40 @@
 #   3. a chosen socket is never retried over TCP, even when its file is gone (a stopped service
 #      removes it), so a program squatting the port cannot answer for a stopped service;
 #   4. any failure exits 2, which blocks the call (fail closed).
+# A variable from before the rename (APDLC_*, any case) exits 2 too, as in the CLI: it is named, with
+# its replacement, never silently ignored and never shown with its value.
 set -u
+
+# This runs on every tool call, so builtins look first: no trace of the old prefix in the shell's own
+# variables, names or values, and awk is not started. `set` leaves out an exported name that is not a
+# shell identifier (APDLC_A.B): the hook misses it, the CLI and the service still refuse it.
+vars=$(set) || {
+  echo "terroir: the shell cannot list its variables to check for those from before the rename" >&2
+  exit 2
+}
+legacy=
+case "$vars" in
+  *[Aa][Pp][Dd][Ll][Cc]_*)
+    # awk reads the names themselves: in the output of `set` or `env`, a line of another variable's
+    # value could pass for one.
+    legacy=$(LC_ALL=C awk 'BEGIN {
+      for (name in ENVIRON) {
+        if (toupper(substr(name, 1, 6)) != "APDLC_") continue
+        for (i = ++n; i > 1 && names[i - 1] > name; i--) names[i] = names[i - 1]
+        names[i] = name
+      }
+      for (i = 1; i <= n; i++) printf "%s%s (now TERROIR_%s)", (i > 1 ? ", " : ""), names[i], toupper(substr(names[i], 7))
+    }' </dev/null) || {
+      echo "terroir: awk cannot check for variables from before the rename" >&2
+      exit 2
+    }
+    ;;
+esac
+unset vars
+if [ -n "$legacy" ]; then
+  printf '%s\n' "terroir: variables from before the rename to terroir are still set; rename or remove them: $legacy" >&2
+  exit 2
+fi
 
 case "${1:-}" in
   PreToolUse | PostToolUse | SessionEnd) event=$1 ;;

@@ -836,14 +836,14 @@ public sealed class ServiceClientTests : IAsyncLifetime
     // Two services: the install's own socket (the layout's, through the door client's seam) and a
     // listener TERROIR_SOCKET names, as a session could set it. The kill switch and the control view
     // talk to the install only, and say TERROIR_SOCKET was ignored.
-    private async Task<(FakeHost Host, string Installed, string Decoy)> InstallAndDecoy(string? serviceConfig)
+    private async Task<(FakeHost Host, string Installed, string Decoy)> InstallAndDecoy(string? serviceConfig, Dictionary<string, string>? extra = null)
     {
         var installed = SocketPath();
         var decoyDir = Directory.CreateDirectory(Path.Combine(_socketDir, "d")).FullName;
         var decoy = Path.Combine(decoyDir, "terroir.sock");
         await Start(new ServiceListen(installed, null), ServiceInstall.Service, Path.Combine(_dir.Path, "installed-data"), Door());
         await Start(new ServiceListen(decoy, null), ServiceInstall.Manual, Path.Combine(_dir.Path, "decoy-data"));
-        var vars = new Dictionary<string, string> { ["TERROIR_SOCKET"] = decoy };
+        var vars = new Dictionary<string, string>(extra ?? []) { ["TERROIR_SOCKET"] = decoy };
         if (serviceConfig is not null)
         {
             vars[Program.ServiceConfigVariable] = serviceConfig;
@@ -907,6 +907,70 @@ public sealed class ServiceClientTests : IAsyncLifetime
         using var real = ServiceClient.Installed(installed);
         Assert.Contains("\"killed\":true", await real.GetAsync("/control?project=example"));
     }
+
+    // A variable from before the rename refuses every command but these two on an install: a session
+    // could set one in the user's environment, and it must not stop a kill.
+    [Theory]
+    [InlineData("kill")]
+    [InlineData("revoke")]
+    public async Task A_leftover_apdlc_variable_only_warns_when_the_kill_switch_acts_on_an_install(string action)
+    {
+        var (host, installed, decoy) = await InstallAndDecoy(ConfigFile(), Leftovers());
+        AtTheInstall(installed);
+        string[] args = action == "kill" ? ["kill", "--project", "example"] : ["revoke", "github", "--project", "example"];
+
+        var (code, _, error) = Run(host, args);
+
+        Assert.True(code == Program.Ok, $"exit {code}: {error}");
+        Assert.Contains("terroir: warning: ", error);
+        Assert.Contains("APDLC_DATA (now TERROIR_DATA), APDLC_SOCKET (now TERROIR_SOCKET)", error);
+        Assert.DoesNotContain("value-never-printed", error);
+        using var real = ServiceClient.Installed(installed);
+        using var other = ServiceClient.Installed(decoy);
+        var expected = action == "kill" ? "\"killed\":true" : "\"github\"";
+        Assert.Contains(expected, await real.GetAsync("/control?project=example"));
+        Assert.DoesNotContain(expected, await other.GetAsync("/control?project=example"));
+    }
+
+    [Theory]
+    [InlineData("resume", "--project", "example")]
+    [InlineData("restore", "github", "--project", "example")]
+    [InlineData("status", "--project", "example")]
+    [InlineData("control", "--project", "example")]
+    public async Task A_leftover_apdlc_variable_refuses_the_other_control_commands_on_an_install(params string[] args)
+    {
+        var (host, installed, _) = await InstallAndDecoy(ConfigFile(), Leftovers());
+        AtTheInstall(installed);
+
+        var (code, output, error) = Run(host, args);
+
+        Assert.Equal(Program.Usage, code);
+        Assert.Contains("APDLC_DATA (now TERROIR_DATA)", error);
+        Assert.DoesNotContain("warning", error);
+        Assert.Empty(output);
+    }
+
+    [Theory]
+    [InlineData("kill", "--project", "example")]
+    [InlineData("revoke", "github", "--project", "example")]
+    public void A_leftover_apdlc_variable_refuses_the_kill_switch_without_an_install(params string[] args)
+    {
+        var data = Path.Combine(_dir.Path, "local-data");
+        var variables = Leftovers();
+        variables[DataRoot.OverrideVariable] = data;
+        DoorClient.TargetOverride.Value = new DoorTarget(Path.Combine(_dir.Path, "no-install", "service.json"), Path.Combine(_dir.Path, "none.sock"), () => null);
+
+        var (code, output, error) = Run(new FakeHost(HostOs.Linux, "/home/someone", variables), args);
+
+        Assert.Equal(Program.Usage, code);
+        Assert.Contains("APDLC_DATA (now TERROIR_DATA)", error);
+        Assert.DoesNotContain("warning", error);
+        Assert.Empty(output);
+        Assert.False(Directory.Exists(data));
+    }
+
+    private static Dictionary<string, string> Leftovers() =>
+        new() { ["APDLC_DATA"] = "value-never-printed", ["APDLC_SOCKET"] = "value-never-printed" };
 
     // Elevated, doctor's service lines come from the install too; unelevated it reports the hooks' path.
     [Fact]

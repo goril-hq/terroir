@@ -21,6 +21,9 @@ public interface IHostEnvironment
     string HomeDirectory { get; }
 
     string? GetVariable(string name);
+
+    /// <summary>The names of the variables that are set, an empty value included; never their values.</summary>
+    IEnumerable<string> VariableNames { get; }
 }
 
 /// <summary>The real machine.</summary>
@@ -34,4 +37,6 @@ public sealed class SystemHostEnvironment : IHostEnvironment
     public string HomeDirectory { get; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
     public string? GetVariable(string name) => Environment.GetEnvironmentVariable(name);
+
+    public IEnumerable<string> VariableNames => Environment.GetEnvironmentVariables().Keys.Cast<string>();
 }

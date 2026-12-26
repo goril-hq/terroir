@@ -9,7 +9,7 @@ namespace Terroir.Cli;
 
 /// <summary>
 /// The <c>terroir</c> command line (I0 skeleton). Exit codes: 0 success, 1 a check found something,
-/// 2 usage error.
+/// 2 usage error or a leftover variable from before the rename (<see cref="LegacyNames"/>).
 /// </summary>
 public static class Program
 {
@@ -38,6 +38,25 @@ public static class Program
 
     public static int Run(string[] args, TextReader input, TextWriter output, TextWriter error, IHostEnvironment host)
     {
+        // The kill switch and the control view on the layout's install talk to that install whatever
+        // TERROIR_* says, so such a variable a session set cannot stop a kill.
+        var verb = args.Length > 0 ? args[0] : "";
+        var pinned = verb is "kill" or "revoke" or "control" or "status" && ServiceClient.InstalledHere(host);
+
+        // Then, before any command, help and version included: a variable from before the rename is
+        // refused, never ignored. Under the Windows service manager the Event Log gets it. Only kill and
+        // revoke on that install go on, with a warning: a session could set such a variable too.
+        if (LegacyNames.Refusal(host) is { } refusal)
+        {
+            if (!(pinned && verb is "kill" or "revoke"))
+            {
+                ReportStartupError($"{ProductInfo.Name}: {refusal}", error, UnderTheWindowsServiceManager(), WriteToEventLog);
+                return Usage;
+            }
+
+            error.WriteLine($"{ProductInfo.Name}: warning: {refusal}; {verb} does not read them and goes on");
+        }
+
         if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
         {
             WriteHelp(output);
@@ -46,9 +65,7 @@ public static class Program
 
         // The commands that tell a service install from the others: a mistyped TERROIR_SERVICE_CONFIG
         // must stop them, never make them take the direct or TCP path while the hook uses the socket.
-        // The kill switch and the control view on the layout's install skip it: they talk to that
-        // install whatever the environment says, so a variable a session set cannot stop a kill.
-        var pinned = args[0] is "kill" or "revoke" or "control" or "status" && ServiceClient.InstalledHere(host);
+        // The pinned commands skip it.
         if (!pinned && args[0] is "doctor" or "health" or "backup" or "uninstall-hint" or "kill" or "resume" or "revoke" or "restore" or "control" or "status" or "compare" or "door" or "secret")
         {
             try
@@ -1331,5 +1348,7 @@ public static class Program
         public string HomeDirectory => inner.HomeDirectory;
 
         public string? GetVariable(string name) => values.TryGetValue(name, out var value) ? value : inner.GetVariable(name);
+
+        public IEnumerable<string> VariableNames => inner.VariableNames.Union(values.Keys);
     }
 }

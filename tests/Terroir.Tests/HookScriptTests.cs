@@ -121,6 +121,7 @@ public sealed class HookScriptTests : IAsyncLifetime
         };
         start.ArgumentList.Add(script);
         start.ArgumentList.Add(hookEvent);
+        ChildEnvironment.RemoveLegacyNames(start);
         start.Environment.Remove("TERROIR_SOCKET");
         start.Environment.Remove("TERROIR_PORT");
         start.Environment.Remove("PROGRAMDATA");
@@ -324,6 +325,78 @@ public sealed class HookScriptTests : IAsyncLifetime
         }
 
         Assert.Equal(0, tcp.Connections);
+    }
+
+    // The rename to terroir: a variable left from before it is refused, never silently ignored. The
+    // working transport beside it proves that the refusal, not a missing service, stops the call.
+    [BashFact]
+    public void A_leftover_apdlc_variable_exits_2_and_is_named_without_its_value()
+    {
+        using var tcp = new CountingTcpService();
+
+        var run = Send("PreToolUse", new() { ["APDLC_SOCKET"] = "value-never-printed", ["TERROIR_PORT"] = Port(tcp.Port) });
+
+        Assert.Equal(2, run.ExitCode);
+        Assert.Contains("APDLC_SOCKET (now TERROIR_SOCKET)", run.Stderr);
+        Assert.DoesNotContain("value-never-printed", run.Stderr + run.Stdout);
+        Assert.Equal(0, tcp.Connections);
+    }
+
+    [BashFact]
+    public void Every_leftover_variable_is_named_in_any_case_even_empty_or_beside_its_new_name()
+    {
+        using var tcp = new CountingTcpService();
+
+        var run = Send("PreToolUse", new() { ["apdlc_mode"] = "shadow", ["Apdlc_Data"] = "", ["APDLC_PORT"] = "1", ["TERROIR_PORT"] = Port(tcp.Port) });
+
+        Assert.Equal(2, run.ExitCode);
+        Assert.Contains("APDLC_PORT (now TERROIR_PORT)", run.Stderr);
+        Assert.Contains("Apdlc_Data (now TERROIR_DATA)", run.Stderr);
+        Assert.Contains("apdlc_mode (now TERROIR_MODE)", run.Stderr);
+        Assert.Equal(0, tcp.Connections);
+    }
+
+    [BashFact]
+    public void A_value_or_another_name_that_only_mentions_the_old_prefix_is_not_refused()
+    {
+        using var tcp = new CountingTcpService();
+
+        var run = Send("PreToolUse", new()
+        {
+            ["SOME_NOTES"] = "first line\nAPDLC_PORT=1\napdlc_mode=shadow",
+            ["MY_APDLC_PORT"] = "1",
+            ["APDLCX"] = "1",
+            ["TERROIR_PORT"] = Port(tcp.Port),
+        });
+
+        Assert.True(run.ExitCode == 0, $"exit {run.ExitCode}: {run.Stderr}");
+        Assert.Equal(1, tcp.Connections);
+    }
+
+    // The hook runs on every tool call and a process is slow to start on Windows, so awk runs only
+    // when the shell's own variables mention the old prefix. BASH_ENV puts a counting awk in front.
+    [BashFact]
+    public void Awk_runs_only_when_the_old_prefix_appears()
+    {
+        using var tcp = new CountingTcpService();
+        var marker = Path.Combine(_data.Path, "awk-ran");
+        var intercept = _data.Write("bash-env.sh", $"awk() {{ : > '{marker.Replace('\\', '/')}'; command awk \"$@\"; }}\n");
+        (string Name, string Value, bool AwkRuns, int Exit)[] cases =
+        [
+            ("TERROIR_MODE", "shadow", false, 0),
+            ("SOME_NOTES", "mentions Apdlc_port", true, 0),
+            ("apdlc_mode", "shadow", true, 2),
+            ("Apdlc_Mode", "", true, 2),
+        ];
+        foreach (var (name, value, awkRuns, exit) in cases)
+        {
+            File.Delete(marker);
+
+            var run = Send("PreToolUse", new() { [name] = value, ["BASH_ENV"] = intercept.Replace('\\', '/'), ["TERROIR_PORT"] = Port(tcp.Port) });
+
+            Assert.True(run.ExitCode == exit, $"{name}: exit {run.ExitCode}: {run.Stderr}");
+            Assert.True(awkRuns == File.Exists(marker), $"{name}: awk ran: {!awkRuns}");
+        }
     }
 
     [BashFact]

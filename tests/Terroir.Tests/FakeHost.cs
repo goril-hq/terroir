@@ -11,6 +11,24 @@ internal sealed class FakeHost(HostOs os, string home, Dictionary<string, string
     public string HomeDirectory { get; } = home;
 
     public string? GetVariable(string name) => _variables.TryGetValue(name, out var value) ? value : null;
+
+    public IEnumerable<string> VariableNames => _variables.Keys;
+}
+
+/// <summary>What a test's child process inherits from the machine that runs the suite.</summary>
+internal static class ChildEnvironment
+{
+    /// <summary>
+    /// Removes every <c>APDLC_*</c> variable: a machine that still has the old service sets some, and
+    /// the program and the hook refuse to run with one (<see cref="LegacyNames"/>).
+    /// </summary>
+    public static void RemoveLegacyNames(System.Diagnostics.ProcessStartInfo start)
+    {
+        foreach (var name in start.Environment.Keys.Where(k => k.StartsWith("APDLC_", StringComparison.OrdinalIgnoreCase)).ToList())
+        {
+            start.Environment.Remove(name);
+        }
+    }
 }
 
 /// <summary>A temporary directory deleted after the test.</summary>
