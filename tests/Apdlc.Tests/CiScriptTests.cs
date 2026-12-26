@@ -345,7 +345,7 @@ public class CiScriptTests
     [InlineData("templates/.agentic/README.md")]
     [InlineData(".github/dependabot.yml")]
     [InlineData(".github/release.yml")]
-    [InlineData(".github/rulesets/master.json")]
+    [InlineData(".github/rulesets/main.json")]
     [InlineData(".claude/settings.json")]
     [InlineData(".mcp.json")]
     public void A_document_or_setting_alone_skips_the_steps(string path)
@@ -411,14 +411,26 @@ public class CiScriptTests
     }
 
     [Fact]
-    public void Ci_has_no_path_filter()
+    public void Private_workflows_require_explicit_runs()
     {
-        // A required check whose workflow a path filter skipped never reports and blocks the merge:
-        // ci runs on every change and skips its steps through code-changed.sh instead.
-        var ci = File.ReadAllText(Path.Combine(CiScripts.RepoRoot(), ".github", "workflows", "ci.yml"));
-
-        Assert.DoesNotContain("paths-ignore", ci);
-        Assert.DoesNotContain("paths:", ci);
-        Assert.Contains("code-changed.sh", ci);
+        var dir = Path.Combine(CiScripts.RepoRoot(), ".github", "workflows");
+        foreach (var name in new[] { "ci", "hygiene", "release" })
+        {
+            var text = File.ReadAllText(Path.Combine(dir, name + ".yml")).ReplaceLineEndings("\n");
+            var triggers = text.Split("\non:\n")[1].Split("\npermissions:")[0];
+            Assert.Contains("  workflow_dispatch:", triggers);
+            Assert.DoesNotContain("pull_request", triggers);
+            Assert.DoesNotContain("schedule:", triggers);
+            if (name == "release")
+            {
+                Assert.Contains("tags: [\"v*.*.*\"]", triggers);
+                Assert.DoesNotContain("branches:", triggers);
+                Assert.Contains("require-green-ci.sh", text);
+            }
+            else
+            {
+                Assert.DoesNotContain("push:", triggers);
+            }
+        }
     }
 }

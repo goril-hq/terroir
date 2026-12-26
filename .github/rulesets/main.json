@@ -1,5 +1,5 @@
 {
-  "name": "master",
+  "name": "main",
   "target": "branch",
   "enforcement": "active",
   "conditions": {

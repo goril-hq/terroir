@@ -37,7 +37,7 @@ inside a quoted argument, PowerShell and Bash forms. Use only generic names (own
 1. **Affected tests while you work.** Ask the script which tests cover what you changed, then run
    them:
    ```
-   filter=$(bash .github/scripts/affected-tests.sh origin/master 2>/dev/null)
+   filter=$(bash .github/scripts/affected-tests.sh origin/main 2>/dev/null)
    if [ "$filter" = full ]; then dotnet test --configuration Release; else dotnet test --configuration Release --filter "$filter"; fi
    ```
    `.github/scripts/affected-tests.sh <base>` reads the files changed since `<base>` (the branch's
@@ -51,7 +51,7 @@ inside a quoted argument, PowerShell and Bash forms. Use only generic names (own
    `timing`); the expression excludes them. Do not hand-pick classes.
 2. **The full suite once** when the slice is done, before its review:
    `dotnet test --configuration Release` (then `dotnet build-server shutdown`). Every test and
-   vector passes, and the counts went up. CI runs it again on the pull request.
+   vector passes, and the counts went up. Run local verification before merge.
 3. **Mutations on the changed lines only**: break what the diff changed (`git diff <base> --
    src/`), never untouched code, in plausible ways (drop a verb, accept a write method, skip
    quoted names, ignore an option that takes a value). Each mutation runs the affected tests of

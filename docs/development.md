@@ -34,7 +34,7 @@ the word `full` when nothing narrow covers the change (the dispatcher, `ServiceR
 the Project layer, a build file, a source file its map does not know):
 
 ```
-filter=$(bash .github/scripts/affected-tests.sh origin/master 2>/dev/null)
+filter=$(bash .github/scripts/affected-tests.sh origin/main 2>/dev/null)
 if [ "$filter" = full ]; then dotnet test --configuration Release; else dotnet test --configuration Release --filter "$filter"; fi
 ```
 
@@ -185,22 +185,28 @@ a scratch folder outside this repository, never into a commit.
 
 ## Continuous integration
 
-Each push to `master` and each pull request runs every workflow below; what a change cannot break is skipped inside the jobs:
+Ordinary branch pushes, PRs and merges into main start no hosted jobs in these workflows.
+Run locally on a trusted checkout with Bash, Git and the SDK from global.json. Restore NuGet
+dependencies while online. Local computing does not consume GitHub Actions minutes.
 
-- **hygiene** (`.github/workflows/hygiene.yml`, always): no em dash, no real user's home folder, no
-  personal e-mail in a tracked file, every Markdown table row as wide as its header, every plan with
-  a status line under its title, every action pinned by commit SHA (`.github/scripts/hygiene.sh`).
-  The private-name check stays local: its name lists never leave the PC. Job **doc tests** runs the test classes that read documents
-  (`UsageDocTests`, `SkipHonestyTests`, `CiScriptTests`, `AffectedTestsScriptTests`, `DocTestsJobTests`, `HereStringWriteTests`), since a change made
-  only of documents skips the steps of `ci`; `DocTestsJobTests` fails when a class that reads a document is
-  missing from the job's filter.
-- **ci** (`.github/workflows/ci.yml`). Its first job, **changes**, lists the changed files and asks
-  `.github/scripts/code-changed.sh` whether any needs ci. When the change holds only documents
-  (`*.md` at the root, `docs/`, the templates' `.md`), GitHub settings (Dependabot, release
-  categories, rulesets) or the Claude Code tooling (`.claude/`, `.mcp.json`), the jobs below
-  still start but skip every step and pass: a job skipped as a whole, or a workflow skipped by a
-  path filter, never reports its check, and a required check that never reports blocks the merge.
-  A manual run, or a base commit the checkout does not hold, runs everything.
+```bash
+bash .github/scripts/local-ci.sh quick    # affected tests against origin/main, fallback to full
+bash .github/scripts/local-ci.sh          # hygiene, Release tests and isolated timing tests
+bash .github/scripts/local-ci.sh hygiene # repository checks only, no SDK required
+```
+
+Use quick during edits. Before merging, review the final diff and run full on the exact clean
+revision. Record the SHA, OS and outcome in the PR. Repeat if the revision changes. A local
+run covers one machine. Privileged installation, other operating systems, AOT and container
+smoke tests need their own validation. Keep the private-name check on the owner's machine.
+
+Hosted runs consume the organization's shared allowance. Check the Actions budget and enable
+stop usage at the limit before dispatch. If the allowance runs out, keep developing locally
+and defer hosted checks and publishing. Avoid attaching a persistent runner to a personal PC.
+
+- **hygiene** is an optional manual check of repository conventions and document tests.
+- **ci** is the full manual matrix. Use `gh workflow run ci.yml --ref main` or select a
+  reviewed branch in Actions. The Linux test job includes repository hygiene.
   - **test** on Windows and Linux: the full suite without the `Category=Timing` tests, then the native AOT build and a smoke run of
     the binary. On Linux the path-based tests see Windows host paths through a path map, as the
     container does (`tests/Apdlc.Tests/HostFixture.cs`). Skipped tests are pinned per job in
@@ -213,21 +219,15 @@ Each push to `master` and each pull request runs every workflow below; what a ch
   - **timing** on Windows and Linux: the tests tagged `Category=Timing` (they assert elapsed time:
     median-of-five budgets, deadlines), alone, with test collections run one at a time and a runner
     of their own, so a loaded machine does not fail them. Thresholds are unchanged. A run that ran
-    none fails. Its check names are `timing (windows-latest)` and `timing (ubuntu-latest)`; both
-    join the `master` ruleset's required list (`.github/rulesets/master.json`) after five green runs
-    in a row on `master` (decision log 2026-12-19). Both systems stay: CI is free on this public
-    repository, and Windows is where the guard runs and reads PowerShell.
+    none fails. Its check names are `timing (windows-latest)` and `timing (ubuntu-latest)`.
   - **image**: the amd64 image built and smoke-tested. The arm64 image runs on demand (Actions, run
     workflow, arm64), since emulation is slow.
-
-Why: Actions minutes are counted double on Windows and ten times on macOS, and the free plan
-gives 2,000 a month; one busy day of full runs used about 480 (2026-11-28).
 
 ## Dependency updates
 
 `.github/dependabot.yml` opens pull requests every Monday for the NuGet packages, the .NET SDK in
 `global.json` and the workflow actions. Minor and patch versions come grouped, one pull request per
-ecosystem; a major version comes alone. They go through CI like any other change. Every workflow
+ecosystem; a major version comes alone. Review and test them locally before merging. Every workflow
 action is pinned by the commit SHA of a release, written `owner/repo@<40 hex> # vX.Y.Z` (a tag can
 move, a commit cannot); hygiene check 6 refuses an unpinned one. The `github-actions` entry of
 `dependabot.yml` updates the SHA and its version comment together. The base images
@@ -253,43 +253,27 @@ known limits), followed by the artifacts and the list of merged pull requests, g
 `.github/release.yml`. The workflow stops if the section is missing.
 
 To release: in one pull request, raise `<Version>` and turn `[Unreleased]` in `CHANGELOG.md` into
-`[X.Y.Z] - <date>`; then tag the merge commit (`git tag -a vX.Y.Z <commit>`,
-`git push origin vX.Y.Z`). The release waits for a green `ci` run on the tagged commit (job `gate`,
+`[X.Y.Z] - <date>`; then dispatch full CI on main. Verify the successful run's
+head SHA matches the intended merge commit before tagging that exact SHA. Check the remaining
+budget first. Push the version tag only when ready to publish. The release waits for a green `ci` run on the tagged commit (job `gate`,
 `.github/scripts/require-green-ci.sh`: it waits up to 90 minutes for a run in progress, fails after
 five minutes with the command to start one when there is none, and fails after five minutes of
-listing errors with the last error). Every commit to `master` gets a `ci` run, documents only
-included; when one has none (a run cancelled or lost), start one on the tag
-(`gh workflow run ci.yml --ref vX.Y.Z`) and re-run the release. A pull
-request that changes the `Dockerfile` runs it as a dry run that
-builds the image only; one that changes the workflow builds everything. Neither publishes.
+listing errors with the last error). If needed, dispatch `gh workflow run ci.yml --ref vX.Y.Z`
+and retry after success. Manual release dispatch is a dry run. The default builds the image
+only. Selecting natives adds Windows, Linux and macOS builds. Verify GHCR visibility separately.
 
-The repository is public, and so is the package once its first release under this repository is
-out (check its visibility in the package settings after that release). To run the published image
-instead of a local build, point `image:` in `compose.yaml` at `ghcr.io/<owner>/apdlc@<digest>` (the
-digest is in the release notes). The releases up to v0.3.x stay in the earlier private repository
-(decision log, 2026-12-18).
+## Pull requests into main
 
-## Pull requests into a protected master
-
-`master` changes only through a pull request whose seven required checks passed (`hygiene`,
-`doc tests`, `test (windows-latest)`, `test (ubuntu-latest)`, `image`,
-`service install (windows-latest)`, `service install (ubuntu-latest)`) on a branch up to date
-with `master`. No force push, no deletion, linear history
-(squash merges only), conversations resolved. No approval is required while there is one
-maintainer. The rule set is kept in `.github/rulesets/master.json` and **enforced by GitHub since
-2026-12-18** (decision log). A change to it is made in the file first, then applied in the
-repository settings (Rules, Rulesets, `master`, or Import a ruleset).
-
-Every required check reports on every pull request: `ci` has no path filter and skips the steps,
-not the jobs, of a change made only of documents (Continuous integration). A new job that must be
-required follows the same pattern, or a documents-only pull request waits forever.
+Use PRs by convention. The archived check configuration in `.github/rulesets/main.json`
+is not enforced. Do not import it unchanged with manual workflows as required contexts may
+never run. No direct or forced pushes to main.
 
 The flow: a branch named `type/subject` (for example `ci/dependabot`), commits in Conventional
 Commits, a pushed branch, a pull request titled like a commit (a squash merge makes the title the
-commit subject), merged once CI is green.
+commit subject), merged after local verification and review.
 
 **The route from a Claude Code session** (`/pr-flow`, decision log 2026-12-09): the GitHub CLI.
-`gh pr create` opens the pull request, `gh pr checks <n> --watch` waits for CI, and
+`gh pr create` opens the pull request, the author verifies local results and any requested runs, and
 `gh pr merge <n> --squash --match-head-commit <sha>` merges it; the two writes carry the approval
 marker and the user confirms each in Claude Code's own prompt. The GitHub connector's write tools
 are not used: the `github` pack refuses them once the service enforces. `gh` must be installed and
