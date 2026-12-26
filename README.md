@@ -1,3 +1,5 @@
+<img src="assets/brand/terroir-lockup.svg" alt="terroir" width="360">
+
 # terroir
 
 **A [GoRil](https://github.com/goril-hq) product.**
@@ -6,10 +8,11 @@
 
 A guard and, later, an operator for AI coding sessions on my own machine.
 
-Previously known as **agentic-pdlc**, the project is transitioning to **terroir** (see the [rename plan](docs/superpowers/plans/2026-12-16-rename-terroir.md)). Existing command and component names remain unchanged.
+It was named `apdlc` up to v0.3.x; v0.4.0 is the first version named terroir. To move an installed
+`apdlc`: [the migration](docs/installation.md#move-from-apdlc-to-terroir).
 
 Today (v0.3.1) it is a **policy check on every tool call a Claude Code session makes**: before a
-command runs or a file is written, a hook sends the call to a small local service, `apdlc`, which
+command runs or a file is written, a hook sends the call to a small local service, `terroir`, which
 decides from rules whether it may go ahead. It stops a session from pushing, merging, writing to a
 board or leaking a secret without my word, and keeps an audit of every verdict. It runs as a
 background OS service under its own account, reached over a local socket; a Docker container stays
@@ -24,7 +27,7 @@ budget. Finding work by itself (telemetry, market watch, prioritisation) is an o
 
 | Step | What it brings | State |
 |---|---|---|
-| I0 Foundations | the `apdlc` program, the container, test vectors from the old PowerShell guards | done |
+| I0 Foundations | the `terroir` program, the container, test vectors from the old PowerShell guards | done |
 | I1 Policy enforcement | the hook dispatcher and its rules, shadow and enforce modes, audit, kill switch | built; in **shadow** on a real Project; a new one-week shadow comparison on the native service, then enforce |
 | [I1.5 Evidence and verification](docs/evidence-verification.md) | independently compare policy decisions, adapter behavior and actual effects in synthetic cases | planned after I1 exit |
 | I2 Approvals and delivery plans | approval of a specific action by its ID (`approve A-20261128-007`), or of a whole delivery plan where the client allows it, instead of a marker the AI could add itself | after I1.5 and wall prerequisites |
@@ -42,7 +45,7 @@ Details and exit criteria: `docs/implementation-roadmap.md`.
 ```mermaid
 flowchart LR
     S["Claude Code session"] -- "tool call (JSON)" --> H["hook: send.sh (curl)"]
-    H -- "POST /hook/PreToolUse<br/>over the socket" --> D["apdlc service<br/>dispatcher + rules"]
+    H -- "POST /hook/PreToolUse<br/>over the socket" --> D["terroir service<br/>dispatcher + rules"]
     D -- "allow, ask or deny" --> H
     H -- "exit 2 if the service is down" --> S
     D --> A[("audit, data root<br/>the service's own")]
@@ -64,13 +67,13 @@ flowchart LR
   apply, and its own rules as configuration. The service finds the Project from the call's working
   directory.
 - **Shadow and enforce.** In shadow mode the service records what it would decide and answers
-  nothing, so a new rule can be compared with reality first (`apdlc compare` matches the audit with
+  nothing, so a new rule can be compared with reality first (`terroir compare` matches the audit with
   what the old hooks did). In enforce mode it refuses.
 - **Runtimes.** Claude Code today; Codex and Junie are planned behind one adapter each, judged by
   the same rules, each with a stated support level, and used on a Project only if it approves them
   (ADR 0013).
 - **Fail closed.** If the service is down, the hook exits 2 and Claude Code refuses the call.
-- **Kill switch.** `apdlc kill` lets only read-only calls through, for one Project or all; only I
+- **Kill switch.** `terroir kill` lets only read-only calls through, for one Project or all; only I
   lift it.
 - **Approvals.** Until I2, a gated command that carries `CLAUDE_REMOTE_WRITE_OK=1`, added after my
   yes, is put to me in Claude Code's prompt with the whole command; the marker alone never passes.
@@ -85,16 +88,16 @@ Two installs, one per machine. On Windows, hooks run in Git Bash.
 
 - **The service, for daily use** (Windows, Linux; macOS untested). Download the release binary and
   `SHA256SUMS`, print the install script with the binary itself
-  (`apdlc service script install`), read it, run it elevated, then grant each Project with the
-  grant script and run `apdlc doctor`. No Docker needed.
-- **The container, for developing `apdlc`**: copy `.env.example` to `.env`, set the host paths,
-  `docker compose up -d --build`, then `docker compose exec apdlc apdlc doctor`. It listens on
+  (`terroir service script install`), read it, run it elevated, then grant each Project with the
+  grant script and run `terroir doctor`. No Docker needed.
+- **The container, for developing `terroir`**: copy `.env.example` to `.env`, set the host paths,
+  `docker compose up -d --build`, then `docker compose exec terroir terroir doctor`. It listens on
   `127.0.0.1:27613`.
 
 Then, for either: add this repository as a plugin marketplace once per machine
-(`claude plugin marketplace add .` from the repository root), give each Project a `.agentic/`
+(`claude plugin marketplace add ./` from the repository root), give each Project a `.agentic/`
 folder copied from `templates/.agentic/`, and turn the core plugin on for that Project only
-(`claude plugin install apdlc-core@apdlc --scope project`, from the Project root).
+(`claude plugin install terroir-core@terroir --scope project`, from the Project root).
 
 Step by step, with upgrade, rollback and uninstall: **`docs/installation.md`**. Every command, the
 settings, where the data lives and what to do when a hook blocks: **`docs/usage.md`**. How to
@@ -118,7 +121,7 @@ build, test and release: `docs/development.md`. What changed in each version: `C
 
 | Path | Content |
 |---|---|
-| `src/` | `Apdlc.Core` (rules, dispatcher, shell parsing) and `Apdlc.Cli` (the `apdlc` program and service) |
+| `src/` | `Terroir.Core` (rules, dispatcher, shell parsing) and `Terroir.Cli` (the `terroir` program and service) |
 | `tests/` | unit tests and the JSON test vectors |
 | `docs/` | design documents, decisions, roadmap, development guide |
 | `templates/.agentic/` | the per-Project configuration to copy into a Project |
@@ -126,5 +129,6 @@ build, test and release: `docs/development.md`. What changed in each version: `C
 | `tools/replay/` | the release gate: a Project's real tool calls replayed through two versions |
 | `docs/superpowers/` | designs and implementation plans |
 | `Dockerfile`, `compose.yaml` | the image and how the container runs on the host, for development |
+| `assets/brand/` | the logo and the icon of the Windows binary |
 | `.github/` | CI, release, Dependabot |
 | `CLAUDE.md`, `.claude/`, `.mcp.json` | the working rules, hook, skills and agents for an AI session in this repository |

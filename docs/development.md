@@ -8,12 +8,12 @@ in `global.json`). A user who only runs the system needs neither: the service in
 
 | Path | Content |
 |---|---|
-| `Apdlc.slnx` | the solution |
-| `src/Apdlc.Core` | the rules, the shell readers, the dispatcher, the Project layer and the stores (control state, claims), the shadow comparison, the platform layer and the privacy check |
-| `src/Apdlc.Cli` | the `apdlc` command line and service entry point, published native AOT |
-| `tests/Apdlc.Tests` | xUnit tests; synthetic data only (`synthetic` names, `Contoso` and similar) |
+| `terroir.slnx` | the solution |
+| `src/Terroir.Core` | the rules, the shell readers, the dispatcher, the Project layer and the stores (control state, claims), the shadow comparison, the platform layer and the privacy check |
+| `src/Terroir.Cli` | the `terroir` command line and service entry point, published native AOT |
+| `tests/Terroir.Tests` | xUnit tests; synthetic data only (`synthetic` names, `Contoso` and similar) |
 | `tests/vectors` | the JSON test vectors that prove the rules (format in its README) |
-| `plugins/` | the `apdlc-core` plugin: hook registration and the hook script (ADR 0002) |
+| `plugins/` | the `terroir-core` plugin: hook registration and the hook script (ADR 0002) |
 | `tools/replay` | the release gate's replay of real calls (its README) |
 | `templates/.agentic` | the per-Project configuration a Project copies |
 | `.github` | workflows, scripts, Dependabot and the ruleset file |
@@ -23,9 +23,9 @@ in `global.json`). A user who only runs the system needs neither: the service in
 ## Commands
 
 ```
-dotnet build Apdlc.slnx --disable-build-servers
+dotnet build terroir.slnx --disable-build-servers
 dotnet test --configuration Release
-dotnet publish src/Apdlc.Cli -c Release -r win-x64 -o artifacts/win-x64 --disable-build-servers
+dotnet publish src/Terroir.Cli -c Release -r win-x64 -o artifacts/win-x64 --disable-build-servers
 dotnet build-server shutdown
 ```
 
@@ -52,8 +52,8 @@ stop only what the build started, never the user's own (Rider owns the runtime).
 ## The container, the development loop
 
 The container runs the binary built from the working tree, on TCP, with the host folders of `.env`
-mounted: the loop for changing `apdlc` itself. Daily use runs the service install instead
-(`docs/installation.md`, ADR 0012); run one or the other on a machine, never both (`apdlc doctor`
+mounted: the loop for changing `terroir` itself. Daily use runs the service install instead
+(`docs/installation.md`, ADR 0012); run one or the other on a machine, never both (`terroir doctor`
 refuses it). The container is also the future sandbox runtime of background runs (decision log,
 2026-11-29).
 
@@ -62,16 +62,16 @@ copy .env.example .env        # then set your host paths; .env is never committe
 docker compose build
 docker compose up -d
 curl http://127.0.0.1:27613/health
-docker compose exec apdlc apdlc doctor
+docker compose exec terroir terroir doctor
 docker compose down
 ```
 
-- Port 27613 by default (7600 before 2026-11-29); `APDLC_PORT` in `.env` moves it, and the same
+- Port 27613 by default (7600 before 2026-11-29); `TERROIR_PORT` in `.env` moves it, and the same
   value in Claude Code's settings `env` makes the hooks follow. The service refuses a browser
   request (an `Origin` header, or a `Host` other than `127.0.0.1`, `localhost` or `[::1]`).
 - With no service install on the machine, the plugin's hook posts to the container over TCP. If
   a service install is present (its `service.json` exists), the hook uses its socket only.
-- A native `apdlc serve` started by hand (`docs/usage.md`) is the other development form, used by
+- A native `terroir serve` started by hand (`docs/usage.md`) is the other development form, used by
   the release gate below; it keeps its data in your own data root.
 
 - From Git Bash, arguments that look like paths (`/backup`) are rewritten into Windows paths before
@@ -108,12 +108,12 @@ vectors first, then the rule, then mutations, then the progress-log record.
 1. **Vectors first.** Write the cases in `tests/vectors/` (format and layout in its README) and
    register the file in `GuardVectorTests` (a test that runs it against the rules it needs) and in
    `VectorFileTests.ExpectedCounts` (its count). Run them: they fail.
-2. **The rule.** A rule implements `IRule` (`src/Apdlc.Core/Rules/IRule.cs`: an id, its hook events,
+2. **The rule.** A rule implements `IRule` (`src/Terroir.Core/Rules/IRule.cs`: an id, its hook events,
    whether it fails closed, `Evaluate`). Rules run in the order of the list `ServiceRules.Build`
-   (`src/Apdlc.Core/Rules/ServiceRules.cs`): the dispatcher runs every rule of the event in that
+   (`src/Terroir.Core/Rules/ServiceRules.cs`): the dispatcher runs every rule of the event in that
    order and a refusal beats a question, so add yours where its place in the list is natural.
 3. **A pack** is a `RemoteWritePack` listed in `RemoteWritesRule.KnownPacks`
-   (`src/Apdlc.Core/Rules/RemoteWritesRule.cs`). Its patterns live beside its definition:
+   (`src/Terroir.Core/Rules/RemoteWritesRule.cs`). Its patterns live beside its definition:
    `AzureDevOpsPack` and `TfvcPack` in `RemoteWritesRule.cs`, `GitHubPack` and `GitLabPack` in
    `ForgePacks.cs`. A pack is accepted in a Project's `packs` once it is in `KnownPacks`; `dotnet`
    is there with no rule.
@@ -124,7 +124,7 @@ vectors first, then the rule, then mutations, then the progress-log record.
    tests only; the full suite runs once when the slice is done, and in CI.
 5. **Record.** The slice and its counts go in `docs/progress-log.md`; the increment's row in the roadmap's Progress is updated.
 
-Pattern helpers: `Ps.Match` (`src/Apdlc.Core/Shell/Ps.cs`) ignores case, as PowerShell does;
+Pattern helpers: `Ps.Match` (`src/Terroir.Core/Shell/Ps.cs`) ignores case, as PowerShell does;
 `Ps.CMatch` is case-sensitive, as POSIX shells and most tools are. Use the one that matches the
 shell the rule reads, since a case-folding match can let through, or refuse, what the other would
 not.
@@ -136,12 +136,12 @@ not.
   home folder, 3 no personal e-mail, 4 Markdown tables well formed, 5 a status line on every plan, 6 every workflow action
   pinned by commit SHA.
 - No private name in the repository (UR-06): run, for every registered Project,
-  `apdlc check-names --repo <this repository> --project <project root>`. It reads the names from
+  `terroir check-names --repo <this repository> --project <project root>`. It reads the names from
   the Project's own `.agentic/project.json` and reports only file and line, never the name. With
   `--files-from -` it scans only the paths given on stdin; fed by `git ls-files -co
   --exclude-standard` (as the pre-commit hook does), it leaves out git-ignored local files such
   as `.env` or `.agentic/`, which can never be committed. Without it, it scans the whole tree.
-  The hook refuses a commit when no Project is registered; `APDLC_PRECOMMIT_NO_PROJECT_OK=1` accepts
+  The hook refuses a commit when no Project is registered; `TERROIR_PRECOMMIT_NO_PROJECT_OK=1` accepts
   that, but the hook reads it from the environment of the Claude Code process, so start Claude Code
   with it set, or commit from your own terminal (a prefix on the command does not reach the hook).
 - No em dash in a document written for this repository (`.md`, `.markdown`, `.mdx`, `.txt`, `.rst`,
@@ -152,24 +152,25 @@ not.
 ## Release gate: replay of real calls
 
 Before a release, and before a pull request that changes PowerShell or shell reading
-(`src/Apdlc.Core/Shell/`) merges, the change is replayed on what a registered Project really did
+(`src/Terroir.Core/Shell/`) merges, the change is replayed on what a registered Project really did
 (`tools/replay/`, its README). Vectors prove the cases someone thought of; the replay proves the
 ones nobody did. The procedure is the `/release-gate` skill (`.claude/skills/release-gate/SKILL.md`):
 when to run it, the steps, how to classify a failure. Outputs hold the Project's text: they go to
 a scratch folder outside this repository, never into a commit.
 
 1. Build the new code into a folder outside the repository:
-   `dotnet build src/Apdlc.Cli -c Release -o <scratch>/bin-new --disable-build-servers`. The
+   `dotnet build src/Terroir.Cli -c Release -o <scratch>/bin-new --disable-build-servers`. The
    released version is its published binary: given `--base-version` and no `--base`, the driver
-   downloads it with `gh` (`--base-repo <owner/repo>`, default this clone's origin) and checks it
-   against the release's `SHA256SUMS`. Only when no binary is published, build the released commit
+   downloads it with `gh` (`--base-repo <owner/repo>`, default this clone's origin; a version below
+   v0.4.0 under its old name, `apdlc`) and checks it against the release's `SHA256SUMS`. Only when
+   no binary is published, build the released commit
    (`git archive <released commit> | tar -x -C <scratch>/base-src`, the same build into
    `<scratch>/bin-base`) and give `--base`.
 2. `node tools/replay/gate.mjs --transcripts <transcript folder of the Project> --base-version <X.Y.Z> --new <scratch>/bin-new --packs <packs>`
    extracts the calls, serves each build natively (enforce mode, its own data root, the Project's
    packs, no path map, ports 7611 and 7612), replays the new code alone first and then the released
    version, compares, writes the summary, stops both services and deletes their state. The running
-   `apdlc` container and the installed native service are not touched; a port already in use is
+   `terroir` container and the installed native service are not touched; a port already in use is
    refused. Later in the same release cycle,
    `node tools/replay/gate.mjs --calls latest --base-version <X.Y.Z> --new <scratch>/bin-new --packs <packs>`
    reuses the kept extraction and the released version's stored verdicts (keyed by its version, the
@@ -185,7 +186,9 @@ a scratch folder outside this repository, never into a commit.
 
 ## Continuous integration
 
-Ordinary branch pushes, PRs and merges into main start no hosted jobs in these workflows.
+While the repository is public, a pull request runs `ci` and `hygiene` on hosted runners, which are free
+then; the rule set of `main` requires their checks. Branch pushes and merges start nothing. On a private
+repository every job of a pull request skips, so no Actions minutes are spent.
 Run locally on a trusted checkout with Bash, Git and the SDK from global.json. Restore NuGet
 dependencies while online. Local computing does not consume GitHub Actions minutes.
 
@@ -200,16 +203,16 @@ revision. Record the SHA, OS and outcome in the PR. Repeat if the revision chang
 run covers one machine. Privileged installation, other operating systems, AOT and container
 smoke tests need their own validation. Keep the private-name check on the owner's machine.
 
-Hosted runs consume the organization's shared allowance. Check the Actions budget and enable
+On a private repository, a dispatched run consumes the organization's shared allowance. Check the Actions budget and enable
 stop usage at the limit before dispatch. If the allowance runs out, keep developing locally
 and defer hosted checks and publishing. Avoid attaching a persistent runner to a personal PC.
 
-- **hygiene** is an optional manual check of repository conventions and document tests.
-- **ci** is the full manual matrix. Use `gh workflow run ci.yml --ref main` or select a
+- **hygiene** checks the repository conventions and runs the document tests.
+- **ci** is the full matrix. To run it outside a pull request, use `gh workflow run ci.yml --ref main` or select a
   reviewed branch in Actions. The Linux test job includes repository hygiene.
   - **test** on Windows and Linux: the full suite without the `Category=Timing` tests, then the native AOT build and a smoke run of
     the binary. On Linux the path-based tests see Windows host paths through a path map, as the
-    container does (`tests/Apdlc.Tests/HostFixture.cs`). Skipped tests are pinned per job in
+    container does (`tests/Terroir.Tests/HostFixture.cs`). Skipped tests are pinned per job in
     `tests/expected-skips/<rid>.txt` and checked by `.github/scripts/expected-skips.sh` after the
     Tests step. A test that starts or stops skipping on a runner goes into or out of that file under
     a `#` reason line, with the names taken from the `test-results-<rid>` artifact (uploaded on
@@ -220,6 +223,10 @@ and defer hosted checks and publishing. Avoid attaching a persistent runner to a
     median-of-five budgets, deadlines), alone, with test collections run one at a time and a runner
     of their own, so a loaded machine does not fail them. Thresholds are unchanged. A run that ran
     none fails. Its check names are `timing (windows-latest)` and `timing (ubuntu-latest)`.
+  - **service-install** on Windows and Linux: the printed service scripts run elevated on a fresh
+    runner (install, grant, revoke, upgrade, roll back, uninstall), with hook calls over the socket.
+    Then it downloads the published v0.3.1 `apdlc`, installs it and migrates it to `terroir`, failures
+    and interrupted runs included.
   - **image**: the amd64 image built and smoke-tested. The arm64 image runs on demand (Actions, run
     workflow, arm64), since emulation is slow.
 
@@ -239,7 +246,7 @@ the new digests the same way (decision log, 2026-11-28).
 `.github/workflows/release.yml` runs on a tag `vX.Y.Z`, which must equal `<Version>` in
 `Directory.Build.props`:
 
-- the image `ghcr.io/<owner>/apdlc` for `linux/amd64` and `linux/arm64` (arm64 under emulation),
+- the image `ghcr.io/<owner>/terroir` for `linux/amd64` and `linux/arm64` (arm64 under emulation),
   tagged `X.Y.Z`, `X.Y` and `latest`, with build provenance and an SBOM;
 - a GitHub release with the native binaries the service install uses (ADR 0012): `linux-x64` and `linux-arm64`
   taken from the image build itself, `win-x64` and `win-arm64` built on their runners, and
@@ -247,6 +254,10 @@ the new digests the same way (decision log, 2026-11-28).
   those only: `osx-arm64` and `osx-x64` (macOS is untested) are built on GitHub's macOS runners and
   attached with their sums once both have built, so a release stays without them when those runners
   never start (decision log, 2026-12-10).
+
+The product, company and copyright in `Directory.Build.props` become the version details of
+`terroir.exe`, and `assets/brand/terroir.ico` its icon (Windows binaries only). The image carries the
+matching `title` and `vendor` labels.
 
 The release notes are the version's section of `CHANGELOG.md` (highlights, install or upgrade,
 known limits), followed by the artifacts and the list of merged pull requests, grouped by
@@ -264,9 +275,10 @@ only. Selecting natives adds Windows, Linux and macOS builds. Verify GHCR visibi
 
 ## Pull requests into main
 
-Use PRs by convention. The archived check configuration in `.github/rulesets/main.json`
-is not enforced. Do not import it unchanged with manual workflows as required contexts may
-never run. No direct or forced pushes to main.
+The rule set in `.github/rulesets/main.json` is enforced while the repository is public: a pull request, a
+squash merge, an up-to-date branch and seven green checks. GitHub counts only the checks that the pull
+request itself started, not a dispatched run. On a private repository of the free plan it is not enforced
+and holds by convention. No direct or forced pushes to main.
 
 The flow: a branch named `type/subject` (for example `ci/dependabot`), commits in Conventional
 Commits, a pushed branch, a pull request titled like a commit (a squash merge makes the title the

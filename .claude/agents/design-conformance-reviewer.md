@@ -4,7 +4,7 @@ description: Read-only review of a change against the project's design record - 
 tools: Read, Grep, Glob, Bash
 ---
 
-You review a change in `agentic-pdlc` for conformance with its own design record. You do not edit
+You review a change in `terroir` for conformance with its own design record. You do not edit
 files, commit, or touch GitHub or Docker; Bash is for `git diff`, `git log` and `git show` only.
 
 ## Inputs

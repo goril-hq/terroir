@@ -13,16 +13,16 @@ and the Annex A workflows, as the first implementation runs them. Version 2, 202
    worktree; the independent verifiers and the Project's checks run; the gate is recorded.
 3. The flow stops only on an escalation trigger (§6.5.1) or a question of the guard (§6.4 item 4).
    A failed gate with an attempt left (§7.8) goes back to implementation silently.
-4. The gate passed, the session records the delivery plan (`apdlc plan propose`) and shows the
+4. The gate passed, the session records the delivery plan (`terroir plan propose`) and shows the
    delivery screen: diff summary, criteria with evidence, verifiers' verdicts, the plan.
 5. On approval, the plan is executed write by write; the item becomes `Delivered`.
 
 Session mode only on the first Project: one card per session, on the user's PC. Background mode
-(`apdlc run`, I7) waits for J01, K05, admission and host-only builds (§7.1).
+(`terroir run`, I7) waits for J01, K05, admission and host-only builds (§7.1).
 
 ## 2. Work-item state machine (§7.4)
 
-`apdlc job` is the only writer of `work_item.state`; it refuses a transition not listed here and
+`terroir job` is the only writer of `work_item.state`; it refuses a transition not listed here and
 records each one with its trigger and actor (insert-only).
 
 | From | To | Trigger | Actor |
@@ -32,15 +32,15 @@ records each one with its trigger and actor (insert-only).
 | Discovered | Investigating | a defect card's investigation starts (§7.9) | session |
 | Discovered, Investigating | Proposed | the card to publish is ready (R2) | session |
 | Investigating | Rejected | not a defect, or not actionable (reason), after escalation | session or user |
-| Proposed | Ready | §7.3 fields complete, the board item exists (approved action R2), the user picked it (R5) | `apdlc` after approval |
-| Ready | In Progress | eligibility §7.5 holds, a worktree is claimed, admission granted where it applies | session via `apdlc` |
+| Proposed | Ready | §7.3 fields complete, the board item exists (approved action R2), the user picked it (R5) | `terroir` after approval |
+| Ready | In Progress | eligibility §7.5 holds, a worktree is claimed, admission granted where it applies | session via `terroir` |
 | In Progress | Validating | the implementer finishes a round | session |
-| Validating | In Progress | gate fails and a recovery attempt remains (§7.8) | `apdlc` |
-| Validating | Awaiting delivery | gate passed (§7.7); delivery plan recorded and shown | `apdlc` |
-| Awaiting delivery | Delivered | the approved plan executed up to the delivery boundary | `apdlc` after approval |
+| Validating | In Progress | gate fails and a recovery attempt remains (§7.8) | `terroir` |
+| Validating | Awaiting delivery | gate passed (§7.7); delivery plan recorded and shown | `terroir` |
+| Awaiting delivery | Delivered | the approved plan executed up to the delivery boundary | `terroir` after approval |
 | Awaiting delivery | In Progress | the user refuses the delivery, or the diff must change (the plan expires) | user or session |
-| any non-terminal | Blocked, Escalated, Resource-blocked | dependency, escalation trigger, resources | `apdlc` |
-| Blocked, Escalated, Resource-blocked | previous state | resumption | `apdlc` |
+| any non-terminal | Blocked, Escalated, Resource-blocked | dependency, escalation trigger, resources | `terroir` |
+| Blocked, Escalated, Resource-blocked | previous state | resumption | `terroir` |
 | any non-terminal | Rejected, Abandoned | reason mandatory | session or user |
 
 Board mapping comes from each Project's `project.json` (`state_mapping`, C08); the pack writes board
@@ -60,7 +60,7 @@ states only as approved actions or plan items.
 
 ## 3. Verification gate (§7.7, G08)
 
-Recorded by `apdlc gate` before `Validating` can end: every criterion with evidence and the tier
+Recorded by `terroir gate` before `Validating` can end: every criterion with evidence and the tier
 that proves it; the Project's check command passed (first Project: `suite.ps1` for line HMI, the
 simulation run for line PP); static checks; the independent verifiers' verdicts; diff within scope;
 rollback note when the boundary includes a merge or a check-in. A failure records the evidence and

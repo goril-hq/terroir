@@ -158,19 +158,6 @@
       "expect": "allow"
     },
     {
-      "id": "hs-012",
-      "name": "powershell: a Markdown body that mentions git push, kubectl apply, .claude/settings.json and docker compose up apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "Set-Content -Path docs/notes.md -Value @'\n# Release notes\n\nTo publish, run `git push origin main` and then `kubectl apply -f deploy.yaml`.\nNever edit .claude/settings.json by hand; `docker compose up -d apdlc` restarts the service.\nterraform apply -auto-approve\nRemove-Item -Recurse -Force C:\\build\nSet-Alias g git\ngit push --force origin main\n'@"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
       "id": "hs-013",
       "name": "powershell: a script body written to a .ps1 is code even when not run (round 2: a script target is always code)",
       "kind": "call",

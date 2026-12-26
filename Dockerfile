@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# The apdlc image (ADR 0008, 0011): the .NET 11 SDK builds apdlc native AOT, a minimal
+# The terroir image (ADR 0008, 0011): the .NET 11 SDK builds terroir native AOT, a minimal
 # runtime-dependencies image runs it as a non-root user. Images for linux/amd64 and linux/arm64.
 # Base images are pinned by the digest of their multi-platform index; Dependabot keeps the digests
 # current (.github/dependabot.yml).
@@ -18,14 +18,14 @@ RUN case "${TARGETARCH:-amd64}" in \
         arm64) rid=linux-arm64 ;; \
         *) echo "unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
     esac \
-    && dotnet publish src/Apdlc.Cli -c Release -r "$rid" -o /out --disable-build-servers
+    && dotnet publish src/Terroir.Cli -c Release -r "$rid" -o /out --disable-build-servers
 
 FROM mcr.microsoft.com/dotnet/runtime-deps:11.0@sha256:68290ec568683f4ad342146591b11bf24204367e47b06cd3dfc5b0f046323613
-COPY --from=build /out/apdlc /usr/local/bin/apdlc
-ENV APDLC_LISTEN=http://0.0.0.0:27613 \
-    APDLC_DATA=/data
+COPY --from=build /out/terroir /usr/local/bin/terroir
+ENV TERROIR_LISTEN=http://0.0.0.0:27613 \
+    TERROIR_DATA=/data
 USER app
 EXPOSE 27613
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 CMD ["apdlc", "health"]
-ENTRYPOINT ["apdlc"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 CMD ["terroir", "health"]
+ENTRYPOINT ["terroir"]
 CMD ["serve"]

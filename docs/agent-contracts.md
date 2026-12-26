@@ -12,7 +12,7 @@ system; a Client's AI policy (K01) narrows its tools further.
 
 | Role | Purpose | Inputs | Output | Tools | Policy rows | Model class | Budget |
 |---|---|---|---|---|---|---|---|
-| **orchestrator** (the session, not a subagent) | runs skills, proposes actions and delivery plans, calls `apdlc job` | the user's request, the work item | stage files, actions, delivery plans | all, under the dispatcher | all rows | the session's model | interactive: local accounting |
+| **orchestrator** (the session, not a subagent) | runs skills, proposes actions and delivery plans, calls `terroir job` | the user's request, the work item | stage files, actions, delivery plans | all, under the dispatcher | all rows | the session's model | interactive: local accounting |
 | **investigator** | §7.9 for one defect card; under Annex A, A.3 for one finding | card or finding file, Project config, scope paths | `investigation.md` (explanations, evidence, classification, confidence, estimates) | Read, Grep, Glob, read-only Bash | R1 | Sonnet | 150 k |
 | **spec-writer** | turn an accepted item into scope and checkable criteria | work item, investigation, Project rules | `spec.md` | Read, Grep, Glob | R1 | Opus | 120 k |
 | **implementer** (the session in the item's worktree) | change code and tests within scope | `spec.md`, worktree | commits, `build.md` | edit, build, test in its worktree | R6, R7 local | Opus | interactive |

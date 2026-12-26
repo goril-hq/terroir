@@ -6,7 +6,7 @@ added; the discovery tables marked as Annex A.
 Conventions: every table has `id` (text, stable, prefixed), `created_at`, `updated_at` (UTC ISO
 8601); external identifiers in `external_ref` (`system:id`, for example `ado:5432`); synthetic
 records carry `synthetic = 1` (§1.2). Generated text is never the authoritative state (§12): state
-is in typed columns written by `apdlc`.
+is in typed columns written by `terroir`.
 
 ## system.db (identifiers and numbers only, shared by every Project)
 

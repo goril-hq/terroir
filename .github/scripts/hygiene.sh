@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Repository hygiene that CI can check without any private data (docs/development.md, Checks before
-# a commit). The private-name check (apdlc check-names) needs each Project's own name list, which
+# a commit). The private-name check (terroir check-names) needs each Project's own name list, which
 # never leaves the PC: it stays a local check.
 #
 #   1. No em dash (U+2014) in a tracked document (.md .markdown .mdx .txt .rst .adoc .html .htm, or a

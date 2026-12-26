@@ -67,10 +67,10 @@ until the user sets one (`PROPOSE_CONFIRM`).
 
 ## 5. Admission design
 
-ADR 0007. Launch points: the Agent and Workflow tools (dispatcher), `apdlc run` (headless), schedules
-(none yet). `apdlc admit` computes `Available_r = Remaining_r - Reserve_r - Committed_r` for every
+ADR 0007. Launch points: the Agent and Workflow tools (dispatcher), `terroir run` (headless), schedules
+(none yet). `terroir admit` computes `Available_r = Remaining_r - Reserve_r - Committed_r` for every
 resource the operation uses and inserts all reservations in one transaction, or refuses with the
-state and the resource. `apdlc release` records the actual usage and reconciles it with the
+state and the resource. `terroir release` records the actual usage and reconciles it with the
 estimate (ECON-10); while transcripts lag, the larger of the two counts. Interactive sessions are
 imported as usage records and lower `Remaining_r` like any other use (ECON-01).
 

@@ -1,0 +1,444 @@
+using System.Diagnostics;
+
+namespace Terroir.Tests;
+
+/// <summary>Runs a script of the repository with bash; stdout and stderr merged.</summary>
+internal static class CiScripts
+{
+    public static (int Exit, string Output) Run(string script, IReadOnlyDictionary<string, string>? env, params string[] args)
+    {
+        var info = new ProcessStartInfo(BashFactAttribute.Bash!)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            WorkingDirectory = RepoRoot(),
+        };
+        info.ArgumentList.Add(script.Replace('\\', '/'));
+        foreach (var arg in args)
+        {
+            info.ArgumentList.Add(arg.Replace('\\', '/'));
+        }
+
+        if (env is not null)
+        {
+            foreach (var (key, value) in env)
+            {
+                info.Environment[key] = value;
+            }
+        }
+
+        using var process = Process.Start(info)!;
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        process.WaitForExit();
+        return (process.ExitCode, stdout.Result + stderr.Result);
+    }
+
+    public static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "terroir.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new DirectoryNotFoundException("terroir.slnx not found above the test output");
+    }
+}
+
+public class CiScriptTests
+{
+    private const string MdTables = ".github/scripts/md-tables.sh";
+
+    private const string Seven = "| a | b | c | d | e | f | g |\n|---|---|---|---|---|---|---|\n";
+
+    [ScriptFact]
+    public void Rows_with_the_header_column_count_pass()
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("ok.md", "# T\n\n| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n\ntext\n");
+
+        var (exit, output) = CiScripts.Run(MdTables, null, file);
+
+        Assert.Equal(0, exit);
+        Assert.Contains("md-tables: 1 tables, every row as wide as its header", output);
+    }
+
+    [ScriptFact]
+    public void An_unescaped_pipe_in_a_code_span_fails()
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("bad.md", Seven + "| 1 | 2 | `x || exit 2` | 4 | 5 | 6 | 7 |\n");
+
+        var (exit, output) = CiScripts.Run(MdTables, null, file);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("9 cells, header has 7", output);
+        Assert.Contains("bad.md:3", output);
+    }
+
+    [ScriptFact]
+    public void An_escaped_pipe_passes()
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("esc.md", Seven + "| 1 | 2 | `x \\|\\| exit 2` | 4 | 5 | 6 | 7 |\n");
+
+        var (exit, output) = CiScripts.Run(MdTables, null, file);
+
+        Assert.Equal(0, exit);
+        Assert.Contains("every row as wide as its header", output);
+    }
+
+    [ScriptFact]
+    public void Crlf_tables_pass_like_lf()
+    {
+        using var dir = new TempDir();
+        var good = dir.Write("good.md", "| a | b |\r\n|---|---|\r\n| 1 | 2 |\r\n");
+        var bad = dir.Write("bad.md", "| a | b |\r\n|---|---|\r\n| 1 | 2 | 3 |\r\n");
+
+        var (goodExit, goodOutput) = CiScripts.Run(MdTables, null, good);
+        var (badExit, badOutput) = CiScripts.Run(MdTables, null, bad);
+
+        Assert.Equal(0, goodExit);
+        Assert.Contains("1 tables", goodOutput);
+        Assert.Equal(1, badExit);
+        Assert.Contains("3 cells, header has 2", badOutput);
+    }
+
+    [ScriptFact]
+    public void Dates_out_of_order_fail_with_dates_flag()
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("log.md", "| Date | What |\n|---|---|\n| 2026-12-09 | a |\n| 2026-11-29 | b |\n");
+
+        var (plainExit, _) = CiScripts.Run(MdTables, null, file);
+        var (exit, output) = CiScripts.Run(MdTables, null, "--dates", file);
+
+        Assert.Equal(0, plainExit);
+        Assert.Equal(1, exit);
+        Assert.Contains("log.md:4: 2026-11-29 after 2026-12-09", output);
+    }
+
+    [ScriptFact]
+    public void A_row_outside_a_table_fails()
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("stray.md", "| a | b |\n|---|---|\n| 1 | 2 |\n\n- a list item\n\n| 3 | 4 |\n");
+
+        var (exit, output) = CiScripts.Run(MdTables, null, file);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("stray.md:7: a table row outside a table", output);
+    }
+
+    [ScriptFact]
+    public void A_fence_of_the_other_kind_does_not_close_the_block()
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("fence.md", "```\n~~~\n| x |\n```\n\ntext\n");
+
+        var (exit, output) = CiScripts.Run(MdTables, null, file);
+
+        Assert.Equal(0, exit);
+        Assert.Contains("md-tables: 0 tables", output);
+    }
+
+    private const string ExpectedSkips = ".github/scripts/expected-skips.sh";
+
+    private static string Trx(params (string Name, string Outcome)[] results) =>
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<TestRun><Results>\n"
+        + string.Join("\n", results.Select(r => $"<UnitTestResult testName=\"{r.Name}\" outcome=\"{r.Outcome}\" />"))
+        + "\n</Results></TestRun>\n";
+
+    [ScriptFact]
+    public void Same_skips_pass()
+    {
+        using var dir = new TempDir();
+        var trx = dir.Write("r.trx", Trx(("A", "Passed"), ("B", "NotExecuted"), ("C", "NotExecuted")));
+        var expected = dir.Write("e.txt", "# a reason\nB\n\n# another\nC\n");
+
+        var (exit, output) = CiScripts.Run(ExpectedSkips, null, trx, expected);
+
+        Assert.Equal(0, exit);
+        Assert.Contains("expected-skips: 2 skipped, as expected", output);
+    }
+
+    [ScriptFact]
+    public void A_new_skip_fails()
+    {
+        using var dir = new TempDir();
+        var trx = dir.Write("r.trx", Trx(("A", "Passed"), ("B", "NotExecuted")));
+        var expected = dir.Write("e.txt", "# none\n");
+
+        var (exit, output) = CiScripts.Run(ExpectedSkips, null, trx, expected);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("skipped now, not expected: B", output);
+    }
+
+    [ScriptFact]
+    public void An_expected_skip_that_ran_fails()
+    {
+        using var dir = new TempDir();
+        var trx = dir.Write("r.trx", Trx(("A", "Passed"), ("C", "Passed")));
+        var expected = dir.Write("e.txt", "C\n");
+
+        var (exit, output) = CiScripts.Run(ExpectedSkips, null, trx, expected);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("expected to skip, ran: C", output);
+    }
+
+    [ScriptFact]
+    public void Escaped_names_are_decoded()
+    {
+        using var dir = new TempDir();
+        var trx = dir.Write("r.trx", Trx(("T(&quot;x&quot;)", "NotExecuted"), ("U(&lt;a&gt; &amp; &apos;b&apos;)", "NotExecuted")));
+        var expected = dir.Write("e.txt", "T(\"x\")\nU(<a> & 'b')\n");
+
+        var (exit, output) = CiScripts.Run(ExpectedSkips, null, trx, expected);
+
+        Assert.Equal(0, exit);
+        Assert.Contains("2 skipped, as expected", output);
+    }
+
+    private const string RequireGreen = ".github/scripts/require-green-ci.sh";
+
+    private const string Sha = "0123456789abcdef0123456789abcdef01234567";
+
+    private static (int Exit, string Output) RunGate(TempDir dir, string tsv)
+    {
+        var runs = dir.Write("runs.tsv", tsv);
+        var env = new Dictionary<string, string>
+        {
+            ["GH_RUNS_TSV"] = runs.Replace('\\', '/'),
+            ["REQUIRE_GREEN_POLL"] = "0",
+            ["REQUIRE_GREEN_TIMEOUT"] = "0",
+            ["REQUIRE_GREEN_NONE_TIMEOUT"] = "0",
+        };
+        return CiScripts.Run(RequireGreen, env, Sha);
+    }
+
+    [ScriptFact]
+    public void Green_ci_passes()
+    {
+        using var dir = new TempDir();
+
+        var (exit, output) = RunGate(dir, "completed\tsuccess\tpush\n");
+
+        Assert.Equal(0, exit);
+        Assert.Contains("ci green on " + Sha, output);
+    }
+
+    [ScriptFact]
+    public void Cancelled_then_green_passes()
+    {
+        using var dir = new TempDir();
+
+        var (exit, output) = RunGate(dir, "completed\tcancelled\tpush\r\ncompleted\tsuccess\tworkflow_dispatch\r\n");
+
+        Assert.Equal(0, exit);
+        Assert.Contains("ci green on " + Sha, output);
+    }
+
+    [ScriptFact]
+    public void Only_failed_runs_fail()
+    {
+        using var dir = new TempDir();
+
+        var (exit, output) = RunGate(dir, "completed\tfailure\tpush\ncompleted\tcancelled\tpush\n");
+
+        Assert.Equal(1, exit);
+        Assert.Contains("ci did not pass on " + Sha, output);
+    }
+
+    [ScriptFact]
+    public void No_run_fails_with_guidance()
+    {
+        using var dir = new TempDir();
+
+        var (exit, output) = RunGate(dir, "");
+
+        Assert.Equal(1, exit);
+        Assert.Contains("no ci run for " + Sha, output);
+        Assert.Contains("gh workflow run ci.yml", output);
+    }
+
+    [ScriptFact]
+    public void A_run_in_progress_times_out()
+    {
+        using var dir = new TempDir();
+
+        var (exit, output) = RunGate(dir, "in_progress\tnone\tpush\n");
+
+        Assert.Equal(1, exit);
+        Assert.Contains("ci still running on " + Sha, output);
+    }
+
+    [ScriptFact]
+    public void Pull_request_runs_do_not_count()
+    {
+        using var dir = new TempDir();
+
+        var (exit, output) = RunGate(dir, "completed\tsuccess\tpull_request\n");
+
+        Assert.Equal(1, exit);
+        Assert.Contains("no ci run for " + Sha, output);
+    }
+
+    [ScriptFact]
+    public void A_failed_listing_times_out_with_its_error()
+    {
+        using var dir = new TempDir();
+        var env = new Dictionary<string, string>
+        {
+            ["GH_RUNS_TSV"] = Path.Combine(dir.Path, "missing.tsv").Replace('\\', '/'),
+            ["REQUIRE_GREEN_POLL"] = "0",
+            ["REQUIRE_GREEN_TIMEOUT"] = "0",
+            ["REQUIRE_GREEN_NONE_TIMEOUT"] = "0",
+            ["REQUIRE_GREEN_ERROR_TIMEOUT"] = "0",
+        };
+
+        var (exit, output) = CiScripts.Run(RequireGreen, env, Sha);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("cannot list the ci runs of " + Sha, output);
+        Assert.Contains("missing.tsv", output);
+    }
+
+    [ScriptFact]
+    public void The_guidance_names_the_tag()
+    {
+        using var dir = new TempDir();
+        var runs = dir.Write("runs.tsv", "");
+        var env = new Dictionary<string, string>
+        {
+            ["GH_RUNS_TSV"] = runs.Replace('\\', '/'),
+            ["GITHUB_REF_NAME"] = "v1.2.3",
+            ["REQUIRE_GREEN_POLL"] = "0",
+            ["REQUIRE_GREEN_TIMEOUT"] = "0",
+            ["REQUIRE_GREEN_NONE_TIMEOUT"] = "0",
+        };
+
+        var (exit, output) = CiScripts.Run(RequireGreen, env, Sha);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("gh workflow run ci.yml --ref v1.2.3", output);
+    }
+
+    private const string CodeChanged = ".github/scripts/code-changed.sh";
+
+    private static (int Exit, string Output) RunCodeChanged(params string[] paths)
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("paths.txt", string.Join("\n", paths) + "\n");
+        return CiScripts.Run(CodeChanged, null, file);
+    }
+
+    [ScriptTheory]
+    [InlineData("README.md")]
+    [InlineData("CHANGELOG.md")]
+    [InlineData("docs/development.md")]
+    [InlineData("docs/architecture-decisions/0001-x.md")]
+    [InlineData("docs/assets/diagram.svg")]
+    [InlineData("templates/.agentic/README.md")]
+    [InlineData(".github/dependabot.yml")]
+    [InlineData(".github/release.yml")]
+    [InlineData(".github/rulesets/main.json")]
+    [InlineData(".claude/settings.json")]
+    [InlineData(".mcp.json")]
+    public void A_document_or_setting_alone_skips_the_steps(string path)
+    {
+        var (exit, output) = RunCodeChanged(path);
+
+        Assert.Equal(0, exit);
+        Assert.Contains("code=false", output);
+        Assert.Contains("all 1 changed paths are documents or settings", output);
+    }
+
+    [ScriptTheory]
+    [InlineData("src/Terroir.Core/Rules/CoreRules.cs")]
+    [InlineData("src/Terroir.Cli/README.md")]
+    [InlineData("tests/vectors/core/deploy.json")]
+    [InlineData("templates/.agentic/project.json")]
+    [InlineData(".github/workflows/ci.yml")]
+    [InlineData(".github/scripts/code-changed.sh")]
+    [InlineData("Dockerfile")]
+    [InlineData("global.json")]
+    [InlineData("LICENSE")]
+    public void Anything_else_runs_ci(string path)
+    {
+        var (exit, output) = RunCodeChanged(path);
+
+        Assert.Equal(0, exit);
+        Assert.Contains("code=true", output);
+    }
+
+    [ScriptFact]
+    public void One_code_path_among_documents_runs_ci()
+    {
+        var (exit, output) = RunCodeChanged("README.md", "docs/a.md", "src/x.cs");
+
+        Assert.Equal(0, exit);
+        Assert.Contains("code=true", output);
+        Assert.Contains("1 of 3 changed paths need ci", output);
+    }
+
+    [ScriptFact]
+    public void No_path_runs_ci()
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("empty.txt", "");
+
+        var (exit, output) = CiScripts.Run(CodeChanged, null, file);
+
+        Assert.Equal(0, exit);
+        Assert.Contains("code=true", output);
+        Assert.Contains("no changed path read", output);
+    }
+
+    [ScriptFact]
+    public void Crlf_paths_read_like_lf()
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("crlf.txt", "docs/a.md\r\nREADME.md\r\n");
+
+        var (exit, output) = CiScripts.Run(CodeChanged, null, file);
+
+        Assert.Equal(0, exit);
+        Assert.Contains("code=false", output);
+    }
+
+    // A pull request into main needs these checks, and GitHub does not count a dispatched run for it. On a
+    // private repository they would spend the Actions minutes, so there every job skips instead.
+    [Fact]
+    public void Checks_run_on_a_pull_request_of_a_public_repository_only()
+    {
+        const string publicOnly = "    if: github.event_name != 'pull_request' || !github.event.repository.private\n";
+        var dir = Path.Combine(CiScripts.RepoRoot(), ".github", "workflows");
+        foreach (var name in new[] { "ci", "hygiene", "release" })
+        {
+            var text = File.ReadAllText(Path.Combine(dir, name + ".yml")).ReplaceLineEndings("\n");
+            var triggers = text.Split("\non:\n")[1].Split("\npermissions:")[0];
+            Assert.Contains("  workflow_dispatch:", triggers);
+            Assert.DoesNotContain("pull_request_target", triggers);
+            Assert.DoesNotContain("schedule:", triggers);
+            if (name == "release")
+            {
+                Assert.DoesNotContain("pull_request", triggers);
+                Assert.Contains("tags: [\"v*.*.*\"]", triggers);
+                Assert.DoesNotContain("branches:", triggers);
+                Assert.Contains("require-green-ci.sh", text);
+            }
+            else
+            {
+                Assert.Contains("  pull_request:\n", triggers);
+                Assert.DoesNotContain("push:", triggers);
+                var jobs = System.Text.RegularExpressions.Regex.Split(text.Split("\njobs:\n")[1], @"(?m)^(?=  [a-z][a-z0-9-]*:$)").Where(j => j.Contains("runs-on:", StringComparison.Ordinal)).ToList();
+                Assert.NotEmpty(jobs);
+                Assert.All(jobs, j => Assert.True(j.Contains(publicOnly, StringComparison.Ordinal) || j.StartsWith("  image-arm64:", StringComparison.Ordinal), j[..60]));
+            }
+        }
+    }
+}

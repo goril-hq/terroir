@@ -39,9 +39,10 @@ accept. Run these commands in the Bash tool.
    a file: `--body-file <path>`). No `--dry-run`: `gh` may still push. `gh` prints the pull
    request's URL; note its number `<n>`.
 7. **Verify** a clean checkout at the exact pushed SHA. Run `bash .github/scripts/local-ci.sh`.
-   Record SHA, platform and results. Hosted checks are manual. Never count absent checks as
-   passed. Stop on failure, a changed SHA, missing local results or unfinished requested checks.
-8. **Merge** only after successful local verification and any requested checks:
+   Record SHA, platform and results. On a public repository the pull request starts the
+   hosted checks itself (`gh pr checks <n>`), and the merge needs them green. Never count absent checks as
+   passed. Stop on failure, a changed SHA, missing local results or unfinished checks.
+8. **Merge** only after successful local verification and green hosted checks (none run on a private repository):
    `CLAUDE_REMOTE_WRITE_OK=1 gh pr merge <n> --squash --match-head-commit <full pushed sha> --subject "<PR title> (#<n>)" --body "<commit body>"`.
    `--match-head-commit` makes `gh` refuse if the branch moved since CI ran. A merge is row R8 of
    the autonomy matrix, **FORBIDDEN by default**: the hook then denies the command, marker
@@ -51,5 +52,8 @@ accept. Run these commands in the Bash tool.
    not retry, do not go around it (no API call, no connector tool), and say what is ready: give the
    pull request's link and the CI result, ask the user to merge it (browser, Rider or their own
    terminal), and go on with step 9 once they say it is merged.
-9. **Clean up**: `git switch main`, `git pull --ff-only`, `git branch -D <branch>` (the remote
-   branch is deleted on merge). Report the PR link and the merge commit.
+9. **Clean up.** Until this machine is migrated to v0.4.0, look at `claude plugin marketplace list` first:
+   if `apdlc` points at this clone, stop here and say so, as a pull would turn the guard off without a
+   word (`docs/installation.md`, "Move from apdlc to terroir"). Else `git switch main`,
+   `git pull --ff-only`, `git branch -D <branch>` (the remote branch is deleted on merge). Report the PR
+   link and the merge commit.

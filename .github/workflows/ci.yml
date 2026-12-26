@@ -1,7 +1,10 @@
-# Private full verification. Only an explicit dispatch can start this matrix.
+# Full verification: on every pull request while the repository is public (its runners are free then, and
+# the rule set of main requires these checks), and on request. On a private repository a pull request
+# starts no runner: each job skips, so nothing is spent from the Actions minutes.
 name: ci
 
 on:
+  pull_request:
   workflow_dispatch:
     inputs:
       arm64:
@@ -19,6 +22,7 @@ concurrency:
 jobs:
   test:
     name: test (${{ matrix.os }})
+    if: github.event_name != 'pull_request' || !github.event.repository.private
     strategy:
       fail-fast: false
       matrix:
@@ -49,13 +53,13 @@ jobs:
       # here (the runner is an administrator) and run on the development PC (decision log 2026-12-16).
       - name: Skipped tests are the expected ones
         if: (success() || failure()) # the TRX exists after a failed Tests step too
-        run: bash .github/scripts/expected-skips.sh tests/Apdlc.Tests/TestResults/results.trx tests/expected-skips/${{ matrix.rid }}.txt
+        run: bash .github/scripts/expected-skips.sh tests/Terroir.Tests/TestResults/results.trx tests/expected-skips/${{ matrix.rid }}.txt
       - name: Native AOT publish
-        run: dotnet publish src/Apdlc.Cli -c Release -r ${{ matrix.rid }} -o out/apdlc
+        run: dotnet publish src/Terroir.Cli -c Release -r ${{ matrix.rid }} -o out/terroir
       - name: Smoke test of the native binary
         run: |
-          ./out/apdlc/apdlc version
-          ./out/apdlc/apdlc help
+          ./out/terroir/terroir version
+          ./out/terroir/terroir help
       - name: Test results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -69,6 +73,7 @@ jobs:
   # and the job has a runner of its own). Thresholds are unchanged. A run that ran none fails.
   timing:
     name: timing (${{ matrix.os }})
+    if: github.event_name != 'pull_request' || !github.event.repository.private
     strategy:
       fail-fast: false
       matrix:
@@ -88,11 +93,14 @@ jobs:
           grep -Eq 'Passed: +[1-9]' timing-tests.txt
 
   # The native service install (design of the native service install, sections 5 and 9): the
-  # scripts `apdlc service script` prints run elevated on a fresh runner (runners are
+  # scripts `terroir service script` prints run elevated on a fresh runner (runners are
   # administrators), the service is reached as a session reaches it, then upgraded to the same
-  # binary, rolled back and removed. macOS: scripts generated and unit-tested only, never run.
+  # binary, rolled back and removed. Then the move from the name before the rename: the published
+  # v0.3.1 apdlc is installed, given a Project, some audit and an engaged kill switch, and migrated.
+  # macOS: scripts generated and unit-tested only, never run.
   service-install:
     name: service install (${{ matrix.os }})
+    if: github.event_name != 'pull_request' || !github.event.repository.private
     strategy:
       fail-fast: false
       matrix:
@@ -110,7 +118,8 @@ jobs:
       run:
         shell: bash
     env:
-      BIN: apdlc-ci-${{ matrix.rid }}${{ matrix.ext }}
+      BIN: terroir-ci-${{ matrix.rid }}${{ matrix.ext }}
+      OLD: apdlc-0.3.1-${{ matrix.rid }}${{ matrix.ext }}
       PAYLOAD: '{"session_id":"ci","hook_event_name":"PreToolUse","tool_name":"Read","cwd":"/","tool_input":{}}'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -119,12 +128,12 @@ jobs:
           global-json-file: global.json
       - name: Native AOT publish, SHA256SUMS and the scripts
         run: |
-          dotnet publish src/Apdlc.Cli -c Release -r ${{ matrix.rid }} -o out/apdlc
+          dotnet publish src/Terroir.Cli -c Release -r ${{ matrix.rid }} -o out/terroir
           mkdir -p dist
-          cp "out/apdlc/apdlc${{ matrix.ext }}" "dist/$BIN"
+          cp "out/terroir/terroir${{ matrix.ext }}" "dist/$BIN"
           (cd dist && sha256sum "$BIN" > SHA256SUMS)
-          for action in install grant revoke upgrade rollback uninstall; do
-            "./dist/$BIN" service script "$action" > "dist/apdlc-$action.${{ matrix.script }}"
+          for action in install grant revoke upgrade rollback uninstall migrate; do
+            "./dist/$BIN" service script "$action" > "dist/terroir-$action.${{ matrix.script }}"
           done
           printf '%s' "$PAYLOAD" > dist/payload.json
 
@@ -137,95 +146,265 @@ jobs:
         run: |
           # A transcripts folder where the install looks by default (the runner account's profile).
           New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\.claude\projects" | Out-Null
-          powershell -NoProfile -ExecutionPolicy Bypass -File dist/apdlc-install.ps1 -Binary "dist/$env:BIN" -Sums dist/SHA256SUMS
+          powershell -NoProfile -ExecutionPolicy Bypass -File dist/terroir-install.ps1 -Binary "dist/$env:BIN" -Sums dist/SHA256SUMS
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          if (-not ((icacls "$env:USERPROFILE\.claude\projects") -match 'NT SERVICE\\apdlc:\(OI\)\(CI\)\(RX\)')) { throw 'install did not give the service read access to the transcripts' }
+          if (-not ((icacls "$env:USERPROFILE\.claude\projects") -match 'NT SERVICE\\terroir:\(OI\)\(CI\)\(RX\)')) { throw 'install did not give the service read access to the transcripts' }
       - name: Health, a PreToolUse hook and doctor over the socket (Windows)
         if: runner.os == 'Windows'
         run: |
-          sock="$(cygpath -w "$ProgramData")\\apdlc\\run\\apdlc.sock"
-          curl -sSf --unix-socket "$sock" http://apdlc/health
+          sock="$(cygpath -w "$ProgramData")\\terroir\\run\\terroir.sock"
+          curl -sSf --unix-socket "$sock" http://terroir/health
           echo
-          bash plugins/apdlc-core/hooks/send.sh PreToolUse < dist/payload.json
+          bash plugins/terroir-core/hooks/send.sh PreToolUse < dist/payload.json
           echo
-          "$(cygpath -u "${ProgramFiles:-${PROGRAMFILES:?ProgramFiles is not set}}")/apdlc/apdlc.exe" doctor  # Git Bash may expose it as PROGRAMFILES
+          "$(cygpath -u "${ProgramFiles:-${PROGRAMFILES:?ProgramFiles is not set}}")/terroir/terroir.exe" doctor  # Git Bash may expose it as PROGRAMFILES
       - name: Grant and revoke the checkout (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           # The checkout inherits read for Users, so a plain grant only registers it ...
-          $out = pwsh -NoProfile -ExecutionPolicy Bypass -File dist/apdlc-grant.ps1 -Path $env:GITHUB_WORKSPACE | Out-String
+          $out = pwsh -NoProfile -ExecutionPolicy Bypass -File dist/terroir-grant.ps1 -Path $env:GITHUB_WORKSPACE | Out-String
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $out
-          if (-not ((Get-Content "$env:ProgramData\apdlc\config\service.json" -Raw) -match [regex]::Escape(($env:GITHUB_WORKSPACE -replace '\\', '\\')))) { throw 'grant did not register the Project' }
-          if ($out -notmatch 'no entry added' -and -not ((icacls $env:GITHUB_WORKSPACE) -match 'NT SERVICE\\apdlc')) { throw 'grant neither found the root readable nor added an entry' }
+          if (-not ((Get-Content "$env:ProgramData\terroir\config\service.json" -Raw) -match [regex]::Escape(($env:GITHUB_WORKSPACE -replace '\\', '\\')))) { throw 'grant did not register the Project' }
+          if ($out -notmatch 'no entry added' -and -not ((icacls $env:GITHUB_WORKSPACE) -match 'NT SERVICE\\terroir')) { throw 'grant neither found the root readable nor added an entry' }
           # ... and -Force adds the inherited entry anyway.
-          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/apdlc-grant.ps1 -Path $env:GITHUB_WORKSPACE -Force
+          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/terroir-grant.ps1 -Path $env:GITHUB_WORKSPACE -Force
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          if (-not ((icacls $env:GITHUB_WORKSPACE) -match 'NT SERVICE\\apdlc')) { throw 'grant -Force left no entry for NT SERVICE\apdlc' }
-          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/apdlc-revoke.ps1 -Path $env:GITHUB_WORKSPACE
+          if (-not ((icacls $env:GITHUB_WORKSPACE) -match 'NT SERVICE\\terroir')) { throw 'grant -Force left no entry for NT SERVICE\terroir' }
+          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/terroir-revoke.ps1 -Path $env:GITHUB_WORKSPACE
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          if ((icacls $env:GITHUB_WORKSPACE) -match 'NT SERVICE\\apdlc') { throw 'revoke left the entry for NT SERVICE\apdlc' }
+          if ((icacls $env:GITHUB_WORKSPACE) -match 'NT SERVICE\\terroir') { throw 'revoke left the entry for NT SERVICE\terroir' }
       - name: Upgrade to the same binary, roll back, uninstall (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/apdlc-upgrade.ps1 -Binary "dist/$env:BIN" -Sums dist/SHA256SUMS
+          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/terroir-upgrade.ps1 -Binary "dist/$env:BIN" -Sums dist/SHA256SUMS
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          if (-not (Test-Path "$env:ProgramFiles\apdlc\apdlc.previous.exe")) { throw 'upgrade kept no previous binary' }
-          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/apdlc-rollback.ps1
+          if (-not (Test-Path "$env:ProgramFiles\terroir\terroir.previous.exe")) { throw 'upgrade kept no previous binary' }
+          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/terroir-rollback.ps1
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/apdlc-uninstall.ps1
+          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/terroir-uninstall.ps1
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          if (Get-Service -Name apdlc -ErrorAction SilentlyContinue) { throw 'the service is still registered' }
-          if ((icacls "$env:USERPROFILE\.claude\projects") -match 'NT SERVICE\\apdlc') { throw 'uninstall left the entry on the transcripts' }
-          if (Test-Path "$env:ProgramFiles\apdlc") { throw 'the binary folder is still there' }
-          if (-not (Test-Path "$env:ProgramData\apdlc\data")) { throw 'uninstall removed the data root without -RemoveData' }
-          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/apdlc-uninstall.ps1 -RemoveData
+          if (Get-Service -Name terroir -ErrorAction SilentlyContinue) { throw 'the service is still registered' }
+          if ((icacls "$env:USERPROFILE\.claude\projects") -match 'NT SERVICE\\terroir') { throw 'uninstall left the entry on the transcripts' }
+          if (Test-Path "$env:ProgramFiles\terroir") { throw 'the binary folder is still there' }
+          if (-not (Test-Path "$env:ProgramData\terroir\data")) { throw 'uninstall removed the data root without -RemoveData' }
+          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/terroir-uninstall.ps1 -RemoveData
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          if (Test-Path "$env:ProgramData\apdlc") { throw 'uninstall -RemoveData left the data root' }
+          if (Test-Path "$env:ProgramData\terroir") { throw 'uninstall -RemoveData left the data root' }
+
+      # The migration, on a machine that has only the published apdlc.
+      - name: The published apdlc v0.3.1 and its scripts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir old
+          gh release download v0.3.1 --repo "$GITHUB_REPOSITORY" --dir old --pattern "$OLD" --pattern SHA256SUMS
+          (cd old && grep -E " [ *]?$OLD\$" SHA256SUMS | tee one-sum && test -s one-sum && sha256sum --check --strict one-sum)
+          chmod +x "old/$OLD"
+          for action in install grant; do
+            "./old/$OLD" service script "$action" > "old/apdlc-$action.${{ matrix.script }}"
+          done
+          printf '%s' "$PAYLOAD" | sed 's/"session_id":"ci"/"session_id":"ci-before-the-rename"/' > old/payload.json
+      # The script is killed from outside, as a closed window or a power cut would: it holds no hook for it.
+      - name: A migration killed once terroir has the data, then run again (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File old/apdlc-install.ps1 -Binary "old/$env:OLD" -Sums old/SHA256SUMS
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          curl.exe -sSf --unix-socket "$env:ProgramData\apdlc\run\apdlc.sock" -X POST -T old/payload.json http://apdlc/hook/PreToolUse
+          if ($LASTEXITCODE -ne 0) { throw 'the hook call failed' }
+          $marker = "$env:ProgramData\terroir\config\migrated-from-apdlc"
+          # Shared for everything, so that reading it never gets in the way of the script.
+          function Read-Marker {
+            try {
+              $stream = [IO.File]::Open($marker, 'Open', 'Read', 'ReadWrite, Delete')
+              try { ([IO.StreamReader]::new($stream)).ReadToEnd().Trim() } finally { $stream.Dispose() }
+            } catch { '' }
+          }
+          $run = Start-Process pwsh -PassThru -NoNewWindow -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File dist/terroir-migrate.ps1 -Binary dist/$env:BIN -Sums dist/SHA256SUMS"
+          while (-not $run.HasExited -and (Read-Marker) -ne 'started') { Start-Sleep -Milliseconds 10 }
+          $run.Kill()
+          $run.WaitForExit()
+          if ((Read-Marker) -ne 'started') { throw "killed too late or not at all: the marker says '$(Read-Marker)'" }
+          if ((Get-Service -Name apdlc).Status -ne 'Stopped') { throw 'apdlc should be stopped at this point' }
+
+          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/terroir-migrate.ps1 -Binary "dist/$env:BIN" -Sums dist/SHA256SUMS
+          if ($LASTEXITCODE -ne 0) { throw 'the run after the kill failed' }
+          if ((Read-Marker) -ne 'done') { throw "after the second run, the marker says '$(Read-Marker)'" }
+          $health = curl.exe -sSf --unix-socket "$env:ProgramData\terroir\run\terroir.sock" http://terroir/health | ConvertFrom-Json
+          if ($health.product -ne 'terroir') { throw "terroir answers $($health | ConvertTo-Json -Compress)" }
+          if (Get-Service -Name apdlc -ErrorAction SilentlyContinue) { throw 'the service apdlc is still registered' }
+          $kept = @(Get-ChildItem "$env:ProgramData" -Filter 'apdlc.migrated-*')
+          if ($kept.Count -ne 1) { throw "the old data root: $($kept.Name)" }
+          foreach ($data in "$env:ProgramData\terroir\data", $kept[0].FullName) {
+            if (-not (Get-ChildItem "$data\audit" -Recurse -File | Select-String -SimpleMatch 'ci-before-the-rename' -List)) { throw "no audit from before in $data" }
+          }
+
+          # A clean machine for the steps below.
+          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/terroir-uninstall.ps1 -RemoveData
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Remove-Item -Recurse -Force -LiteralPath $kept[0].FullName
+          Get-ChildItem "$env:ProgramFiles" -Filter 'terroir.migrate-*' | Remove-Item -Recurse -Force
+      - name: Install apdlc, write audit data, engage the kill switch (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File old/apdlc-install.ps1 -Binary "old/$env:OLD" -Sums old/SHA256SUMS
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $project = Join-Path $env:RUNNER_TEMP 'a project'
+          New-Item -ItemType Directory -Force -Path $project | Out-Null
+          pwsh -NoProfile -ExecutionPolicy Bypass -File old/apdlc-grant.ps1 -Path $project -Force
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $sock = "$env:ProgramData\apdlc\run\apdlc.sock"
+          curl.exe -sSf --unix-socket $sock -X POST -T old/payload.json http://apdlc/hook/PreToolUse
+          if ($LASTEXITCODE -ne 0) { throw 'the hook call failed' }
+          & "$env:ProgramFiles\apdlc\apdlc.exe" kill --reason 'ci: carried over'
+          if ($LASTEXITCODE -ne 0) { throw 'kill failed' }
+          $health = curl.exe -sSf --unix-socket $sock http://apdlc/health | ConvertFrom-Json
+          if ($health.kill -ne 'all') { throw "the kill switch is $($health.kill)" }
+      - name: A migration refused before the stop, and one that fails after it (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          function Assert-Apdlc([string]$After) {
+            if ((Get-Service -Name apdlc).Status -ne 'Running') { throw "$After, apdlc does not run" }
+            $health = curl.exe -sSf --unix-socket "$env:ProgramData\apdlc\run\apdlc.sock" http://apdlc/health | ConvertFrom-Json
+            if ($health.product -ne 'apdlc' -or $health.kill -ne 'all') { throw "$After, apdlc answers $($health | ConvertTo-Json -Compress)" }
+            if (Get-Service -Name terroir -ErrorAction SilentlyContinue) { throw "$After, a service terroir is there" }
+          }
+          function Invoke-Migration([string]$Binary, [string]$Sums, [string]$Expected) {
+            # The message on one line: PowerShell wraps an error record.
+            $out = pwsh -NoProfile -ExecutionPolicy Bypass -Command "try { & ./dist/terroir-migrate.ps1 -Binary '$Binary' -Sums '$Sums' } catch { [Console]::Out.WriteLine(`$_.Exception.Message); exit 1 }" 2>&1 | Out-String -Width 4096
+            Write-Host $out
+            if ($LASTEXITCODE -eq 0) { throw 'the migration should have failed' }
+            if ($out -notmatch $Expected) { throw "the message does not say: $Expected" }
+          }
+          $squat = "$env:ProgramData\terroir"
+          $started = (Get-CimInstance Win32_Service -Filter "Name='apdlc'").ProcessId
+
+          # A folder a session prepared: owned by no administrator, with the marker of a run in it.
+          New-Item -ItemType Directory -Path "$squat\config" | Out-Null
+          Set-Content -Path "$squat\config\migrated-from-apdlc" -Value 'started'
+          icacls $squat /setowner '*S-1-5-32-545' /t /q | Out-Null
+          Invoke-Migration "dist/$env:BIN" dist/SHA256SUMS 'terroir is owned by S-1-5-32-545'
+          if (-not (Test-Path "$squat\config\migrated-from-apdlc")) { throw 'the refusal changed the folder' }
+          # The same, owned by the administrators but open to every user.
+          icacls $squat /setowner '*S-1-5-32-544' /t /q | Out-Null
+          icacls $squat /grant '*S-1-5-32-545:(OI)(CI)M' /q | Out-Null
+          Invoke-Migration "dist/$env:BIN" dist/SHA256SUMS 'S-1-5-32-545, not an administrator, may change'
+          Remove-Item -Recurse -Force $squat
+
+          $env:APDLC_CI_ONLY = 'value-not-printed'
+          Invoke-Migration "dist/$env:BIN" dist/SHA256SUMS 'APDLC_CI_ONLY \(process\)'
+          Remove-Item Env:APDLC_CI_ONLY
+          Assert-Apdlc 'after the refusals'
+          if ((Get-CimInstance Win32_Service -Filter "Name='apdlc'").ProcessId -ne $started) { throw 'a refusal restarted apdlc' }
+
+          # A program that does all but serve: the start fails, after the stop and the copy.
+          New-Item -ItemType Directory -Force -Path broken | Out-Null
+          $real = (Resolve-Path "dist/$env:BIN").ProviderPath -replace '\\', '\\'
+          $source = @"
+          using System.Diagnostics;
+          public static class Broken {
+            public static int Main(string[] args) {
+              if (args.Length > 0 && args[0] == "serve") return 3;
+              var start = new ProcessStartInfo("$real", args.Length == 0 ? "" : "\"" + string.Join("\" \"", args) + "\"") { UseShellExecute = false };
+              using (var process = Process.Start(start)) { process.WaitForExit(); return process.ExitCode; }
+            }
+          }
+          "@
+          Set-Content -Path broken/broken.cs -Value $source
+          powershell -NoProfile -Command "Add-Type -TypeDefinition (Get-Content -Raw broken/broken.cs) -OutputAssembly broken/terroir-broken.exe -OutputType ConsoleApplication"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "$((Get-FileHash broken/terroir-broken.exe).Hash.ToLowerInvariant())  terroir-broken.exe" | Set-Content broken/SHA256SUMS
+          Invoke-Migration broken/terroir-broken.exe broken/SHA256SUMS 'the migration did not finish'
+          Assert-Apdlc 'after the failed start'
+          if ((Get-CimInstance Win32_Service -Filter "Name='apdlc'").StartMode -ne 'Auto') { throw 'apdlc does not start with Windows any more' }
+          foreach ($path in $squat, "$env:ProgramFiles\terroir") { if (Test-Path $path) { throw "$path was left behind" } }
+          if (@(Get-ChildItem "$env:ProgramData" -Filter 'terroir.rolled-back-*').Count -ne 1) { throw 'the data terroir may have written was not set aside' }
+      - name: Migrate, check what was carried, and run it again (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File dist/terroir-migrate.ps1 -Binary "dist/$env:BIN" -Sums dist/SHA256SUMS
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $sock = "$env:ProgramData\terroir\run\terroir.sock"
+          function Assert-Migrated([string]$When) {
+            $health = curl.exe -sSf --unix-socket $sock http://terroir/health | ConvertFrom-Json
+            if ($health.product -ne 'terroir' -or $health.install -ne 'service' -or $health.kill -ne 'all') { throw "$When, terroir answers $($health | ConvertTo-Json -Compress)" }
+            if ((Get-Content "$env:ProgramData\terroir\config\migrated-from-apdlc" -Raw).Trim() -ne 'done') { throw "$When, the migration is not done" }
+            if (Get-Service -Name apdlc -ErrorAction SilentlyContinue) { throw "$When, the service apdlc is still registered" }
+            foreach ($path in "$env:ProgramFiles\apdlc", "$env:ProgramData\apdlc") { if (Test-Path $path) { throw "$When, $path is still there" } }
+          }
+          Assert-Migrated 'after the migration'
+          if ((Get-CimInstance Win32_Service -Filter "Name='terroir'").StartMode -ne 'Auto') { throw 'terroir does not start with Windows' }
+          $kept = @(Get-ChildItem "$env:ProgramData" -Filter 'apdlc.migrated-*')
+          if ($kept.Count -ne 1 -or $kept[0].Name -notmatch '^apdlc\.migrated-\d{8}T\d{6}Z$') { throw "the old data root: $($kept.Name)" }
+          foreach ($data in "$env:ProgramData\terroir\data", $kept[0].FullName) {
+            if (-not (Get-ChildItem "$data\audit" -Recurse -File | Select-String -SimpleMatch 'ci-before-the-rename' -List)) { throw "no audit from before in $data" }
+            if (-not (Test-Path "$data\control.json")) { throw "no control state in $data" }
+          }
+          $acl = icacls $kept[0].FullName | Out-String
+          if ($acl -match 'Users|Everyone|S-1-5-80|NT SERVICE') { throw "the old data root is open to others: $acl" }
+          $project = Join-Path $env:RUNNER_TEMP 'a project'
+          $acl = icacls $project | Out-String
+          if ($acl -notmatch 'NT SERVICE\\terroir' -or $acl -match 'apdlc' -or $acl -match 'S-1-5-80-') { throw "the Project's entries: $acl" }
+          if (-not ((Get-Content "$env:ProgramData\terroir\config\service.json" -Raw | ConvertFrom-Json).projects -contains $project)) { throw 'the Project is not registered' }
+
+          $process = (Get-CimInstance Win32_Service -Filter "Name='terroir'").ProcessId
+          pwsh -NoProfile -ExecutionPolicy Bypass -File dist/terroir-migrate.ps1 -Binary "dist/$env:BIN" -Sums dist/SHA256SUMS
+          if ($LASTEXITCODE -ne 0) { throw 'the second run failed' }
+          Assert-Migrated 'after a second run'
+          if ((Get-CimInstance Win32_Service -Filter "Name='terroir'").ProcessId -ne $process) { throw 'the second run restarted terroir' }
+          if (@(Get-ChildItem "$env:ProgramData" -Filter 'apdlc.migrated-*').Count -ne 1) { throw 'the second run touched the old data root' }
       - name: Service log (Windows)
         if: failure() && runner.os == 'Windows'
         shell: pwsh
-        run: Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'apdlc' } -MaxEvents 50 -ErrorAction SilentlyContinue | Format-List TimeCreated, LevelDisplayName, Message
+        run: |
+          foreach ($source in 'terroir', 'apdlc') {
+            Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = $source } -MaxEvents 50 -ErrorAction SilentlyContinue | Format-List TimeCreated, LevelDisplayName, Message
+          }
 
       # Unit tests that need root (Category=Root: a file handed to another uid), which the test job
       # is not. Built as the runner, run under sudo; a run that skipped or ran none fails.
       - name: Root-only tests (Linux)
         if: runner.os == 'Linux'
         run: |
-          dotnet build tests/Apdlc.Tests --configuration Release
-          sudo env "PATH=$PATH" "DOTNET_ROOT=${DOTNET_ROOT:-}" dotnet test tests/Apdlc.Tests --configuration Release --no-build --filter "Category=Root" | tee root-tests.txt
+          dotnet build tests/Terroir.Tests --configuration Release
+          sudo env "PATH=$PATH" "DOTNET_ROOT=${DOTNET_ROOT:-}" dotnet test tests/Terroir.Tests --configuration Release --no-build --filter "Category=Root" | tee root-tests.txt
           grep -Eq 'Passed: +[1-9]' root-tests.txt
           grep -Eq 'Skipped: +0' root-tests.txt
 
-      # Linux. The runner's session started before it joined apdlc-clients, so `sg` gives it the
+      # Linux. The runner's session started before it joined terroir-clients, so `sg` gives it the
       # group, and a call without it must be refused.
       - name: Install (Linux)
         if: runner.os == 'Linux'
         run: |
           # A transcripts folder where the install looks by default (the --user account's home).
           mkdir -p "$HOME/.claude/projects"
-          sudo sh dist/apdlc-install.sh --binary "dist/$BIN" --sums dist/SHA256SUMS --user "$USER"
-          getfacl -p "$HOME/.claude/projects" | grep -q '^user:apdlc:r-x'
-          getfacl -p "$HOME/.claude/projects" | grep -q '^default:user:apdlc:r-x'
+          sudo sh dist/terroir-install.sh --binary "dist/$BIN" --sums dist/SHA256SUMS --user "$USER"
+          getfacl -p "$HOME/.claude/projects" | grep -q '^user:terroir:r-x'
+          getfacl -p "$HOME/.claude/projects" | grep -q '^default:user:terroir:r-x'
       - name: Health, a PreToolUse hook and doctor over the socket (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo stat -c '%n %U:%G %a' /run/apdlc /run/apdlc/apdlc.sock /etc/apdlc/service.json /var/lib/apdlc
-          sg apdlc-clients -c 'curl -sSf --unix-socket /run/apdlc/apdlc.sock http://apdlc/health'
+          sudo stat -c '%n %U:%G %a' /run/terroir /run/terroir/terroir.sock /etc/terroir/service.json /var/lib/terroir
+          sg terroir-clients -c 'curl -sSf --unix-socket /run/terroir/terroir.sock http://terroir/health'
           echo
-          sg apdlc-clients -c 'bash plugins/apdlc-core/hooks/send.sh PreToolUse < dist/payload.json'
+          sg terroir-clients -c 'bash plugins/terroir-core/hooks/send.sh PreToolUse < dist/payload.json'
           echo
-          if curl -sS --unix-socket /run/apdlc/apdlc.sock http://apdlc/health; then
-            echo "::error::the socket answered a session outside apdlc-clients"
+          if curl -sS --unix-socket /run/terroir/terroir.sock http://terroir/health; then
+            echo "::error::the socket answered a session outside terroir-clients"
             exit 1
           fi
-          if ls /var/lib/apdlc 2>/dev/null; then
+          if ls /var/lib/terroir 2>/dev/null; then
             echo "::error::the data root is readable by the user"
             exit 1
           fi
-          sg apdlc-clients -c 'apdlc doctor'
+          sg terroir-clients -c 'terroir doctor'
       # The installed unit, the nonce folder and the native binary together: an elevated door call
       # must open (the service claims and deletes the nonce under ProtectSystem=strict, checks it with
       # statx and geteuid through LibraryImport, and the client writes it 0600), and an elevated
@@ -233,59 +412,184 @@ jobs:
       - name: The nonce door and doctor, elevated (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo stat -c '%n %U:%G %a' /etc/apdlc/nonce
-          test "$(sudo stat -c '%U:%G %a' /etc/apdlc/nonce)" = "apdlc:root 700"
-          sudo /opt/apdlc/apdlc door control.read
+          sudo stat -c '%n %U:%G %a' /etc/terroir/nonce
+          test "$(sudo stat -c '%U:%G %a' /etc/terroir/nonce)" = "terroir:root 700"
+          sudo /opt/terroir/terroir door control.read
           echo
-          if [ -n "$(sudo find /etc/apdlc/nonce -mindepth 1 -print -quit)" ]; then
+          if [ -n "$(sudo find /etc/terroir/nonce -mindepth 1 -print -quit)" ]; then
             echo "::error::the door left a nonce file behind"
             exit 1
           fi
-          sudo /opt/apdlc/apdlc doctor
+          sudo /opt/terroir/terroir doctor
       - name: Grant and revoke the checkout (Linux)
         if: runner.os == 'Linux'
         run: |
           # The checkout is world-readable on the runner, so a plain grant only registers it: the
           # grant asks the service through the door, and a working door must say it reads the root ...
-          out=$(sudo sh dist/apdlc-grant.sh --path "$GITHUB_WORKSPACE")
+          out=$(sudo sh dist/terroir-grant.sh --path "$GITHUB_WORKSPACE")
           printf '%s\n' "$out"
-          grep -q "\"$GITHUB_WORKSPACE\"" /etc/apdlc/service.json
+          grep -q "\"$GITHUB_WORKSPACE\"" /etc/terroir/service.json
           if ! printf '%s' "$out" | grep -q 'no entry added'; then
             echo "::error::the grant walked the tree: the door did not say the service reads the checkout"
             exit 1
           fi
           # ... and --force adds the entries anyway.
-          sudo sh dist/apdlc-grant.sh --path "$GITHUB_WORKSPACE" --force
-          getfacl -p "$GITHUB_WORKSPACE" | grep -q '^user:apdlc:r-x'
-          getfacl -p "$GITHUB_WORKSPACE" | grep -q '^default:user:apdlc:r-x'
-          grep -q "\"$GITHUB_WORKSPACE\"" /etc/apdlc/service.json
-          test "$(stat -c '%U:%G %a' /etc/apdlc/service.json)" = "root:root 644"
-          sudo sh dist/apdlc-revoke.sh --path "$GITHUB_WORKSPACE"
-          if getfacl -p "$GITHUB_WORKSPACE" | grep -q 'user:apdlc:'; then
-            echo "::error::revoke left an entry for apdlc"
+          sudo sh dist/terroir-grant.sh --path "$GITHUB_WORKSPACE" --force
+          getfacl -p "$GITHUB_WORKSPACE" | grep -q '^user:terroir:r-x'
+          getfacl -p "$GITHUB_WORKSPACE" | grep -q '^default:user:terroir:r-x'
+          grep -q "\"$GITHUB_WORKSPACE\"" /etc/terroir/service.json
+          test "$(stat -c '%U:%G %a' /etc/terroir/service.json)" = "root:root 644"
+          sudo sh dist/terroir-revoke.sh --path "$GITHUB_WORKSPACE"
+          if getfacl -p "$GITHUB_WORKSPACE" | grep -q 'user:terroir:'; then
+            echo "::error::revoke left an entry for terroir"
             exit 1
           fi
       - name: Upgrade to the same binary, roll back, uninstall (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo sh dist/apdlc-upgrade.sh --binary "dist/$BIN" --sums dist/SHA256SUMS
-          test -f /opt/apdlc/apdlc.previous
-          sudo sh dist/apdlc-rollback.sh
-          sudo sh dist/apdlc-uninstall.sh
-          if systemctl cat apdlc >/dev/null 2>&1; then echo "::error::the unit is still there"; exit 1; fi
-          if getfacl -p "$HOME/.claude/projects" | grep -q 'user:apdlc:'; then
-            echo "::error::uninstall left an entry for apdlc on the transcripts"
+          sudo sh dist/terroir-upgrade.sh --binary "dist/$BIN" --sums dist/SHA256SUMS
+          test -f /opt/terroir/terroir.previous
+          sudo sh dist/terroir-rollback.sh
+          sudo sh dist/terroir-uninstall.sh
+          if systemctl cat terroir >/dev/null 2>&1; then echo "::error::the unit is still there"; exit 1; fi
+          if getfacl -p "$HOME/.claude/projects" | grep -q 'user:terroir:'; then
+            echo "::error::uninstall left an entry for terroir on the transcripts"
             exit 1
           fi
-          test ! -e /opt/apdlc
-          sudo test -d /var/lib/apdlc
-          sudo sh dist/apdlc-uninstall.sh --remove-data
-          sudo test ! -e /var/lib/apdlc
+          test ! -e /opt/terroir
+          sudo test -d /var/lib/terroir
+          sudo sh dist/terroir-uninstall.sh --remove-data
+          sudo test ! -e /var/lib/terroir
+
+      # kill -9 from outside, as a power cut would: the script holds no hook for it.
+      - name: A migration killed once terroir has the data, then run again (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo sh old/apdlc-install.sh --binary "old/$OLD" --sums old/SHA256SUMS --user "$USER"
+          sudo curl -sSf --unix-socket /run/apdlc/apdlc.sock -X POST -T old/payload.json http://apdlc/hook/PreToolUse
+          marker=/etc/terroir/migrated-from-apdlc
+          sudo sh dist/terroir-migrate.sh --binary "dist/$BIN" --sums dist/SHA256SUMS &
+          run=$!
+          while sudo kill -0 "$run" 2>/dev/null; do
+            for try in 1 2 3 4 5 6 7 8 9 10; do
+              if [ "$(cat "$marker" 2>/dev/null)" = started ]; then break 2; fi
+              sleep 0.01
+            done
+          done
+          sudo pkill -9 -f '^sh dist/terroir-migrate.sh' || true
+          wait "$run" || true
+          test "$(cat "$marker")" = started || { echo "::error::killed too late or not at all: $(cat "$marker")"; exit 1; }
+          if systemctl is-active --quiet apdlc; then echo "::error::apdlc should be stopped at this point"; exit 1; fi
+
+          sudo sh dist/terroir-migrate.sh --binary "dist/$BIN" --sums dist/SHA256SUMS
+          test "$(cat "$marker")" = done
+          sudo curl -sSf --unix-socket /run/terroir/terroir.sock http://terroir/health | grep '"product":"terroir"'
+          if systemctl cat apdlc >/dev/null 2>&1; then echo "::error::the unit apdlc is still there"; exit 1; fi
+          kept=$(sudo find /var/lib -maxdepth 1 -name 'apdlc.migrated-*')
+          test "$(printf '%s\n' "$kept" | grep -c .)" = 1
+          for data in /var/lib/terroir "$kept"; do sudo grep -rqF ci-before-the-rename "$data/audit"; done
+
+          # A clean machine for the steps below.
+          sudo sh dist/terroir-uninstall.sh --remove-data
+          sudo rm -rf "$kept"
+      - name: Install apdlc, write audit data, engage the kill switch (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo sh old/apdlc-install.sh --binary "old/$OLD" --sums old/SHA256SUMS --user "$USER"
+          mkdir -p "$RUNNER_TEMP/a project"
+          sudo sh old/apdlc-grant.sh --path "$RUNNER_TEMP/a project" --force
+          sudo curl -sSf --unix-socket /run/apdlc/apdlc.sock -X POST -T old/payload.json http://apdlc/hook/PreToolUse
+          sudo /opt/apdlc/apdlc kill --reason 'ci: carried over'
+          sudo curl -sSf --unix-socket /run/apdlc/apdlc.sock http://apdlc/health | grep '"kill":"all"'
+      - name: A migration refused before the stop, and one that fails after it (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          assert_apdlc() {
+            systemctl is-active --quiet apdlc
+            systemctl is-enabled --quiet apdlc
+            sudo curl -sSf --unix-socket /run/apdlc/apdlc.sock http://apdlc/health | grep '"product":"apdlc"' | grep -q '"kill":"all"'
+            if systemctl cat terroir >/dev/null 2>&1; then echo "::error::a unit terroir is there"; return 1; fi
+          }
+          # $1: the text the refusal must hold; the rest: the command.
+          must_fail() {
+            text=$1
+            shift
+            if "$@" > failed.txt 2>&1; then cat failed.txt; echo "::error::the migration should have failed"; return 1; fi
+            cat failed.txt
+            grep -qF "$text" failed.txt || { echo "::error::the message does not say: $text"; return 1; }
+          }
+          migrate() { sudo sh dist/terroir-migrate.sh --binary "$1" --sums "$2"; }
+          started=$(systemctl show -p MainPID --value apdlc)
+
+          # A folder a session prepared, with the marker of a run in it, then root's own without one.
+          sudo mkdir /etc/terroir
+          echo started | sudo tee /etc/terroir/migrated-from-apdlc >/dev/null
+          sudo chown -R "$USER" /etc/terroir
+          must_fail '/etc/terroir is owned by uid' migrate "dist/$BIN" dist/SHA256SUMS
+          test -f /etc/terroir/migrated-from-apdlc
+          sudo rm -r /etc/terroir
+          sudo mkdir /var/lib/terroir
+          must_fail 'left by no run of this script' migrate "dist/$BIN" dist/SHA256SUMS
+          sudo rmdir /var/lib/terroir
+
+          must_fail 'APDLC_CI_ONLY (this shell)' sudo env APDLC_CI_ONLY=value-not-printed sh dist/terroir-migrate.sh --binary "dist/$BIN" --sums dist/SHA256SUMS
+          if grep -q value-not-printed failed.txt; then echo "::error::the refusal prints a value"; exit 1; fi
+          assert_apdlc
+          test "$(systemctl show -p MainPID --value apdlc)" = "$started"
+
+          # A program that does all but serve: the start fails, after the stop and the copy.
+          mkdir broken
+          printf '#!/bin/sh\nif [ "$1" = serve ]; then exit 3; fi\nexec "%s" "$@"\n' "$PWD/dist/$BIN" > broken/terroir-broken
+          chmod +x broken/terroir-broken
+          (cd broken && sha256sum terroir-broken > SHA256SUMS)
+          must_fail 'the migration failed (above) and apdlc runs again with its own data' migrate broken/terroir-broken broken/SHA256SUMS
+          assert_apdlc
+          for path in /etc/terroir /opt/terroir /var/lib/terroir /etc/systemd/system/terroir.service; do sudo test ! -e "$path"; done
+          if id terroir 2>/dev/null; then echo "::error::the account terroir was left behind"; exit 1; fi
+          test "$(sudo find /var/lib -maxdepth 1 -name 'terroir.rolled-back-*' | wc -l)" = 1
+      - name: Migrate, check what was carried, and run it again (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          assert_migrated() {
+            systemctl is-active --quiet terroir
+            systemctl is-enabled --quiet terroir
+            sudo curl -sSf --unix-socket /run/terroir/terroir.sock http://terroir/health | grep '"product":"terroir"' | grep '"install":"service"' | grep -q '"kill":"all"'
+            test "$(cat /etc/terroir/migrated-from-apdlc)" = done
+            for path in /etc/apdlc /opt/apdlc /var/lib/apdlc /etc/systemd/system/apdlc.service /usr/local/bin/apdlc; do sudo test ! -e "$path"; done
+            if id apdlc 2>/dev/null || getent group | grep '^apdlc'; then echo "::error::an account of apdlc is left"; return 1; fi
+            test "$(sudo find /var/lib -maxdepth 1 -name 'apdlc.migrated-*' | wc -l)" = 1
+          }
+          sudo sh dist/terroir-migrate.sh --binary "dist/$BIN" --sums dist/SHA256SUMS
+          assert_migrated
+          kept=$(sudo find /var/lib -maxdepth 1 -name 'apdlc.migrated-*')
+          printf '%s\n' "$kept" | grep -Eq '^/var/lib/apdlc\.migrated-[0-9]{8}T[0-9]{6}Z$'
+          test "$(sudo stat -c '%U:%G %a' "$kept")" = "root:root 700"
+          test "$(sudo stat -c '%U:%G %a' /var/lib/terroir)" = "terroir:terroir 700"
+          for data in /var/lib/terroir "$kept"; do
+            sudo grep -rqF ci-before-the-rename "$data/audit"
+            sudo test -f "$data/control.json"
+          done
+          grep -qF "\"$RUNNER_TEMP/a project\"" /etc/terroir/service.json
+          getfacl -p "$RUNNER_TEMP/a project" | grep -q '^user:terroir:r-x'
+          # An entry of a deleted account would show as a number.
+          if getfacl -p "$RUNNER_TEMP/a project" "$RUNNER_TEMP" "$HOME/.claude/projects" | grep -Eq '^(default:)?user:(apdlc|[0-9]+):'; then
+            echo "::error::an entry of apdlc is left"
+            exit 1
+          fi
+          getent group terroir-clients | grep -q "$USER"
+          sg terroir-clients -c 'curl -sSf --unix-socket /run/terroir/terroir.sock http://terroir/health'
+
+          pid=$(systemctl show -p MainPID --value terroir)
+          sudo sh dist/terroir-migrate.sh --binary "dist/$BIN" --sums dist/SHA256SUMS | tee second.txt
+          grep -q 'migrated already; nothing was changed' second.txt
+          assert_migrated
+          test "$(systemctl show -p MainPID --value terroir)" = "$pid"
       - name: Service log (Linux)
         if: failure() && runner.os == 'Linux'
-        run: sudo journalctl -u apdlc --no-pager -n 100
+        run: sudo journalctl -u terroir -u apdlc --no-pager -n 200
 
   image:
+    if: github.event_name != 'pull_request' || !github.event.repository.private
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -296,19 +600,19 @@ jobs:
           context: .
           platforms: linux/amd64
           load: true
-          tags: apdlc:ci
+          tags: terroir:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
       # doctor asks the running service, so the image serves first (its own container, its own
       # tag), and doctor runs inside it once health answers: a bounded poll, never a fixed wait.
       - name: Smoke test of the image
         run: |
-          docker run --rm apdlc:ci version
-          cid=$(docker run -d -e APDLC_DATA=/tmp/data apdlc:ci serve)
+          docker run --rm terroir:ci version
+          cid=$(docker run -d -e TERROIR_DATA=/tmp/data terroir:ci serve)
           trap 'docker rm -f "$cid" >/dev/null' EXIT
           ready=
           for _ in $(seq 1 30); do
-            if docker exec "$cid" apdlc health; then
+            if docker exec "$cid" terroir health; then
               ready=1
               break
             fi
@@ -322,7 +626,7 @@ jobs:
             docker logs "$cid" >&2
             exit 1
           fi
-          docker exec "$cid" apdlc doctor
+          docker exec "$cid" terroir doctor
           docker stop "$cid" >/dev/null
 
   image-arm64:
@@ -337,6 +641,6 @@ jobs:
         with:
           context: .
           platforms: linux/arm64
-          tags: apdlc:ci-arm64
+          tags: terroir:ci-arm64
           cache-from: type=gha
           cache-to: type=gha,mode=max

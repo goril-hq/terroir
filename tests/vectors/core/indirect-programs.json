@@ -5607,7 +5607,7 @@
     },
     {
       "id": "ip-431",
-      "name": "apdlc is a program the guard knows: its words are not read as a guarded program's (the reference for the next case)",
+      "name": "PowerShell: apdlc (the name before v0.4.0) is an unknown program: its words are read as a guarded program's, here a git push",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",
@@ -5616,11 +5616,11 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "allow"
+      "expect": "deny"
     },
     {
       "id": "ip-432",
-      "name": "terroir is a known program, for parity with apdlc: its words are not read as a guarded program's (a planted terroir binary is the capability boundary's job)",
+      "name": "terroir is a program the guard knows: its words are not read as a guarded program's",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",

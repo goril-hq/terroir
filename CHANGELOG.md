@@ -6,22 +6,101 @@ a version as its release notes, so each release needs its section here before it
 
 ## [Unreleased]
 
-**Before installing, run `apdlc doctor`: a `restricted_actions` name outside the vocabulary, a
-`restricted_actions` that is not a list of names, or an `autonomy-policy.json` or `client.json` that
-is not valid JSON now refuses every changing call in that Project.** A registered root without its
+**The product is now named `terroir`; up to v0.3.x it was `apdlc`. Every name changes and no alias is
+kept.** Follow "Upgrade" below, in order. The upgrade script does not cover this step: a migrate
+script does.
+
+**Check your Projects before installing (Upgrade, step 1): a `restricted_actions` name outside the
+vocabulary, a `restricted_actions` that is not a list of names, or an `autonomy-policy.json` or
+`client.json` that is not valid JSON now refuses every changing call in that Project.** A registered root without its
 own `.agentic/project.json` no longer takes the id of the Project above it: doctor reports it as an
-ERROR, `apdlc kill` and `revoke` cannot name it, and `core.project-scope` refuses every changing call
+ERROR, `terroir kill` and `revoke` cannot name it, and `core.project-scope` refuses every changing call
 under it until it has its own `project.json`.
 The vocabulary is in the template `templates/.agentic/autonomy-policy.json` (the comment above
 `restricted_actions`) and in `docs/security-and-autonomy.md` (R11).
 
+### Upgrade
+
+For an installed `apdlc` service. The commands, step by step with the same numbers:
+`docs/installation.md`, "Move from apdlc to terroir".
+
+**Do not update, move or delete the clone that your `apdlc` marketplace points at before step 4**
+(`claude plugin marketplace list` shows its folder). Claude Code reads the old plugin from it: once the
+clone holds this version, sessions run with no guard, and nothing says so.
+
+1. **Check each Project first.** Download the `terroir` binary and `SHA256SUMS`, compare the hash, and run
+   its `doctor` on the old service's list of Projects, in a shell where you cleared the `APDLC_*` variables:
+   it refuses to run while one is set. Fix what its `projects` lines call an ERROR. The `doctor` of v0.3.1
+   does not report a wrong `restricted_actions`.
+2. **Remove the `APDLC_*` variables of every user**: shell profiles, user and machine variables, the
+   `env` of Claude Code's settings. Sign out and in again. Whoever had set `APDLC_SOCKET` is blocked from
+   here until step 4 is done.
+3. **Close every session, then run the migrate script**, elevated: `terroir service script migrate` prints
+   it. It moves the service, its settings, Projects, users and data. Hooks are blocked while it runs.
+4. **Replace the plugin**, in this order:
+   - in each Project, `claude plugin uninstall apdlc-core --scope project`. For a plugin installed at
+     another scope (`local`, `user`), the new `terroir doctor` names the scope to give;
+   - once, `claude plugin marketplace remove apdlc`. It must come before the `add`, which otherwise finds the
+     folder already registered and adds nothing;
+   - update the clone and, from it, `claude plugin marketplace add ./`;
+   - in each Project, `claude plugin install terroir-core@terroir --scope project`.
+
+   **A Project has no guard between its uninstall and its install.** Open no session there before
+   `claude plugin list` shows `terroir-core` enabled.
+5. **Run the `read` script again** on each folder you had opened with it: that is recorded nowhere.
+6. **Register a secret again** with `terroir secret set NAME` (elevated) if it was only a User-scope
+   environment variable. The secret store itself is carried over by the migration.
+7. **Run `terroir doctor`**, elevated and not elevated.
+
+**Container users:** close every session, stop the old container, and take the old plugin and marketplace
+away (step 4) before you update the clone. Then give the variables of `.env` their new names
+(`.env.example`), run `docker compose up -d --build`, and finish step 4. The data folder may stay where it
+is: `TERROIR_DATA_HOST` points at it. The guide has the whole list.
+
+### Changed (breaking)
+
+| What | Up to v0.3.x | Now |
+|---|---|---|
+| program, service, Linux account, compose service | `apdlc` | `terroir` |
+| service account | `NT SERVICE\apdlc`, `_apdlc` (macOS) | `NT SERVICE\terroir`, `_terroir` |
+| clients group | `apdlc-clients`, `_apdlc-clients` (macOS) | `terroir-clients`, `_terroir-clients` |
+| install folders, files and socket | `apdlc`, `apdlc.exe`, `apdlc.sock`, `apdlc.service`, `apdlc.plist`, `apdlc.rundir.plist` | the same with `terroir` |
+| data root of a hand-run `serve` | `apdlc/data` in your profile | `terroir/data` there |
+| variables, those of `.env` included | `APDLC_<X>` | `TERROIR_<X>` |
+| header of the nonce door | `X-Apdlc-Nonce` | `X-Terroir-Nonce` |
+| plugin and marketplace | `apdlc-core@apdlc` | `terroir-core@terroir` |
+| release files | `apdlc-<version>-<os>-<arch>` | `terroir-<version>-<os>-<arch>` |
+| published image | `ghcr.io/<owner>/apdlc` | `ghcr.io/<owner>/terroir` |
+| local image | `agentic-pdlc/apdlc:<version>` | `terroir/terroir:<version>` |
+| repository mount in the container | `/apdlc-repo` | `/terroir-repo` |
+| backups | `apdlc-data-<stamp>Z.zip` | `terroir-data-<stamp>Z.zip` |
+| C# projects and namespaces | `Apdlc.*` | `Terroir.*` |
+
+- **A leftover `APDLC_*` variable is refused**: every command and the hook exit 2 and name it with its
+  replacement, never its value. `terroir kill` and `terroir revoke` on a service install warn and go on,
+  so that a variable cannot stop a kill.
+- **The guard no longer protects the old names**: an `apdlc` service, install folder, plugin or container
+  is judged as any unknown one. Its data stays protected: an `apdlc` data root, and the data roots a
+  migration or an undo sets aside (`apdlc.migrated-<stamp>`, `terroir.rolled-back-<stamp>`).
+- **What stays**: port 27613, the `.agentic/` folder, every rule id, the audit format (`terroir compare`
+  reads what `apdlc` recorded), and the format ids `apdlc-vectors/1` (test vectors) and
+  `apdlc-secrets/1` (the secret store).
+
 ### Added
 
+- **`terroir service script migrate`** (Windows, Linux; macOS untested) moves an installed `apdlc`
+  service to `terroir`. It checks everything it can before it stops anything, copies the data and
+  compares the copy, and removes `apdlc` only once `terroir` answers. On a failure it goes back to
+  `apdlc`; run again, it goes on or starts over. The old data is kept as `apdlc.migrated-<stamp>`.
+- **`terroir doctor` names what is left of `apdlc`**: a service still registered, and a plugin
+  `apdlc-core` still enabled, each with the command to run.
+- **The Windows binary has an icon**, and its file details name the product, the company and the
+  copyright.
 - **A Project's `restricted_actions` hold matrix rows** (audit SPEC-01): the lists in
   `autonomy-policy.json` and `client.json` add to R11. `push` and `pull_request` hold R7 push,
   `local_commit` R7 local, `history_rewrite` both, `board_write` R2 and R3, `check_in` and
   `merge` R8, `deploy` R9 and R10: a held row is at APPROVAL at most, never lower than the matrix
-  says. `apdlc doctor` reports an unknown name (ERROR), the names no call shows yet (one WARN per
+  says. `terroir doctor` reports an unknown name (ERROR), the names no call shows yet (one WARN per
   Project), and `client.json` copies of one client that differ between Projects (ERROR).
 - **The templates say what is read** (audit SPEC-03): each key the guard does not read yet carries
   `// reserved: I<n>`, the increment that will read it.
@@ -40,13 +119,23 @@ The vocabulary is in the template `templates/.agentic/autonomy-policy.json` (the
 - **The leak detector reads the secret store**, so it works on a service install (audit CTRL-01):
   it reports a registered secret found in a tool's input or output, by name, never by value.
   User-scope variables are no longer read: **an install that relied on them now watches nothing
-  until each secret is set again** with `apdlc secret set NAME` (elevated on a service install).
+  until each secret is set again** with `terroir secret set NAME` (elevated on a service install).
   A value holding a quote, a backslash or a tab, or written with JSON `\u` escapes, is now caught
-  too: the detector also scans the payload's decoded strings. A session's `apdlc secret set` or
+  too: the detector also scans the payload's decoded strings. A session's `terroir secret set` or
   `remove` is now asked, so it cannot silently stop the detection, a base64 form of a non-ASCII
   value is matched (UTF-8), and a store the detector cannot read is reported on each call (run
-  `apdlc doctor`) instead of being skipped in silence. In shadow mode that report, like any SECRET
-  LEAK report, goes to the audit only: `apdlc doctor` is what tells you.
+  `terroir doctor`) instead of being skipped in silence. In shadow mode that report, like any SECRET
+  LEAK report, goes to the audit only: `terroir doctor` is what tells you.
+- **The service scripts print safe commands**: a path in a command to type is quoted, and a path with a
+  control character gets none.
+- **A revoke that could not remove the service's access says so** and exits 1, after it has
+  unregistered the Project. It used to exit 0.
+
+### Known limits
+
+- A folder named `terroir` before `restore` or `resume` is still read as the product, so
+  `git -C <path>/terroir restore` is refused. v0.3.1 announced the fix with the rename; it comes later,
+  as its own change (`docs/known-gaps.md`).
 
 ## [0.3.1] - 2026-12-19
 
