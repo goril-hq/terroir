@@ -40,9 +40,7 @@ design, and record a new decision in the decision log rather than editing an acc
 - **The running service is the user's.** Do not `docker compose build`, `up`, `restart` or `down`
   the `terroir` service without asking: the first Project's hooks call it, and while a shadow
   comparison runs (roadmap, I1) a rebuild would mix two versions in the measurement. The same
-  holds for the native service: do not stop, restart or replace it without asking. Until the clone's
-  `.env` has the `TERROIR_*` names, the name check above fails closed: it runs nothing and names a
-  variable that is missing.
+  holds for the native service: do not stop, restart or replace it without asking.
   One-off `docker compose run --rm --no-deps` for a check is fine. Stop every process a check
   started (`dotnet build-server shutdown` after builds).
 - **Worktrees** made by hand live in the user's temp folder, `%TEMP%\wt\<repo>\<name>`, never
