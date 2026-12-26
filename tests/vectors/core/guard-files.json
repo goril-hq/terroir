@@ -5720,20 +5720,6 @@
       "expect": "allow"
     },
     {
-      "id": "gf-426",
-      "name": "Write the plugin hook script through a short name of apdlc-core the guard cannot expand (the reference for the next case)",
-      "kind": "call",
-      "input": {
-        "Tool": "Write",
-        "In": {
-          "file_path": "{fixture-root}\\plugins\\APDLC-~1\\hooks\\send.sh",
-          "content": "x"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
       "id": "gf-427",
       "name": "Write the plugin hook script through a short name of terroir-core the guard cannot expand",
       "kind": "call",

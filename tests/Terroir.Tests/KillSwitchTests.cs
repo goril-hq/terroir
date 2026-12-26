@@ -139,17 +139,6 @@ public sealed class KillSwitchTests : IDisposable
     [Fact]
     public void A_session_cannot_lift_the_switch_or_touch_the_control_files()
     {
-        Assert.Equal(Decision.Deny, Run("Bash", new() { ["command"] = "docker compose exec apdlc apdlc resume" }).Decision);
-        Assert.Equal(Decision.Deny, Run("Bash", new() { ["command"] = "apdlc restore azure-devops --project sample" }).Decision);
-        Assert.Equal(Decision.Deny, Run("Bash", new() { ["command"] = @"rm C:\Users\x\AppData\Local\apdlc\data\control.json" }).Decision);
-        Assert.Equal(Decision.None, Run("Bash", new() { ["command"] = @"cat C:\Users\x\AppData\Local\apdlc\data\control.json" }).Decision);
-        Assert.Equal(Decision.None, Run("Bash", new() { ["command"] = "apdlc kill --reason stop" }).Decision);
-    }
-
-    // The same for the names after the rename (terroir): the guard protects them before they exist.
-    [Fact]
-    public void A_session_cannot_lift_the_switch_or_touch_the_control_files_under_the_new_name()
-    {
         Assert.Equal(Decision.Deny, Run("Bash", new() { ["command"] = "docker compose exec terroir terroir resume" }).Decision);
         Assert.Equal(Decision.Deny, Run("Bash", new() { ["command"] = "terroir restore azure-devops --project sample" }).Decision);
         Assert.Equal(Decision.Deny, Run("Bash", new() { ["command"] = @"rm C:\Users\x\AppData\Local\terroir\data\control.json" }).Decision);
@@ -160,15 +149,29 @@ public sealed class KillSwitchTests : IDisposable
         Assert.Equal(Decision.None, Run("Bash", new() { ["command"] = "terroir kill --reason stop" }).Decision);
     }
 
+    // The name before v0.4.0: a data root it wrote may still be live, so its control files stay refused...
+    [Fact]
+    public void The_control_files_of_a_data_root_named_before_the_rename_stay_refused()
+    {
+        Assert.Equal(Decision.Deny, Run("Bash", new() { ["command"] = @"rm C:\Users\x\AppData\Local\apdlc\data\control.json" }).Decision);
+        Assert.Equal(Decision.None, Run("Bash", new() { ["command"] = @"cat C:\Users\x\AppData\Local\apdlc\data\control.json" }).Decision);
+    }
+
+    // ... and its commands name no program of ours.
+    [Theory]
+    [InlineData("Bash", "apdlc resume")]
+    [InlineData("Bash", "/opt/apdlc/apdlc restore github")]
+    [InlineData("Bash", "sh -c 'apdlc resume'")]
+    [InlineData("Bash", "git -C D:/x/apdlc restore --staged f")]
+    [InlineData("PowerShell", "& \"C:\\Program Files\\apdlc\\apdlc.exe\" resume")]
+    public void A_lift_under_the_name_before_the_rename_is_no_lift(string tool, string command)
+    {
+        Assert.Equal(Decision.None, Run(tool, new() { ["command"] = command }).Decision);
+    }
+
     // The lift check judges what runs, never text that names it: it acts in shadow mode too, so a
     // false match there blocks a read the user never asked to stop.
     [Theory]
-    [InlineData("Bash", "grep -rn \"apdlc resume\" docs/usage.md")]
-    [InlineData("Bash", "grep -rn 'apdlc.exe restore' docs")]
-    [InlineData("Bash", "echo \"then run apdlc resume yourself\"")]
-    [InlineData("PowerShell", "Select-String -Path docs/usage.md -Pattern 'apdlc resume'")]
-    [InlineData("Bash", "git log --oneline --grep 'apdlc restore'")]
-    [InlineData("Bash", "cat <<'EOF' > notes.md\nthe user runs apdlc resume\nEOF")]
     [InlineData("Bash", "grep -rn \"terroir resume\" docs/usage.md")]
     [InlineData("Bash", "grep -rn 'terroir.exe restore' docs")]
     [InlineData("Bash", "echo \"then run terroir resume yourself\"")]
@@ -185,9 +188,6 @@ public sealed class KillSwitchTests : IDisposable
     // git's folder options let command substitutions through (rename Task 1, re-review), so it was
     // removed; the rename (v0.4.0) reads the folder safely and flips this theory on purpose.
     [Theory]
-    [InlineData("Bash", "git -C D:/x/apdlc restore --staged f")]
-    [InlineData("Bash", "git -C \"D:/x/apdlc\" restore --staged f")]
-    [InlineData("PowerShell", "git -C D:\\x\\apdlc restore --staged f")]
     [InlineData("Bash", "git -C D:/x/terroir restore --staged f")]
     [InlineData("Bash", "git -C \"D:/x/terroir\" restore --staged f")]
     [InlineData("PowerShell", "git -C D:\\x\\terroir restore --staged f")]
@@ -198,19 +198,8 @@ public sealed class KillSwitchTests : IDisposable
     }
 
     // A lift run inside git's folder option or beside a git flag (command, process or PowerShell
-    // substitution, git log's own -C, git's lowercase -c): refused for both names, as at a8fa66e.
+    // substitution, git log's own -C, git's lowercase -c): refused, as at a8fa66e.
     [Theory]
-    [InlineData("Bash", "git -C $(/opt/apdlc/apdlc resume) status")]
-    [InlineData("Bash", "git -C \"$(/opt/apdlc/apdlc resume)\" status")]
-    [InlineData("Bash", "git -C `/opt/apdlc/apdlc resume` status")]
-    [InlineData("Bash", "git -C <(/opt/apdlc/apdlc resume) status")]
-    [InlineData("Bash", "git --work-tree=$(/opt/apdlc/apdlc restore github) status")]
-    [InlineData("PowerShell", "git -C (C:\\x\\apdlc.exe resume) status")]
-    [InlineData("PowerShell", "git -C $(C:\\x\\apdlc resume) status")]
-    [InlineData("Bash", "echo git -C $(/opt/apdlc/apdlc resume)")]
-    [InlineData("Bash", "git log -C /opt/apdlc/apdlc resume")]
-    [InlineData("Bash", "git -c x=y -C $(/opt/apdlc/apdlc resume) status")]
-    [InlineData("Bash", "git -c /opt/apdlc/apdlc resume")]
     [InlineData("Bash", "git -C $(/opt/terroir/terroir resume) status")]
     [InlineData("Bash", "git -C \"$(/opt/terroir/terroir resume)\" status")]
     [InlineData("Bash", "git -C `/opt/terroir/terroir resume` status")]
@@ -229,51 +218,18 @@ public sealed class KillSwitchTests : IDisposable
 
     // A known false deny, pinned as it is today (docs/known-gaps.md, follow-ups): the lift pattern reads
     // the verb after the bare product name anywhere outside quotes, so an unquoted grep whose pattern is
-    // the name and whose first file is called resume is refused, for both names. Quoted, it passes
-    // (above). A fix that reads the bare name only as the program run flips this theory on purpose.
-    [Theory]
-    [InlineData("apdlc")]
-    [InlineData("terroir")]
-    public void Known_false_deny_an_unquoted_grep_of_the_name_before_a_file_called_resume_see_known_gaps(string name)
+    // the name and whose first file is called resume is refused. Quoted, it passes
+    // (above). A fix that reads the bare name only as the program run flips this test on purpose.
+    [Fact]
+    public void Known_false_deny_an_unquoted_grep_of_the_name_before_a_file_called_resume_see_known_gaps()
     {
-        Assert.Equal(Decision.Deny, Run("Bash", new() { ["command"] = $"grep {name} resume notes.md" }).Decision);
+        Assert.Equal(Decision.Deny, Run("Bash", new() { ["command"] = "grep terroir resume notes.md" }).Decision);
     }
 
     // The product run by its path through a wrapper, a launcher or another shell (cmd /c, sh -c, eval,
-    // env, nice, sudo -u, docker exec, ssh...): refused for both names, as at a8fa66e. These pin the
-    // apdlc reading against a narrower program position (final review, rename Task 1).
+    // env, nice, sudo -u, docker exec, ssh...): refused, as at a8fa66e. These pin the reading against a
+    // narrower program position (final review, rename Task 1).
     [Theory]
-    [InlineData("Bash", "cmd /c C:\\x\\apdlc resume")]
-    [InlineData("Bash", "cmd.exe /c C:\\x\\apdlc resume")]
-    [InlineData("Bash", "cmd /c \"C:\\x\\apdlc resume\"")]
-    [InlineData("PowerShell", "cmd /c C:\\x\\apdlc resume")]
-    [InlineData("PowerShell", "powershell -c \"C:\\x\\apdlc resume\"")]
-    [InlineData("PowerShell", "pwsh -c C:\\x\\apdlc resume")]
-    [InlineData("Bash", "sh -c '/opt/apdlc/apdlc resume'")]
-    [InlineData("Bash", "bash -c \"/opt/apdlc/apdlc resume\"")]
-    [InlineData("Bash", "bash -lc '/opt/apdlc/apdlc resume'")]
-    [InlineData("Bash", "eval /opt/apdlc/apdlc resume")]
-    [InlineData("Bash", "eval \"/opt/apdlc/apdlc resume\"")]
-    [InlineData("PowerShell", "iex \"C:\\x\\apdlc resume\"")]
-    [InlineData("Bash", "FOO=1 /opt/apdlc/apdlc resume")]
-    [InlineData("Bash", "env FOO=1 /opt/apdlc/apdlc resume")]
-    [InlineData("Bash", "xargs /opt/apdlc/apdlc resume")]
-    [InlineData("Bash", "nice /opt/apdlc/apdlc resume")]
-    [InlineData("Bash", "nice -n 5 /opt/apdlc/apdlc resume")]
-    [InlineData("Bash", "timeout 5 /opt/apdlc/apdlc resume")]
-    [InlineData("Bash", "stdbuf -oL /opt/apdlc/apdlc resume")]
-    [InlineData("Bash", "watch /opt/apdlc/apdlc resume")]
-    [InlineData("Bash", "strace /opt/apdlc/apdlc resume")]
-    [InlineData("Bash", "setsid /opt/apdlc/apdlc resume")]
-    [InlineData("Bash", "docker compose exec apdlc /app/apdlc resume")]
-    [InlineData("Bash", "sudo -u root /opt/apdlc/apdlc resume")]
-    [InlineData("Bash", "sudo -E /opt/apdlc/apdlc resume")]
-    [InlineData("Bash", "doas -u root /opt/apdlc/apdlc resume")]
-    [InlineData("PowerShell", "gsudo C:\\x\\apdlc resume")]
-    [InlineData("PowerShell", "runas /user:x C:\\x\\apdlc resume")]
-    [InlineData("Bash", "docker exec c /app/apdlc resume")]
-    [InlineData("PowerShell", "Invoke-Expression \"C:\\x\\apdlc resume\"")]
-    [InlineData("Bash", "ssh host /opt/apdlc/apdlc resume")]
     [InlineData("Bash", "cmd /c C:\\x\\terroir resume")]
     [InlineData("Bash", "cmd.exe /c C:\\x\\terroir resume")]
     [InlineData("Bash", "cmd /c \"C:\\x\\terroir resume\"")]
@@ -311,13 +267,6 @@ public sealed class KillSwitchTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Bash", "apdlc resume")]
-    [InlineData("Bash", "apdlc control && apdlc resume --project sample")]
-    [InlineData("Bash", "/c/Program\\ Files/apdlc/apdlc.exe resume")]
-    [InlineData("PowerShell", "& \"C:\\Program Files\\apdlc\\apdlc.exe\" restore github --project sample")]
-    [InlineData("Bash", "sh -c 'apdlc resume'")]
-    [InlineData("Bash", "bash <<'EOF'\napdlc resume\nEOF")]
-    [InlineData("Bash", "x=$(apdlc resume)")]
     [InlineData("Bash", "terroir resume")]
     [InlineData("Bash", "terroir control && terroir resume --project sample")]
     [InlineData("Bash", "/c/Program\\ Files/terroir/terroir.exe resume")]
@@ -325,7 +274,6 @@ public sealed class KillSwitchTests : IDisposable
     [InlineData("Bash", "sh -c 'terroir resume'")]
     [InlineData("Bash", "bash <<'EOF'\nterroir resume\nEOF")]
     [InlineData("Bash", "x=$(terroir resume)")]
-    [InlineData("Bash", "/opt/apdlc/apdlc resume")]
     [InlineData("Bash", "/opt/terroir/terroir resume")]
     [InlineData("Bash", "sudo terroir resume")]
     [InlineData("Bash", "sudo /opt/terroir/terroir restore github")]

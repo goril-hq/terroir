@@ -71,7 +71,6 @@ public sealed class HereStringWriteTests
             "Set-Content -Path src/x.cs -Value @\"\n$(git push origin main)\n\"@",
             "Set-Content -Path src/x.cs -Value @\"\n$name\n\"@",
             "New-Item -ItemType SymbolicLink -Path l -Value @'\n.claude\n'@",
-            "sc stop @'\napdlc\n'@",
             "sc stop @'\nterroir\n'@",
             "Write-Output ‘a\nSet-Content -Path src/x.cs -Value @'\ngit push origin main\n'@",
             "function Set-Content { iex $args[1] }\nSet-Content src/x.cs @'\ngit push origin main\n'@",

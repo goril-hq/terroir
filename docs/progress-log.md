@@ -1296,3 +1296,30 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   Project is now found from the file targets (SEC-A04), so the claim asks as it already does for a
   resumed session working inside the Project. Classified as the expected effect of this change,
   not a false block; no fix.
+
+- **The rename to terroir** (2026-12-26, branch `feat/rename-terroir`, plan
+  `docs/superpowers/plans/2026-12-16-rename-terroir.md`, Tasks 2 to 8; Task 1 shipped in v0.3.1):
+  - **Task 2:** the projects and namespaces are `Terroir.*`. **Task 3:** the program, service,
+    accounts, folders, socket, `TERROIR_*` variables and messages. No vector changed.
+  - **Task 4:** a leftover `APDLC_*` variable makes the program and the hook refuse, naming it and
+    its replacement; `kill` and `revoke` on an installed service warn and go on. **Task 5:** the
+    shadow comparison reads records the old service wrote.
+  - **Task 6:** `terroir service script migrate` moves an install and its data on the three systems,
+    goes back on a failure, and keeps the old data root as `apdlc.migrated-<stamp>`. **Task 7:** the
+    plugin, compose service and image; `doctor` names an old plugin or service still there. With it,
+    two fixes of the service scripts (quoting of printed commands, exit code of a failed revoke).
+  - **Task 8, the guard drops the old name:** a command, service, install folder, plugin or container
+    called `apdlc` is decided as any unknown one. Kept: writes in an `apdlc` data root and on its
+    control files stay refused, since the old audit is there and a container may still use it. New: a
+    data root a migration or an undo sets aside (`apdlc.migrated-*`, `terroir.rolled-back-*`, beside
+    the service's data root) is refused as a data root is. Before this change such a folder could be
+    removed without a question.
+  - **Counts:** vectors 4862 before Task 8, 4753 after (core 4001, packs 752 unchanged): 36 added
+    (sps-379 to sps-414), 145 removed, each with a `terroir` twin of the same input and verdict, 25
+    kept as negatives with their new verdict, and one that keeps its own (sps-047). `dotnet test
+    --configuration Release --filter "Category!=Timing"`: 1857 passed after Task 2, 1865 after
+    Task 3, 1917 after Task 5, 2019 after Task 6, 2043 after Task 7, 1988 after Task 8 (60 test cases
+    naming `apdlc` removed, 5 added), 11 skipped each time, 0 failed; 104 timing tests passed.
+  - **Mutations, Task 8:** 31 run by hand on the changed lines, 29 caught. The two that survived (the
+    escaped space of `Application\ Support`, and `apdlc` back in `PsCallSite.VerbPrograms`) are
+    caught by sps-412 and sps-413, added for them.

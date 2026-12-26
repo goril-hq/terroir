@@ -272,7 +272,7 @@ public static partial class GuardPaths
         ".claude", ".git", ".agentic", ".claude.json", ".mcp.json", ".gitconfig",
         "settings.json", "settings.local.json", "launch.json", "config", "hooks", "agents", "skills", "commands",
         "plugins", "plugin.json", "marketplace.json", "known_marketplaces.json", "installed_plugins.json",
-        "project.json", "autonomy-policy.json", "apdlc-core", "terroir-core", "ProgramData", "Program Files", "Application Support",
+        "project.json", "autonomy-policy.json", "terroir-core", "ProgramData", "Program Files", "Application Support",
     ];
 
     // Short-shaped components read together; past them every one is read as .claude (always a guard path).

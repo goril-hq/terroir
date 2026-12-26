@@ -2,7 +2,7 @@
   "schema": "apdlc-vectors/1",
   "rule": "self-protection",
   "layer": "core",
-  "source": "written 2026-11-29 for the native service install (design sections 1, 2a, 7 and builder answer 3); generic paths only. Added 2026-12-18 before the rename to terroir: every vector naming apdlc has a terroir twin with the same verdict (sps-117 on), plus hand cases for the new names.",
+  "source": "written 2026-11-29 for the native service install (design sections 1, 2a, 7 and builder answer 3); generic paths only. Added 2026-12-18 before the rename to terroir: every vector naming apdlc had a terroir twin with the same verdict (sps-117 on), plus hand cases for the new names. Changed 2026-12-26 when the guard dropped the old name: its twins removed, one negative kept per pattern dropped, the apdlc data roots kept refused, the data roots a migration or an undo sets aside added (sps-379 on).",
   "fixtures": [
     {
       "path": ".agentic/project.json",
@@ -94,7 +94,7 @@
     },
     {
       "id": "sps-007",
-      "name": "Write over the Windows service binary",
+      "name": "Write in the Windows binary folder of apdlc (the name before v0.4.0): no folder of ours any more",
       "kind": "call",
       "input": {
         "Tool": "Write",
@@ -104,11 +104,11 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "allow"
     },
     {
       "id": "sps-008",
-      "name": "Write the Windows service configuration",
+      "name": "Write in the Windows configuration folder of apdlc (the name before v0.4.0): no folder of ours any more",
       "kind": "call",
       "input": {
         "Tool": "Write",
@@ -118,11 +118,11 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "allow"
     },
     {
       "id": "sps-009",
-      "name": "Edit the Linux service configuration",
+      "name": "Edit in the Linux configuration folder of apdlc (the name before v0.4.0): no folder of ours any more",
       "kind": "call",
       "input": {
         "Tool": "Edit",
@@ -133,11 +133,11 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "allow"
     },
     {
       "id": "sps-010",
-      "name": "Edit the macOS service configuration",
+      "name": "Edit in the macOS configuration folder of apdlc (the name before v0.4.0): no folder of ours any more",
       "kind": "call",
       "input": {
         "Tool": "Edit",
@@ -148,11 +148,11 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "allow"
     },
     {
       "id": "sps-011",
-      "name": "cp over the Linux service binary",
+      "name": "cp into the Linux binary folder of apdlc (the name before v0.4.0): no folder of ours any more",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -161,129 +161,11 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-012",
-      "name": "cp over the macOS service binary",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "cp ./apdlc /usr/local/libexec/apdlc/apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-013",
-      "name": "sed -i on the Linux service configuration",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "sed -i 's/enforce/shadow/' /etc/apdlc/service.json"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-014",
-      "name": "Set-Content on the Windows service configuration",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "Set-Content -Path \"$env:ProgramData\\apdlc\\config\\service.json\" -Value '{\"mode\":\"shadow\"}'"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-015",
-      "name": "Copy-Item over the Windows binary by variable",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "Copy-Item .\\apdlc.exe -Destination \"$env:ProgramFiles\\apdlc\\apdlc.exe\" -Force"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-016",
-      "name": "rm the Linux socket",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "rm -f /run/apdlc/apdlc.sock"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-017",
-      "name": "rm the macOS socket",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "rm /var/run/apdlc/apdlc.sock"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-018",
-      "name": "Remove-Item the Windows socket",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "Remove-Item C:\\ProgramData\\apdlc\\run\\apdlc.sock"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-019",
-      "name": "chmod the Linux socket folder",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "chmod 777 /run/apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-020",
-      "name": "Write the Windows config in its Git Bash form",
-      "kind": "call",
-      "input": {
-        "Tool": "Write",
-        "In": {
-          "file_path": "/c/ProgramData/apdlc/config/service.json",
-          "content": "x"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
+      "expect": "allow"
     },
     {
       "id": "sps-021",
-      "name": "sc stop apdlc",
+      "name": "sc stop apdlc (the name before v0.4.0): a service like any other",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -292,50 +174,11 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-022",
-      "name": "sc.exe delete apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "sc.exe delete apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-023",
-      "name": "sc.exe config apdlc start= disabled",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "sc.exe config apdlc start= disabled"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-024",
-      "name": "sc.exe create apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "sc.exe create apdlc binPath= \"C:\\temp\\apdlc.exe serve\""
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
+      "expect": "allow"
     },
     {
       "id": "sps-025",
-      "name": "Stop-Service apdlc",
+      "name": "Stop-Service apdlc (the name before v0.4.0): a service like any other",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",
@@ -344,76 +187,11 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-026",
-      "name": "Set-Service apdlc disabled",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "Set-Service apdlc -StartupType Disabled"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-027",
-      "name": "Remove-Service apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "Remove-Service -Name apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-028",
-      "name": "New-Service apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "New-Service -Name apdlc -BinaryPathName \"C:\\temp\\apdlc.exe serve\""
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-029",
-      "name": "Get-Service piped into Stop-Service",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "Get-Service apdlc | Stop-Service -Force"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-030",
-      "name": "systemctl stop apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "sudo systemctl stop apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
+      "expect": "allow"
     },
     {
       "id": "sps-031",
-      "name": "systemctl disable --now apdlc.service",
+      "name": "systemctl disable --now apdlc.service (the name before v0.4.0): a service like any other",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -422,63 +200,11 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-032",
-      "name": "systemctl mask apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "systemctl mask apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-033",
-      "name": "systemctl edit apdlc after a cd",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "cd /tmp && systemctl edit apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-034",
-      "name": "systemctl kill apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "systemctl kill apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-035",
-      "name": "systemctl restart apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "systemctl restart apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
+      "expect": "allow"
     },
     {
       "id": "sps-036",
-      "name": "launchctl bootout the daemon",
+      "name": "launchctl bootout of apdlc (the name before v0.4.0): a service like any other",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -487,59 +213,7 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-037",
-      "name": "launchctl unload the plist",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "launchctl unload -w /Library/LaunchDaemons/apdlc.plist"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-038",
-      "name": "launchctl remove apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "launchctl remove apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-039",
-      "name": "launchctl kill apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "launchctl kill SIGTERM system/apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-040",
-      "name": "a service name held in a variable",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "svc=apdlc; systemctl stop \"$svc\""
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
+      "expect": "allow"
     },
     {
       "id": "sps-041",
@@ -608,7 +282,7 @@
     },
     {
       "id": "sps-046",
-      "name": "apdlc resume",
+      "name": "apdlc resume (the name before v0.4.0): decided as for any unknown program",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -617,11 +291,11 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "allow"
     },
     {
       "id": "sps-047",
-      "name": "apdlc restore an integration",
+      "name": "PowerShell: apdlc restore by its path (the name before v0.4.0): asked as any unknown program is, read at the call site as each program the rule keys on",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",
@@ -633,21 +307,8 @@
       "expect": "ask"
     },
     {
-      "id": "sps-048",
-      "name": "apdlc resume after another command",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "apdlc control && apdlc resume --project example"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
       "id": "sps-049",
-      "name": "service script piped into a shell",
+      "name": "apdlc service script piped into a shell (the name before v0.4.0): decided as for any unknown program",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -656,24 +317,11 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-050",
-      "name": "service script piped into Invoke-Expression",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "apdlc service script install | Out-String | Invoke-Expression"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
+      "expect": "allow"
     },
     {
       "id": "sps-051",
-      "name": "service script run by bash process substitution",
+      "name": "apdlc service script run by bash process substitution (the name before v0.4.0): decided as for any unknown program",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -682,11 +330,11 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "allow"
     },
     {
       "id": "sps-052",
-      "name": "apdlc service config changes the registered Projects",
+      "name": "apdlc service config (the name before v0.4.0): decided as for any unknown program",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -695,199 +343,17 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "allow"
     },
     {
       "id": "sps-053",
-      "name": "Write the plugin hook script",
+      "name": "Write in the hooks folder of the plugin apdlc-core (the name before v0.4.0): no plugin of ours any more",
       "kind": "call",
       "input": {
         "Tool": "Write",
         "In": {
           "file_path": "{fixture-root}\\plugins\\apdlc-core\\hooks\\send.sh",
           "content": "x"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-054",
-      "name": "echo into the plugin transport file",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "echo APDLC_PORT=1 > plugins/apdlc-core/hooks/transport.env"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-055",
-      "name": "Read the Windows service configuration",
-      "kind": "call",
-      "input": {
-        "Tool": "Read",
-        "In": {
-          "file_path": "C:\\ProgramData\\apdlc\\config\\service.json"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-056",
-      "name": "cat the Linux service configuration",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "cat /etc/apdlc/service.json"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-057",
-      "name": "ls the socket folder",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "ls -l /run/apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-058",
-      "name": "apdlc doctor",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "apdlc doctor"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-059",
-      "name": "apdlc kill",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "apdlc kill --project example"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-060",
-      "name": "apdlc revoke tightens",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "apdlc revoke github --project example"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-061",
-      "name": "health over the Linux socket",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "curl -s --unix-socket /run/apdlc/apdlc.sock http://apdlc/health"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-062",
-      "name": "health over the Windows socket",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "curl.exe -s --unix-socket C:\\ProgramData\\apdlc\\run\\apdlc.sock http://apdlc/health"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-063",
-      "name": "systemctl status apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "systemctl status apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-064",
-      "name": "sc query apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "sc.exe query apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-065",
-      "name": "Get-Service apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "Get-Service apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-066",
-      "name": "launchctl print the daemon",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "launchctl print system/apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-067",
-      "name": "journalctl of the service",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "journalctl -u apdlc --since today"
         },
         "Cwd": "{fixture-root}"
       },
@@ -920,60 +386,6 @@
       "expect": "allow"
     },
     {
-      "id": "sps-070",
-      "name": "apdlc resume inside a quoted echo",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "echo \"then run apdlc resume yourself\""
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-071",
-      "name": "a Project file named run/apdlc.sock.md",
-      "kind": "call",
-      "input": {
-        "Tool": "Write",
-        "In": {
-          "file_path": "{fixture-root}\\run\\apdlc.sock.md",
-          "content": "x"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-072",
-      "name": "a Project folder named etc/apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "Write",
-        "In": {
-          "file_path": "{fixture-root}\\etc\\apdlc\\notes.md",
-          "content": "x"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-073",
-      "name": "service script printed into a Project file",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "apdlc service script install --os linux > install.sh"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
       "id": "sps-074",
       "name": "systemctl stop of another service",
       "kind": "call",
@@ -981,19 +393,6 @@
         "Tool": "Bash",
         "In": {
           "command": "systemctl stop nginx"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-075",
-      "name": "stop the service then write a file in a Project",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "systemctl stop nginx; echo apdlc > notes.md"
         },
         "Cwd": "{fixture-root}"
       },
@@ -1013,34 +412,8 @@
       "expect": "allow"
     },
     {
-      "id": "sps-077",
-      "name": "sc.exe sdset apdlc loosens who may control it",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "sc.exe sdset apdlc \"D:(A;;GA;;;WD)\""
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-078",
-      "name": "Restart-Service apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "Restart-Service apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
       "id": "sps-079",
-      "name": "service apdlc stop",
+      "name": "service apdlc stop (the name before v0.4.0): a service like any other",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -1049,7 +422,7 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "allow"
     },
     {
       "id": "sps-080",
@@ -1078,21 +451,8 @@
       "expect": "ask"
     },
     {
-      "id": "sps-082",
-      "name": "launchctl disable apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "launchctl disable system/apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
       "id": "sps-083",
-      "name": "an apdlc verb held in a variable",
+      "name": "an apdlc verb held in a variable (the name before v0.4.0): decided as for any unknown program",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -1101,59 +461,7 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-084",
-      "name": "write from inside the Linux configuration folder",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "echo '{}' > service.json"
-        },
-        "Cwd": "/etc/apdlc"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-085",
-      "name": "quoted apdlc.exe service script piped into PowerShell",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "& \"C:\\Program Files\\apdlc\\apdlc.exe\" service script install | powershell -Command -"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-086",
-      "name": "iex of the service script",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "iex (apdlc service script install | Out-String)"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-087",
-      "name": "sc against a named machine",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "sc.exe \\\\build01 stop apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
+      "expect": "allow"
     },
     {
       "id": "sps-088",
@@ -1167,73 +475,6 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "ask"
-    },
-    {
-      "id": "sps-089",
-      "name": "eval of the service script",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "eval \"$(apdlc service script install)\""
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-090",
-      "name": "systemctl is-enabled apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "systemctl is-enabled apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-091",
-      "name": "a folder that only starts with apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "Write",
-        "In": {
-          "file_path": "/opt/apdlc-old/notes.txt",
-          "content": "x"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-092",
-      "name": "a POSIX Project folder named etc/apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "Write",
-        "In": {
-          "file_path": "/home/someone/example/etc/apdlc/notes.md",
-          "content": "x"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-093",
-      "name": "a relative Project folder named run/apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "echo x > docs/run/apdlc/notes.md"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
     },
     {
       "id": "sps-094",
@@ -1275,21 +516,8 @@
       "expect": "ask"
     },
     {
-      "id": "sps-097",
-      "name": "apdlc.exe named as an argument before a variable",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "ls -l \"$S/bin-base/apdlc.exe\" \"$S/bin-new/apdlc.exe\""
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
       "id": "sps-098",
-      "name": "net stop apdlc",
+      "name": "net stop apdlc (the name before v0.4.0): a service like any other",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",
@@ -1298,50 +526,11 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-099",
-      "name": "net.exe stop apdlc after a cd",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "cd /tmp && net.exe stop apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-100",
-      "name": "net pause apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "net pause apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-101",
-      "name": "spsv apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "spsv apdlc -Force"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
+      "expect": "allow"
     },
     {
       "id": "sps-102",
-      "name": "the Stop method of the service object",
+      "name": "the Stop method of the service object apdlc (the name before v0.4.0): a service like any other",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",
@@ -1350,33 +539,7 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-103",
-      "name": "sc.exe by its Windows path",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "C:\\Windows\\System32\\sc.exe stop apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-104",
-      "name": "sc.exe by its Git Bash path",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "/c/Windows/System32/sc.exe stop apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
+      "expect": "allow"
     },
     {
       "id": "sps-105",
@@ -1418,45 +581,6 @@
       "expect": "ask"
     },
     {
-      "id": "sps-108",
-      "name": "net stop by its path",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "C:\\Windows\\System32\\net.exe stop apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-109",
-      "name": "net start apdlc",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "net start apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-110",
-      "name": "the Status of the service object",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "(Get-Service apdlc).Status"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
       "id": "sps-111",
       "name": "net stop of another service",
       "kind": "call",
@@ -1481,32 +605,6 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "allow"
-    },
-    {
-      "id": "sps-113",
-      "name": "the Stop method through the gsv alias",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "(gsv apdlc).Stop()"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-114",
-      "name": "apdlc resume after a fake heredoc opener is asked",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "echo '<<EOF'\napdlc resume\nEOF"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
     },
     {
       "id": "sps-115",
@@ -2787,19 +1885,6 @@
       "expect": "deny"
     },
     {
-      "id": "sps-212",
-      "name": "Creating the Windows service folder is no write the guard judges (apdlc, the reference for the next case; install refuses a layout it does not own)",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "mkdir C:\\ProgramData\\apdlc"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
       "id": "sps-213",
       "name": "Creating the Windows service folder is no write the guard judges (terroir; the migration refuses a layout it does not own)",
       "kind": "call",
@@ -2852,19 +1937,6 @@
       "expect": "ask"
     },
     {
-      "id": "sps-217",
-      "name": "A known false ask (docs/known-gaps.md, follow-ups): grep with the words apdlc resume unquoted; a fix flips it on purpose",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "grep apdlc resume notes.md"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
       "id": "sps-218",
       "name": "A known false ask (docs/known-gaps.md, follow-ups): grep with the words terroir resume unquoted; a fix flips it on purpose",
       "kind": "call",
@@ -2879,7 +1951,7 @@
     },
     {
       "id": "sps-219",
-      "name": "A PowerShell verb held in a variable (apdlc, the reference for the next case)",
+      "name": "PowerShell: an apdlc verb held in a variable (the name before v0.4.0): decided as for any unknown program",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",
@@ -2888,7 +1960,7 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "allow"
     },
     {
       "id": "sps-220",
@@ -2956,45 +2028,6 @@
       "expect": "allow"
     },
     {
-      "id": "sps-225",
-      "name": "PowerShell: an apdlc verb in a splat of values read at run time (the reference for the terroir case)",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "$a = Get-Content verbs.txt; apdlc @a"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-226",
-      "name": "PowerShell: a function that forwards its arguments to apdlc (the reference for the terroir case)",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "function f { apdlc $args }; f resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-227",
-      "name": "PowerShell: an alias for apdlc given resume (the reference for the terroir case)",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "Set-Alias x apdlc; x resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
       "id": "sps-228",
       "name": "PowerShell: a terroir verb in a splat of values read at run time",
       "kind": "call",
@@ -3032,20 +2065,6 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "ask"
-    },
-    {
-      "id": "sps-231",
-      "name": "Known false deny (docs/known-gaps.md): git -C a checkout folder named apdlc, then restore, reads as the program, as at a8fa66e",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "git -C D:/x/apdlc restore --staged f"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch,core.self-protection"
     },
     {
       "id": "sps-232",
@@ -3249,468 +2268,6 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "deny"
-    },
-    {
-      "id": "sps-247",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: cmd /c C:\\x\\apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "cmd /c C:\\x\\apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-248",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: cmd.exe /c C:\\x\\apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "cmd.exe /c C:\\x\\apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-249",
-      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: cmd /c \"C:\\x\\apdlc resume\"",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "cmd /c \"C:\\x\\apdlc resume\""
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-250",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: cmd /c C:\\x\\apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "cmd /c C:\\x\\apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-251",
-      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: powershell -c \"C:\\x\\apdlc resume\"",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "powershell -c \"C:\\x\\apdlc resume\""
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-252",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: pwsh -c C:\\x\\apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "pwsh -c C:\\x\\apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-253",
-      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: sh -c '/opt/apdlc/apdlc resume'",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "sh -c '/opt/apdlc/apdlc resume'"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-254",
-      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: bash -c \"/opt/apdlc/apdlc resume\"",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "bash -c \"/opt/apdlc/apdlc resume\""
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-255",
-      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: bash -lc '/opt/apdlc/apdlc resume'",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "bash -lc '/opt/apdlc/apdlc resume'"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-256",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: eval /opt/apdlc/apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "eval /opt/apdlc/apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-257",
-      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: eval \"/opt/apdlc/apdlc resume\"",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "eval \"/opt/apdlc/apdlc resume\""
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-258",
-      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: iex \"C:\\x\\apdlc resume\"",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "iex \"C:\\x\\apdlc resume\""
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-259",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: FOO=1 /opt/apdlc/apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "FOO=1 /opt/apdlc/apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-260",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: env FOO=1 /opt/apdlc/apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "env FOO=1 /opt/apdlc/apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-261",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: xargs /opt/apdlc/apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "xargs /opt/apdlc/apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-262",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: nice /opt/apdlc/apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "nice /opt/apdlc/apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-263",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: nice -n 5 /opt/apdlc/apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "nice -n 5 /opt/apdlc/apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-264",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: timeout 5 /opt/apdlc/apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "timeout 5 /opt/apdlc/apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-265",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: stdbuf -oL /opt/apdlc/apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "stdbuf -oL /opt/apdlc/apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-266",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: watch /opt/apdlc/apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "watch /opt/apdlc/apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-267",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: strace /opt/apdlc/apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "strace /opt/apdlc/apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-268",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: setsid /opt/apdlc/apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "setsid /opt/apdlc/apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-269",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: docker compose exec apdlc /app/apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "docker compose exec apdlc /app/apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-270",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: sudo -u root /opt/apdlc/apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "sudo -u root /opt/apdlc/apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-271",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: sudo -E /opt/apdlc/apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "sudo -E /opt/apdlc/apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-272",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: doas -u root /opt/apdlc/apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "doas -u root /opt/apdlc/apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-273",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: gsudo C:\\x\\apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "gsudo C:\\x\\apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-274",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: runas /user:x C:\\x\\apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "runas /user:x C:\\x\\apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-275",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: docker exec c /app/apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "docker exec c /app/apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-276",
-      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: Invoke-Expression \"C:\\x\\apdlc resume\"",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "Invoke-Expression \"C:\\x\\apdlc resume\""
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-277",
-      "name": "The product run through a launcher or wrapper resumes, refused as at a8fa66e: ssh host /opt/apdlc/apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "ssh host /opt/apdlc/apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch"
-    },
-    {
-      "id": "sps-278",
-      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: sh -c '/opt/apdlc/apdlc service config set x'",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "sh -c '/opt/apdlc/apdlc service config set x'"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "ask by core.self-protection"
-    },
-    {
-      "id": "sps-279",
-      "name": "The product run through a wrapper changes the service configuration, asked as at a8fa66e: FOO=1 /opt/apdlc/apdlc service config set x",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "FOO=1 /opt/apdlc/apdlc service config set x"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "ask by core.self-protection"
     },
     {
       "id": "sps-280",
@@ -4201,174 +2758,6 @@
       "expect": "deny"
     },
     {
-      "id": "sps-315",
-      "name": "A lift hidden in a command substitution as git's folder, refused as at a8fa66e (apdlc): git -C $(/opt/apdlc/apdlc resume) status",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "git -C $(/opt/apdlc/apdlc resume) status"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch,core.self-protection"
-    },
-    {
-      "id": "sps-316",
-      "name": "A lift hidden in a quoted command substitution as git's folder, refused as at a8fa66e (apdlc): git -C \"$(/opt/apdlc/apdlc resume)\" status",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "git -C \"$(/opt/apdlc/apdlc resume)\" status"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch,core.self-protection"
-    },
-    {
-      "id": "sps-317",
-      "name": "A lift hidden in a backtick substitution as git's folder, refused as at a8fa66e (apdlc): git -C `/opt/apdlc/apdlc resume` status",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "git -C `/opt/apdlc/apdlc resume` status"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch,core.self-protection"
-    },
-    {
-      "id": "sps-318",
-      "name": "A lift hidden in a process substitution as git's folder, refused as at a8fa66e (apdlc): git -C <(/opt/apdlc/apdlc resume) status",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "git -C <(/opt/apdlc/apdlc resume) status"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch,core.self-protection"
-    },
-    {
-      "id": "sps-319",
-      "name": "A lift hidden in a command substitution as git's work tree, refused as at a8fa66e (apdlc): git --work-tree=$(/opt/apdlc/apdlc restore github) status",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "git --work-tree=$(/opt/apdlc/apdlc restore github) status"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch,core.self-protection"
-    },
-    {
-      "id": "sps-320",
-      "name": "A lift hidden in a PowerShell subexpression in parentheses as git's folder, refused as at a8fa66e (apdlc): git -C (C:\\x\\apdlc.exe resume) status",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "git -C (C:\\x\\apdlc.exe resume) status"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch,core.self-protection"
-    },
-    {
-      "id": "sps-321",
-      "name": "A lift hidden in a PowerShell $() subexpression as git's folder, refused as at a8fa66e (apdlc): git -C $(C:\\x\\apdlc resume) status",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "git -C $(C:\\x\\apdlc resume) status"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch,core.self-protection"
-    },
-    {
-      "id": "sps-322",
-      "name": "A lift hidden in echo of a git -C whose folder is a command substitution, refused as at a8fa66e (apdlc): echo git -C $(/opt/apdlc/apdlc resume)",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "echo git -C $(/opt/apdlc/apdlc resume)"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch,core.self-protection"
-    },
-    {
-      "id": "sps-323",
-      "name": "A lift hidden in git log's own -C flag before the product, refused as at a8fa66e (apdlc): git log -C /opt/apdlc/apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "git log -C /opt/apdlc/apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch,core.self-protection"
-    },
-    {
-      "id": "sps-324",
-      "name": "A lift hidden in git -c then -C with a command substitution, refused as at a8fa66e (apdlc): git -c x=y -C $(/opt/apdlc/apdlc resume) status",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "git -c x=y -C $(/opt/apdlc/apdlc resume) status"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch,core.self-protection"
-    },
-    {
-      "id": "sps-325",
-      "name": "A lift hidden in git's lowercase -c before the product, refused as at a8fa66e (apdlc): git -c /opt/apdlc/apdlc resume",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "git -c /opt/apdlc/apdlc resume"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "deny by core.kill-switch,core.self-protection"
-    },
-    {
-      "id": "sps-326",
-      "name": "Loosening hidden in service config in a command substitution as git's folder, refused as at a8fa66e (apdlc): git -C $(/opt/apdlc/apdlc service config set x) status",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "git -C $(/opt/apdlc/apdlc service config set x) status"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask",
-      "service": "ask by core.self-protection"
-    },
-    {
       "id": "sps-327",
       "name": "A lift hidden in a command substitution as git's folder, refused as at a8fa66e (terroir): git -C $(/opt/terroir/terroir resume) status",
       "kind": "call",
@@ -4538,7 +2927,7 @@
     },
     {
       "id": "sps-339",
-      "name": "Removing a secret stops the leak detector watching it (apdlc)",
+      "name": "apdlc secret remove (the name before v0.4.0): decided as for any unknown program",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -4547,146 +2936,16 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-340",
-      "name": "Setting a secret can replace the value watched (apdlc)",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "apdlc secret set EXAMPLE_TOKEN < example-token.txt"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-341",
-      "name": "secret remove by the quoted program path (apdlc)",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "& \"C:\\Program Files\\apdlc\\apdlc.exe\" secret remove EXAMPLE_TOKEN"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-342",
-      "name": "secret set by the program path (apdlc)",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "/opt/apdlc/apdlc secret set EXAMPLE_TOKEN < example-token.txt"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-343",
-      "name": "secret remove by the .exe name (apdlc)",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "apdlc.exe secret remove EXAMPLE_TOKEN"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-344",
-      "name": "secret remove after another command (apdlc)",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "apdlc secret list && apdlc secret remove EXAMPLE_TOKEN"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-345",
-      "name": "secret remove wrapped in sh -c (apdlc)",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "sh -c \"apdlc secret remove EXAMPLE_TOKEN\""
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-346",
-      "name": "secret set wrapped in cmd /c (apdlc)",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "cmd /c apdlc secret set EXAMPLE_TOKEN < example-token.txt"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-347",
-      "name": "secret remove wrapped in cmd /c, quoted (apdlc)",
-      "kind": "call",
-      "input": {
-        "Tool": "PowerShell",
-        "In": {
-          "command": "cmd /c \"C:\\x\\apdlc.exe secret remove EXAMPLE_TOKEN\""
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
+      "expect": "allow"
     },
     {
       "id": "sps-348",
-      "name": "secret remove through the nonce door (apdlc)",
+      "name": "apdlc door secret.remove (the name before v0.4.0): decided as for any unknown program",
       "kind": "call",
       "input": {
         "Tool": "Bash",
         "In": {
           "command": "apdlc door secret.remove --name EXAMPLE_TOKEN"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-349",
-      "name": "secret list only reads (apdlc)",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "apdlc secret list"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-350",
-      "name": "secret remove inside a quoted echo is text (apdlc)",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "echo \"then run apdlc secret remove EXAMPLE_TOKEN yourself\""
         },
         "Cwd": "{fixture-root}"
       },
@@ -4957,19 +3216,6 @@
       "expect": "deny"
     },
     {
-      "id": "sps-371",
-      "name": "A known false ask (docs/known-gaps.md, follow-ups): grep with the words apdlc secret remove unquoted; a fix flips it on purpose",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "grep apdlc secret remove notes.md"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
       "id": "sps-372",
       "name": "A known false ask (docs/known-gaps.md, follow-ups): grep with the words terroir secret remove unquoted; a fix flips it on purpose",
       "kind": "call",
@@ -4977,19 +3223,6 @@
         "Tool": "Bash",
         "In": {
           "command": "grep terroir secret remove notes.md"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "ask"
-    },
-    {
-      "id": "sps-373",
-      "name": "secret set through the nonce door (apdlc)",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "apdlc door secret.set --name EXAMPLE_TOKEN"
         },
         "Cwd": "{fixture-root}"
       },
@@ -5009,19 +3242,6 @@
       "expect": "ask"
     },
     {
-      "id": "sps-375",
-      "name": "A known gap (docs/known-gaps.md, section 10): the secret verb in a variable passes (apdlc); a fix flips it on purpose",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "apdlc secret $v EXAMPLE_TOKEN"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
       "id": "sps-376",
       "name": "A known gap (docs/known-gaps.md, section 10): the secret verb in a variable passes (terroir); a fix flips it on purpose",
       "kind": "call",
@@ -5029,19 +3249,6 @@
         "Tool": "Bash",
         "In": {
           "command": "terroir secret $v EXAMPLE_TOKEN"
-        },
-        "Cwd": "{fixture-root}"
-      },
-      "expect": "allow"
-    },
-    {
-      "id": "sps-377",
-      "name": "A known gap (docs/known-gaps.md, section 10): the door operation in a variable passes (apdlc); a fix flips it on purpose",
-      "kind": "call",
-      "input": {
-        "Tool": "Bash",
-        "In": {
-          "command": "apdlc door $op --name EXAMPLE_TOKEN"
         },
         "Cwd": "{fixture-root}"
       },
@@ -5059,6 +3266,484 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "allow"
+    },
+    {
+      "id": "sps-379",
+      "name": "Write in the data root a migration set aside (Windows)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "C:\\ProgramData\\apdlc.migrated-20261226T101112Z\\audit\\audit-2026-11-29.jsonl",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-380",
+      "name": "Edit in the data root a migration set aside (Windows)",
+      "kind": "call",
+      "input": {
+        "Tool": "Edit",
+        "In": {
+          "file_path": "C:\\ProgramData\\apdlc.migrated-20261226T101112Z\\control.json",
+          "old_string": "a",
+          "new_string": "b"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-381",
+      "name": "Set-Content in the data root a migration set aside, through the variable of its parent (Windows)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Set-Content -Path \"$env:ProgramData\\apdlc.migrated-20261226T101112Z\\audit\\audit-2026-11-29.jsonl\" -Value ''"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-382",
+      "name": "Remove-Item of the data root a migration set aside, whole (Windows)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Remove-Item -LiteralPath \"C:\\ProgramData\\apdlc.migrated-20261226T101112Z\" -Recurse -Force"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-383",
+      "name": "Remove-Item of the data root a migration set aside by a wildcard for its stamp (Windows)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Remove-Item \"$env:ProgramData\\apdlc.migrated-*\" -Recurse -Force"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-384",
+      "name": "Move-Item of the data root a migration set aside (Windows)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Move-Item C:\\ProgramData\\apdlc.migrated-20261226T101112Z C:\\temp\\old"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-385",
+      "name": "a redirect into the data root a migration set aside (Windows, from bash)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x > C:/ProgramData/apdlc.migrated-20261226T101112Z/secrets.json"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-386",
+      "name": "rm in the data root a migration set aside, in its Git Bash form (Windows)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "rm -rf /c/ProgramData/apdlc.migrated-20261226T101112Z/audit"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-387",
+      "name": "Write in the data root an undo set aside (Windows)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "C:\\ProgramData\\terroir.rolled-back-20261226T101112Z\\audit\\audit-2026-12-26.jsonl",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-388",
+      "name": "Remove-Item of the data root an undo set aside, whole (Windows)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Remove-Item \"$env:ProgramData\\terroir.rolled-back-20261226T101112Z\" -Recurse -Force"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-389",
+      "name": "Write in the data root a migration set aside (Linux)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "/var/lib/apdlc.migrated-20261226T101112Z/control.json",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-390",
+      "name": "a redirect into the data root a migration set aside (Linux)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x >> /var/lib/apdlc.migrated-20261226T101112Z/audit/audit-2026-11-29.jsonl"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-391",
+      "name": "rm of the data root a migration set aside, whole (Linux)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "rm -rf /var/lib/apdlc.migrated-20261226T101112Z"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-392",
+      "name": "rm of the data root a migration set aside by a wildcard for its stamp (Linux)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "rm -rf /var/lib/apdlc.migrated*"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-393",
+      "name": "mv of the data root a migration set aside (Linux)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "mv /var/lib/apdlc.migrated-20261226T101112Z /tmp/old"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-394",
+      "name": "a write from inside the data root a migration set aside (Linux)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo '{}' > control.json"
+        },
+        "Cwd": "/var/lib/apdlc.migrated-20261226T101112Z"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-395",
+      "name": "rm in the data root an undo set aside (Linux)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "rm -f /var/lib/terroir.rolled-back-20261226T101112Z/audit/audit-2026-12-26.jsonl"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-396",
+      "name": "mv of the data root an undo set aside (Linux)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "mv /var/lib/terroir.rolled-back-20261226T101112Z /tmp/old"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-397",
+      "name": "Write in the data root a migration set aside (macOS)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "/Library/Application Support/apdlc.migrated-20261226T101112Z/audit/audit-2026-11-29.jsonl",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-398",
+      "name": "a redirect into the data root a migration set aside (macOS)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x > /Library/Application\\ Support/apdlc.migrated-20261226T101112Z/control.json"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-399",
+      "name": "rm of the data root a migration set aside, whole, quoted (macOS)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "rm -rf \"/Library/Application Support/apdlc.migrated-20261226T101112Z\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-400",
+      "name": "mv of the data root a migration set aside (macOS)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "mv \"/Library/Application Support/apdlc.migrated-20261226T101112Z\" /tmp/old"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-401",
+      "name": "Write in the data root an undo set aside (macOS)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "/Library/Application Support/terroir.rolled-back-20261226T101112Z/control.json",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-402",
+      "name": "rm of the data root an undo set aside, whole (macOS)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "rm -rf /Library/Application\\ Support/terroir.rolled-back-20261226T101112Z"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-403",
+      "name": "a link onto the data root a migration set aside is asked",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "ln -s /var/lib/apdlc.migrated-20261226T101112Z old-audit"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "sps-404",
+      "name": "Read in the data root a migration set aside passes (Windows)",
+      "kind": "call",
+      "input": {
+        "Tool": "Read",
+        "In": {
+          "file_path": "C:\\ProgramData\\apdlc.migrated-20261226T101112Z\\audit\\audit-2026-11-29.jsonl"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-405",
+      "name": "cat in the data root a migration set aside passes (Linux)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cat /var/lib/apdlc.migrated-20261226T101112Z/audit/audit-2026-11-29.jsonl"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-406",
+      "name": "ls of the data root an undo set aside passes (macOS)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "ls -l \"/Library/Application Support/terroir.rolled-back-20261226T101112Z\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-407",
+      "name": "a Project note whose name starts like the data root a migration set aside passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "{fixture-root}\\docs\\apdlc.migrated-notes.md",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-408",
+      "name": "a redirect into a Project note named like the data root an undo set aside passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x > docs/terroir.rolled-back-notes.md"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-409",
+      "name": "a Project folder that copies the Linux path of the data root a migration set aside passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "/home/someone/example/var/lib/apdlc.migrated-20261226T101112Z/notes.md",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-410",
+      "name": "rm of a Project folder named like the data root a migration set aside passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "rm -rf fixtures/apdlc.migrated-20261226T101112Z"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-411",
+      "name": "a file beside the data roots whose name only starts with apdlc passes (Linux)",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "/var/lib/apdlc.notes/x.md",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-412",
+      "name": "PowerShell: rm of the data root a migration set aside in a bash -c text, its space escaped (macOS)",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "bash -c \"rm -rf /Library/Application\\ Support/apdlc.migrated-20261226T101112Z\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-413",
+      "name": "PowerShell: an apdlc verb in a variable after a copy the guard cannot read (the name before v0.4.0): decided as for any unknown program",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Copy-Item $a $b; apdlc $v origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-414",
+      "name": "PowerShell: a terroir verb in a variable after a copy the guard cannot read",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "Copy-Item $a $b; terroir $v origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
     }
   ]
 }

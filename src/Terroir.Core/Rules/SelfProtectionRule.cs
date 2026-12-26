@@ -17,44 +17,53 @@ namespace Terroir.Core.Rules;
 /// </summary>
 public sealed class SelfProtectionRule : IRule
 {
-    // Every pattern below that names the product matches apdlc and terroir, its name after the rename:
-    // the installed guard protects the new names before they exist.
+    // The patterns below know the product as terroir. Its name before v0.4.0, apdlc, is read only
+    // where data is: an old data root still holds audit history, and may be live.
 
-    // The data root, by its default host location (ADR 0004, 0008). The apdlc form reads any
-    // apdlc/data folder; the terroir form only under the parents a data root has (DataRoot,
-    // InstallLayout: %LOCALAPPDATA%, $XDG_DATA_HOME or ~/.local/share, Application Support,
-    // ProgramData; /var/lib is ServiceDataRoot), since terroir is a word a Project may use for its
-    // own folders.
+    // The data root, by its default host location (ADR 0004, 0008). The terroir form reads it only
+    // under the parents a data root has (DataRoot, InstallLayout: %LOCALAPPDATA%, $XDG_DATA_HOME or
+    // ~/.local/share, Application Support, ProgramData; /var/lib is ServiceDataRoot), since a Project
+    // may call its own folder terroir, as a clone of this repository does. The apdlc form is there for
+    // the data written before the rename: a container's .env may still point at that folder, wherever
+    // the user put it, so it reads any apdlc/data folder.
     private const string DataRoot =
         @"(?i)(^|[\\/])apdlc[\\/]data([\\/]|$|[\s""';&|)])|" +
         @"(\b(AppData[\\/]Local|LOCALAPPDATA[%}]?|ProgramData[%}]?|XDG_DATA_HOME[%}]?)|[\\/]\.local[\\/]share|[\\/]Application\\? Support)[\\/]terroir[\\/]data([\\/]|$|[\s""';&|)])";
 
-    // The service install's own data root on Linux (the Windows and macOS ones end in apdlc/data).
+    // The service install's own data root on Linux (the Windows and macOS ones end in
+    // <product>/data), under both names for the same reason.
     private const string ServiceDataRoot = @"(?i)(^|[^\w.-])/var/lib/(apdlc|terroir)([\\/]|$|[\s""';&|)])";
+
+    // A data root the migration script set aside (service script migrate): apdlc.migrated-<stamp>, the
+    // audit apdlc recorded, and terroir.rolled-back-<stamp>, what terroir recorded before an undo. It
+    // stands beside the service's data root (ProgramData, /var/lib, Application Support), so only there:
+    // elsewhere the name is a Project's own. A wildcard may stand for the stamp.
+    private const string SetAsideData =
+        @"(?i)(\bProgramData[%}]?|[\\/]Application\\? Support|(^|[^\w.-])/var/lib)[\\/](apdlc\.migrated|terroir\.rolled-back)[-*?]";
 
     // The service install's binary, configuration and socket folders, by their OS locations, written
     // as a path or through the variable that names them (%ProgramData%, $env:ProgramFiles).
     private const string ServiceInstall =
-        @"(?i)(\b(ProgramData|ProgramFiles|Program Files)[%}]?|[\\/]Library[\\/]Application Support)[\\/](apdlc|terroir)([\\/]|$|[\s""';&|)])|" +
-        @"(^|[^\w.-])/(opt|etc|run|var/run|usr/local/libexec)/(apdlc|terroir)([\\/]|$|[\s""';&|)])";
+        @"(?i)(\b(ProgramData|ProgramFiles|Program Files)[%}]?|[\\/]Library[\\/]Application Support)[\\/]terroir([\\/]|$|[\s""';&|)])|" +
+        @"(^|[^\w.-])/(opt|etc|run|var/run|usr/local/libexec)/terroir([\\/]|$|[\s""';&|)])";
 
     // The plugin's hook script and its transport file, in the plugin's source.
-    private const string PluginHooks = @"(?i)(^|[\\/\s""'])plugins[\\/](apdlc|terroir)-core[\\/]hooks([\\/]|$)";
+    private const string PluginHooks = @"(?i)(^|[\\/\s""'])plugins[\\/]terroir-core[\\/]hooks([\\/]|$)";
 
-    // Service management that stops, removes or reconfigures the apdlc service. A service name held
+    // Service management that stops, removes or reconfigures the terroir service. A service name held
     // in a variable cannot be read, so it counts (fail closed); a piped service cmdlet has no name to read.
-    private const string ServiceTarget = @"(?=[^;&|\r\n]*(\b(apdlc|terroir)\b|\s[""']?[$%]))";
+    private const string ServiceTarget = @"(?=[^;&|\r\n]*(\bterroir\b|\s[""']?[$%]))";
 
     // A program as a command: at the start of a stage, bare, quoted or written with its path.
     private const string Program = @"(^|[\s;&|(])[""']?([^\s""';&|]*[\\/])?";
     private const string ServiceManagement =
-        @"(?i)" + Program + @"sc(\.exe)?[""']?\s+(\\\\\S+\s+)?(stop|delete|config|create|failure|sdset|pause)\s+[""']?((apdlc|terroir)\b|[$%])|" +
-        Program + @"net1?(\.exe)?[""']?\s+(stop|pause)\s+[""']?((apdlc|terroir)\b|[$%])|" +
+        @"(?i)" + Program + @"sc(\.exe)?[""']?\s+(\\\\\S+\s+)?(stop|delete|config|create|failure|sdset|pause)\s+[""']?(terroir\b|[$%])|" +
+        Program + @"net1?(\.exe)?[""']?\s+(stop|pause)\s+[""']?(terroir\b|[$%])|" +
         @"\b((New|Stop|Set|Remove|Restart|Suspend)-Service|spsv)\b" + ServiceTarget + @"|\|\s*((Stop|Set|Remove|Restart|Suspend)-Service|spsv)\b|" +
-        @"\b(apdlc|terroir)\b[^;&|\r\n]*\)\.(Stop|Pause)\(\)|" +
+        @"\bterroir\b[^;&|\r\n]*\)\.(Stop|Pause)\(\)|" +
         @"\bsystemctl\b(?=[^;&|\r\n]*\s(stop|disable|mask|edit|kill|restart)\b)" + ServiceTarget + "|" +
         @"\blaunchctl\b(?=[^;&|\r\n]*\s(unload|bootout|remove|kill|disable)\b)" + ServiceTarget + "|" +
-        Program + @"service[""']?\s+(apdlc|terroir)\s+(stop|restart)\b";
+        Program + @"service[""']?\s+terroir\s+(stop|restart)\b";
 
     // The words ServiceManagement needs, as whole words where it reads them: a scan that finds none
     // spares a long command the full pattern, whose program prefix is tried at every blank (task 3b:
@@ -67,21 +76,21 @@ public sealed class SelfProtectionRule : IRule
         @"(?i)(?<=(^|[\s;&|(`""'])([^\s""';&|]*[\\/])?)(sudo|gsudo|runas|doas)(\.exe)?(\s|$)|" +
         @"(?<=^|[\s;&|(])[""'][^""';&|\r\n]*[\\/](sudo|gsudo|runas|doas)(\.exe)?[""'](\s|$)|-Verb[\s:]+[""']?RunAs\b|\.Verb\s*=\s*[""']RunAs\b";
 
-    // Loosening the kill switch or a revocation (tightening, apdlc kill or revoke, passes), the
+    // Loosening the kill switch or a revocation (tightening, terroir kill or revoke, passes), the
     // service's configuration, or the secrets the leak detector watches (secret set or remove, also
     // through the door: a removed or replaced secret is no longer caught; secret list reads). The
-    // match starts at the verb, so a quoted program path ("...\apdlc.exe" resume) still counts as a
+    // match starts at the verb, so a quoted program path ("...\terroir.exe" resume) still counts as a
     // command. A verb held in a variable cannot be read:
-    // asked when apdlc is the program run, not a file named as an argument (ls ".../apdlc.exe" "$x").
+    // asked when terroir is the program run, not a file named as an argument (ls ".../terroir.exe" "$x").
     private const string Loosening =
-        @"(?i)(?<=\b(apdlc|terroir)(\.exe)?[""']?\s+)(resume\b|restore\b|service\s+config\b|secret\s+(set|remove)\b|door\s+secret\.(set|remove)\b)|" +
-        @"(?<=(^|[;&|(\r\n])\s*(&\s*)?[""']?[^\s""';&|]*\b(apdlc|terroir)(\.exe)?[""']?\s+)[""']?[$%]";
+        @"(?i)(?<=\bterroir(\.exe)?[""']?\s+)(resume\b|restore\b|service\s+config\b|secret\s+(set|remove)\b|door\s+secret\.(set|remove)\b)|" +
+        @"(?<=(^|[;&|(\r\n])\s*(&\s*)?[""']?[^\s""';&|]*\bterroir(\.exe)?[""']?\s+)[""']?[$%]";
 
-    // The install script run straight from apdlc's output: piped into a shell, or through iex, eval
+    // The install script run straight from terroir's output: piped into a shell, or through iex, eval
     // or a process substitution.
     private const string ScriptRun =
-        @"(?i)(?<=\b(apdlc|terroir)(\.exe)?[""']?\s+)service\s+script\b[^;&\r\n]*\|\s*(sudo\s+)?(sh|bash|zsh|dash|ksh|pwsh|powershell|cmd|iex|Invoke-Expression)(\.exe)?\b|" +
-        @"(\biex\b|\bInvoke-Expression\b|\beval\b|<\()[^;&|\r\n]*\b(apdlc|terroir)(\.exe)?[""']?\s+service\s+script\b";
+        @"(?i)(?<=\bterroir(\.exe)?[""']?\s+)service\s+script\b[^;&\r\n]*\|\s*(sudo\s+)?(sh|bash|zsh|dash|ksh|pwsh|powershell|cmd|iex|Invoke-Expression)(\.exe)?\b|" +
+        @"(\biex\b|\bInvoke-Expression\b|\beval\b|<\()[^;&|\r\n]*\bterroir(\.exe)?[""']?\s+service\s+script\b";
 
     private const string Settings = @"(?i)(^|[\\/])\.claude[\\/](settings(\.local)?\.json|plugins([\\/]|$))|(^|[\\/])managed-(settings|mcp)\.json\b";
 
@@ -255,7 +264,7 @@ public sealed class SelfProtectionRule : IRule
             ? ShellParser.Joinings(command, quotedHeredocs: true).Prepend(command).Distinct(StringComparer.Ordinal).ToArray()
             : [command];
         // The service: its folder, its name, or a compose file named with -f that runs it.
-        var service = IsServiceFolder(context, payload.Cwd) || readings.Any(r => Ps.Match(r, @"(?i)apdlc|terroir")) ||
+        var service = IsServiceFolder(context, payload.Cwd) || readings.Any(r => Ps.Match(r, @"(?i)terroir")) ||
             // Each folder looked at once: a long command of many -f words named the same few (task 5b).
             readings.SelectMany(r => Ps.RxMatches(r, @"(?:\s-f|--file)[\s=]+[""']?([^\s""';&|]+)"))
                 .Select(m => HostPath.Normalise(m.Groups[1].Value, payload.Cwd) is { } f ? HostPath.Parent(f) : null)
@@ -378,7 +387,6 @@ public sealed class SelfProtectionRule : IRule
         {
             return Ask("a command that changes folder to one the guard cannot place and then writes a relative path: it could be a guard file");
         }
-        bool InDataRoot(string? p) => Ps.Match(p, DataRoot) || Ps.Match(p, ServiceDataRoot);
         if (seen.Concat(configSeen).Any(t => InDataRoot(t)) || (touched.Count > 0 && InDataRoot(payload.Cwd)))
         {
             return Deny("a command that writes in the terroir data root");
@@ -402,7 +410,7 @@ public sealed class SelfProtectionRule : IRule
             return Ask("a command that stops, removes or reconfigures the terroir service");
         }
 
-        var namesTerroir = Names(lower, "apdlc", "terroir");
+        var namesTerroir = Names(lower, "terroir");
         if (namesTerroir && Commands(command, ScriptRun))
         {
             return Ask("a command that runs a terroir service script straight from its output");
@@ -498,7 +506,7 @@ public sealed class SelfProtectionRule : IRule
     private RuleVerdict JudgeWrite(HookContext context, string tool, string full, string? raw)
     {
         var payload = context.Payload;
-        return Ps.Match(full, DataRoot) || Ps.Match(full, ServiceDataRoot) ? Deny(full)
+        return InDataRoot(full) ? Deny(full)
             : Ps.Match(full, Settings) || Ps.Match(full, Agentic) || IsServiceEnv(context, full) ? Ask($"{tool} of {full}")
             : Ps.Match(full, ServiceInstall) ? Ask($"{tool} of {full}, in the terroir service install")
             : Ps.Match(full, PluginHooks) ? Ask($"{tool} of {full}, the plugin's hook script")
@@ -510,9 +518,12 @@ public sealed class SelfProtectionRule : IRule
             : RuleVerdict.None(Id);
     }
 
+    // A data root, live or set aside: only the service writes there.
+    private static bool InDataRoot(string? p) => Ps.Match(p, DataRoot) || Ps.Match(p, ServiceDataRoot) || Ps.Match(p, SetAsideData);
+
     // Every pattern of a path this rule protects, as the guard spells it: what a link must not reach.
     private static bool IsGuardPath(string p) =>
-        Ps.Match(p, DataRoot) || Ps.Match(p, ServiceDataRoot) || Ps.Match(p, ServiceInstall) || Ps.Match(p, PluginHooks) || Ps.Match(p, Settings) ||
+        InDataRoot(p) || Ps.Match(p, ServiceInstall) || Ps.Match(p, PluginHooks) || Ps.Match(p, Settings) ||
         Ps.Match(p, Agentic) || Ps.Match(p, GitHooks) || Ps.Match(p, GuardFolder) || IsGuardFile(p) || GitRunConfig.IsConfigFile(p);
 
     // The write paths one call may walk (each a few file-system reads per component).
@@ -544,7 +555,7 @@ public sealed class SelfProtectionRule : IRule
     private RuleVerdict Ask(string what) => new(Id, Decision.Ask,
         $"{what}. This changes what the guard decides or whether it runs. Only the user approves it, here, in this prompt.");
 
-    // A .env beside a compose file that runs the apdlc service.
+    // A .env beside a compose file that runs the terroir service.
     private static bool IsServiceEnv(HookContext context, string full) =>
         Ps.Match(full, @"(^|[\\/])\.env$") && HostPath.Parent(full) is { } dir && IsServiceFolder(context, dir);
 
@@ -562,7 +573,7 @@ public sealed class SelfProtectionRule : IRule
             var local = context.Paths.Resolve(HostPath.Join(dir, name), null);
             try
             {
-                if (local is not null && File.Exists(local) && Ps.Match(File.ReadAllText(local), @"(?i)\b(apdlc|terroir)\b"))
+                if (local is not null && File.Exists(local) && Ps.Match(File.ReadAllText(local), @"(?i)\bterroir\b"))
                 {
                     return true;
                 }

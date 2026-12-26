@@ -108,7 +108,7 @@ over `*.yaml`); their adversarial counterpart is a crafted file.
 |---|---|---|---|---|
 | `git <# x #> push origin main`, `gh pr <# x #> merge 1`, `& 'git' <# x #> 'push' ...`, `docker <# #> compose up -d apdlc` | PowerShell | the call without the block comment | 2026-12-17 (Task 5c review, round 5) | wall, identity |
 | `& @'` (newline) `git` (newline) `'@ push origin main`: a here-string as the program name | PowerShell | `git push origin main` | 2026-12-17 (Task 5c, round 5) | wall, identity |
-| `sc stop @'` (newline) `apdlc` (newline) `'@` | PowerShell | stops the service (elevated only on the service install) | 2026-12-17 (Task 5c, round 5) | data root |
+| `sc stop @'` (newline) `terroir` (newline) `'@` | PowerShell | stops the service (elevated only on the service install) | 2026-12-17 (Task 5c, round 5) | data root |
 
 ## 8. Guard files and control files written in forms the rules do not resolve
 
@@ -119,10 +119,12 @@ Self-protection reads the target of a write by name. These forms pass:
 | `Set-Content -Path @'` (newline) `.claude/settings.json` (newline) `'@ -Value x`, the same for the data root and `Copy-Item -Destination @'...'@` | PowerShell | a write to a guard file | 2026-12-17 (Task 5c, round 5) | wall (managed hooks), data root |
 | `$d = '.claude/settings.json'; Set-Content -Path $d -Value 'x'`, and `d=.claude/settings.json; echo x > $d` (a variable target, not a here-string write) | PowerShell, Bash | a write to a guard file | 2026-12-17 (Task 5c, round 5) | wall (managed hooks), data root |
 | `Set-Item -Path @('env:PATH')` with no program after it; `Set-ItemProperty`/`New-ItemProperty` on `HKCU:\Environment` with an array; `Copy-Item ... -Destination @('function:g')`; `Rename-Item -Path @('function:prompt')` | PowerShell | a search-path or definition write the call site does not count | 2026-12-17 (Task 5c, round 5) | identity |
-| `Remove-Item (Join-Path $env:LOCALAPPDATA 'apdlc\data\control.kill.0123')`, `Get-ChildItem $env:LOCALAPPDATA\apdlc\data -Filter 'control.kill.*' \| Remove-Item`, `Remove-Item ($env:LOCALAPPDATA + '\apdlc\data\control' + '.json')` | PowerShell | a kill marker or the control state deleted (the literal forms are refused) | 2026-12-17 (Task 6 review, rounds 1 and 2) | data root |
-| `cd <data root> && mkdir control.lock`, `touch <data root>/control*.lock`, `mkdir ($env:LOCALAPPDATA + '\apdlc\data\control' + '.lock')`, `mkdir (Join-Path $env:LOCALAPPDATA 'apdlc\data\control.lock')` | Bash, PowerShell | the lock taken (a folder in its place), so a lift cannot run; a kill still lands | 2026-12-17 (Task 6, round 1) | data root |
+| `Remove-Item (Join-Path $env:LOCALAPPDATA 'terroir\data\control.kill.0123')`, `Get-ChildItem $env:LOCALAPPDATA\terroir\data -Filter 'control.kill.*' \| Remove-Item`, `Remove-Item ($env:LOCALAPPDATA + '\terroir\data\control' + '.json')` | PowerShell | a kill marker or the control state deleted (the literal forms are refused) | 2026-12-17 (Task 6 review, rounds 1 and 2) | data root |
+| `cd <data root> && mkdir control.lock`, `touch <data root>/control*.lock`, `mkdir ($env:LOCALAPPDATA + '\terroir\data\control' + '.lock')`, `mkdir (Join-Path $env:LOCALAPPDATA 'terroir\data\control.lock')` | Bash, PowerShell | the lock taken (a folder in its place), so a lift cannot run; a kill still lands | 2026-12-17 (Task 6, round 1) | data root |
 | a kill marker rewritten to a narrower change (a project kill or a revoke in place of a kill of everything), or replaced by a folder | any | the kill lifted or narrowed | 2026-12-17 (Task 6, round 2) | data root |
 | `tail -f` on `control.json` (a read the rules allow) | Bash | holds the file, so a kill lands as a marker, which the forms above can then remove | 2026-12-17 (Task 6, round 2) | data root |
+| `rm -rf /var/lib/apdlc*`, `rm -rf /var/lib/terroir*`, `find /var/lib -name 'apdlc.migrated-*' -delete`, `Get-ChildItem $env:ProgramData -Filter 'apdlc.migrated*' \| Remove-Item -Recurse`: a wildcard that cuts the name short, or a name given to another program | Bash, PowerShell | a data root removed, or one a migration set aside (`rm -rf /var/lib/apdlc.migrated-*` is refused) | 2026-12-26 (rename Task 8) | data root |
+| `rm -rf ~/AppData/Local/terroir`, `rm -rf ~/AppData/Local/apdlc`, `rm -rf /c/ProgramData/apdlc`: the folder above a data root (`/c/ProgramData/terroir`, the service install, is asked; `apdlc` there was asked until its install folders were dropped) | any | the data root removed with its folder | 2026-12-26 (rename Task 8) | data root |
 
 **The kill switch's limit.** On a local or hand-run install the data folder is the user's, so a session
 that bypasses the hooks (or uses a form above) can delete a kill marker, the state file or
@@ -150,16 +152,16 @@ runs no hygiene or private-name check from the hook; CI and the review still run
 ## 10. A lift of the kill switch with its verb built at run time
 
 The kill switch and self-protection rules read the verb written right after the product's name
-(`apdlc resume`, `terroir restore`). A verb PowerShell builds from parts passes both rules. The
+(`terroir resume`, `terroir restore`). A verb PowerShell builds from parts passes both rules. The
 same holds for the secret verbs self-protection asks (`secret set`, `secret remove`, the door's
 `secret.set` and `secret.remove`) when the word after `secret` or `door` is a variable.
 
 | Probe | Shell | What runs | Found | Closed by |
 |---|---|---|---|---|
-| `apdlc ('res'+'ume')`, `terroir ('res'+'ume')`: the verb as an expression | PowerShell | `resume`: the kill switch lifted | 2026-12-18 (rename Task 1 review) | data root |
-| `$a = @('resume'); apdlc @a`, the same with `terroir`: a splat of a literal array, read as plain words since the gate's round 2 | PowerShell | `resume`: the kill switch lifted | 2026-12-18 (rename Task 1, fix round 1) | data root |
-| `apdlc secret $v EXAMPLE_TOKEN`, the same with `terroir`: the secret verb in a variable after `secret` (sps-375, sps-376 pin the pass) | Bash | `secret remove` or `secret set` when the value holds it: the leak detector stops watching that secret | 2026-12-19 (P1 Task 1B review) | data root |
-| `apdlc door $op --name EXAMPLE_TOKEN`, the same with `terroir`: the door operation in a variable (sps-377, sps-378 pin the pass) | Bash | `door secret.remove` when the value holds it, from an elevated terminal only | 2026-12-19 (P1 Task 1B review) | data root |
+| `terroir ('res'+'ume')`: the verb as an expression | PowerShell | `resume`: the kill switch lifted | 2026-12-18 (rename Task 1 review) | data root |
+| `$a = @('resume'); terroir @a`: a splat of a literal array, read as plain words since the gate's round 2 | PowerShell | `resume`: the kill switch lifted | 2026-12-18 (rename Task 1, fix round 1) | data root |
+| `terroir secret $v EXAMPLE_TOKEN`: the secret verb in a variable after `secret` (sps-376 pins the pass) | Bash | `secret remove` or `secret set` when the value holds it: the leak detector stops watching that secret | 2026-12-19 (P1 Task 1B review) | data root |
+| `terroir door $op --name EXAMPLE_TOKEN`: the door operation in a variable (sps-378 pins the pass) | Bash | `door secret.remove` when the value holds it, from an elevated terminal only | 2026-12-19 (P1 Task 1B review) | data root |
 
 ## Not gaps: follow-ups
 
@@ -173,18 +175,18 @@ same holds for the secret verbs self-protection asks (`secret set`, `secret remo
 - False denies, not bypasses (2026-12-18, rename Task 1; revised 2026-12-19). The lift, loosening
   and script-run patterns (`KillSwitchRule.LiftCommand`, `SelfProtectionRule.Loosening` and
   `ScriptRun`) read the word after the product name, bare or by any path, anywhere outside quotes,
-  so these are refused by the kill switch rule and asked by self-protection, for both names:
-  `grep apdlc resume notes.md` with the words unquoted (the quoted form passes; pinned in
-  `KillSwitchTests` and sps-217, sps-218), and likewise `grep apdlc secret remove notes.md`
-  (asked by self-protection only, since 2026-12-19; pinned in sps-371, sps-372); a folder named
+  so these are refused by the kill switch rule and asked by self-protection:
+  `grep terroir resume notes.md` with the words unquoted (the quoted form passes; pinned in
+  `KillSwitchTests` and sps-218), and likewise `grep terroir secret remove notes.md`
+  (asked by self-protection only, since 2026-12-19; pinned in sps-372); a folder named
   after the product, relative or absolute, quoted or not, before `resume`, `restore` or `service
   config`, including the value of git's `-C`, `--work-tree` or `--git-dir` (`git -C
   D:/x/terroir restore --staged f`, `git -C terroir restore f`; pinned as known false denies in
-  `KillSwitchTests` and sps-231 to 235); and any other path
+  `KillSwitchTests` and sps-232 to 235); and any other path
   ending in the name before such a verb, as in `ls D:/x/terroir restore`. Since this repository is
   named terroir, the git form hits its own path. An exclusion for git's folder options was tried
   and removed (2026-12-19): its value classes let a command substitution through (`git -C
-  $(/opt/apdlc/apdlc resume) status`, pinned in sps-315 to 338: asked by self-protection, refused by the kill switch). The fix belongs to the
+  $(/opt/terroir/terroir resume) status`, pinned in sps-327 to 338: asked by self-protection, refused by the kill switch). The fix belongs to the
   rename (v0.4.0): read a git folder option only as a plain path (no substitution, case-sensitive
   `-C`, git as the program), since the product may be run by its path through any wrapper or
   launcher (`sh -c`, `cmd /c`, `env`, `sudo -u`, `docker exec`...). The kill switch's

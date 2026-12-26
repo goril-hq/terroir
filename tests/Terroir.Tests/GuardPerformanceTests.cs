@@ -291,7 +291,7 @@ public class GuardPerformanceTests
     [Fact]
     public void Many_product_names_after_iex_are_read_well_under_the_regex_timeout()
     {
-        var command = "iex " + string.Concat(Enumerable.Repeat("a/apdlc x a/terroir x ", 100 * 1024 / 22));
+        var command = "iex " + string.Concat(Enumerable.Repeat("a/terroir x ", 100 * 1024 / 12));
         var dispatcher = new Dispatcher([new SelfProtectionRule()], new NullAuditSink()) { Budget = VerdictBudget };
         dispatcher.Evaluate(Context("cd src && cp a b"));
         var median = Timing.Median(() => Context(command), context => Assert.Equal(Decision.None, dispatcher.Evaluate(context).Decision));
