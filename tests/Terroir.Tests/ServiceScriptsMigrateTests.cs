@@ -18,6 +18,9 @@ public partial class ServiceScriptsTests
         return script[start..(script.IndexOf("\n}\n", start, StringComparison.Ordinal) + 3)];
     }
 
+    // A host may wrap a warning at the width of its console, at a space it keeps: a longer path moves the wrap.
+    private static string Unwrapped(string text) => text.Replace(" \n", " ");
+
     private static void InOrder(string text, params string[] parts)
     {
         var at = 0;
@@ -377,7 +380,8 @@ public partial class ServiceScriptsTests
     [InlineData("mkdir -p \"$layout_data\"", null, "belongs to neither root nor terroir")]
     [InlineData("touch \"$root/account.terroir\"", null, "the account terroir")]
     [InlineData("touch \"$root/group.terroir-clients\"", null, "the group terroir-clients")]
-    [InlineData("mkdir -p \"$layout_config_dir\"; write_stage started; OWNER=1001", null, "is owned by uid 1001, not by root")]
+    // The stranger is no user of a test machine: the made-up id gives root the id of who runs the test.
+    [InlineData("mkdir -p \"$layout_config_dir\"; write_stage started; OWNER=54321", null, "is owned by uid 54321, not by root")]
     [InlineData("mkdir -p \"$layout_config_dir\"; write_stage started; MODE=775", null, "may be changed by others than its owner")]
     [InlineData("mkdir -p \"$layout_config_dir\"; write_stage nonsense", null, "holds no stage this script knows")]
     public void Linux_reads_the_stage_only_from_what_a_run_left(string setup, string? stage, string? refusal)
@@ -753,7 +757,8 @@ public partial class ServiceScriptsTests
                 Set-Access $path $a
                 $path
             }
-            function Show { param($Path) foreach ($p in $Path, "$Path\f") { (Get-Access $p).GetSecurityDescriptorSddlForm('Access') -replace [regex]::Escape($me), 'ME' } }
+            # The built-in Administrator, whom CI runs as, stands in SDDL as LA, not as its SID.
+            function Show { param($Path) foreach ($p in $Path, "$Path\f") { (Get-Access $p).GetSecurityDescriptorSddlForm('Access') -replace [regex]::Escape($me), 'ME' -replace ';;;LA\)', ';;;ME)' } }
             function Side { param($Sid) New-Object PSObject -Property @{ Service = 'some'; Owner = $Sid; Account = 'some' } }
             $live = 'S-1-5-19'; $gone = 'S-1-5-80-1-2-3-4-5'
             foreach ($sid in $live, $gone) {
@@ -958,7 +963,7 @@ public partial class ServiceScriptsTests
             $failStart = @($old.Service)
             Test-Run { Invoke-Guarded -New $new -Old $old -Run $run -Action { $run.Changed = $run.Guarded = $true; $state[$old.Service] = 'Stopped'; throw 'first cause' } }
             Say "HOSTS $(Test-StartedForScript @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'x.ps1')) $(Test-StartedForScript @('-NoProfile')) $(Test-StartedForScript @()) $(Test-StartedForScript @('-NoExit', '-Command', 'x')) $(Test-StartedForScript @('-Command', 'x'))"
-            """, (_, output) => InOrder(output, "FINISHED", "staging could not be deleted (in use)", "OK",
+            """, (_, output) => InOrder(Unwrapped(output), "FINISHED", "staging could not be deleted (in use)", "OK",
                 "first cause", "NO SERVICE IS RUNNING", "state of the machine: terroir-test-old is Stopped, terroir-test-new is not installed", "NO SERVICE IS RUNNING", "REFUSED terroir: the migration did not finish",
                 "HOSTS True False False False True"));
     }
@@ -1099,7 +1104,7 @@ public partial class ServiceScriptsTests
     // ---- the same on Linux and macOS ---------------------------------------------------------
 
     [BashTheory]
-    [InlineData("OWNER=1001")]
+    [InlineData("OWNER=54321")]
     [InlineData(": > \"$layout_config_dir/migrated-from-apdlc\"")]
     [InlineData("rm \"$layout_config_dir/migrated-from-apdlc\"")]
     public void Linux_undo_deletes_no_data_on_a_marker_it_cannot_trust(string damage)

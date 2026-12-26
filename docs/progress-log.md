@@ -1339,4 +1339,11 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     published v0.3.1: allow 75129, deny 2765, ask 3950 (v0.3.1: 75163, 2765, 3916); 34 new asks, all
     `core.claims`, the same as in the gate of the project-scope slice, so the rename changes no verdict;
     12.70 questions per session against 12.59; p99 31 ms. Formally a fail on two criteria.
-  - **Not run yet:** hosted CI, the image build, and the migration on a real service.
+  - **Hosted CI, first run (2026-12-26, on `a9fc835`):** the migration of a real v0.3.1 service passed on
+    Windows and Linux (carried over, killed half-way and run again, refused before the stop, gone back after
+    a failure), and so did the image build (amd64). Red on four tests, none a fault of the product. Three
+    depended on the machine and are fixed: a made-up stranger with the uid of the runner's own user, a
+    warning wrapped at another column, the built-in Administrator written `LA` in an access list. The
+    fourth, a timing test on Linux, met the 200 ms limit of one pattern once; the same test passes on the
+    development PC at 100 ms, with the same margin before the rename and before the project-scope slice.
+    **Not run yet:** a green hosted run, and the macOS script on a Mac.
