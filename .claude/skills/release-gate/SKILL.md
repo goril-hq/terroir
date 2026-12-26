@@ -1,6 +1,6 @@
 ---
 name: release-gate
-description: The release gate of apdlc - replay every real tool call of the first Project through the released version and the new code on two scratch services, compare, and judge (zero new refusals, about one question per session at most, p99 under 100 ms). Use before every release, on every pull request that changes PowerShell or shell reading (src/Apdlc.Core/Shell), and when asked to run, check or classify the release gate.
+description: The release gate of apdlc - replay every real tool call of the first Project through the released version and the new code on two scratch services, compare, and judge (zero new refusals, about one question per session at most, p99 under 100 ms). Use before every release, on every pull request that changes PowerShell or shell reading (src/Terroir.Core/Shell), and when asked to run, check or classify the release gate.
 ---
 
 # The release gate
@@ -13,8 +13,8 @@ state. Background: `tools/replay/README.md`, `docs/development.md` (Release gate
 ## When
 
 - **Every release**, before the tag, with a fresh extraction (the newest sessions count).
-- **Every pull request that changes PowerShell or shell reading** (`src/Apdlc.Core/Shell/`), before
-  it merges. Advised for any other change under `src/Apdlc.Core/Rules/`.
+- **Every pull request that changes PowerShell or shell reading** (`src/Terroir.Core/Shell/`), before
+  it merges. Advised for any other change under `src/Terroir.Core/Rules/`.
 
 ## What it never touches
 
@@ -40,7 +40,7 @@ All commands in Git Bash, from the worktree of the change. `<scratch>` is a fold
 repository (for example `$TEMP/apdlc-gate-bin`), apart from the driver's own scratch folder.
 
 1. **Build the new code**:
-   `dotnet build src/Apdlc.Cli -c Release -o <scratch>/bin-new --disable-build-servers`.
+   `dotnet build src/Terroir.Cli -c Release -o <scratch>/bin-new --disable-build-servers`.
 2. **The released version** is the published binary: with `--base-version <X.Y.Z>` and no
    `--base`, the driver downloads `apdlc-<X.Y.Z>-<rid>` with `gh` from `--base-repo <owner/repo>`
    (default: this clone's origin; give the archive repository for a version released there),
@@ -49,7 +49,8 @@ repository (for example `$TEMP/apdlc-gate-bin`), apart from the driver's own scr
    service runs, so nothing is built. **Only when no binary is published** (the driver says so),
    build the released commit and give `--base`:
    `mkdir -p <scratch>/base-src && git archive <released commit> | tar -x -C <scratch>/base-src`, then
-   `dotnet build <scratch>/base-src/src/Apdlc.Cli -c Release -o <scratch>/bin-base --disable-build-servers`.
+   `dotnet build <scratch>/base-src/src/Terroir.Cli -c Release -o <scratch>/bin-base --disable-build-servers`
+   (the project is `src/Apdlc.Cli` in a commit from before the rename).
    Then `dotnet build-server shutdown`.
 3. **Run the gate.** The packs are the installed service's (`apdlc doctor`, or its `service.json`).
    - A release, or the first gate after one:

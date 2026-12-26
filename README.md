@@ -117,7 +117,7 @@ build, test and release: `docs/development.md`. What changed in each version: `C
 
 | Path | Content |
 |---|---|
-| `src/` | `Apdlc.Core` (rules, dispatcher, shell parsing) and `Apdlc.Cli` (the `apdlc` program and service) |
+| `src/` | `Terroir.Core` (rules, dispatcher, shell parsing) and `Terroir.Cli` (the `apdlc` program and service) |
 | `tests/` | unit tests and the JSON test vectors |
 | `docs/` | design documents, decisions, roadmap, development guide |
 | `templates/.agentic/` | the per-Project configuration to copy into a Project |

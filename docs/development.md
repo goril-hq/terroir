@@ -8,10 +8,10 @@ in `global.json`). A user who only runs the system needs neither: the service in
 
 | Path | Content |
 |---|---|
-| `Apdlc.slnx` | the solution |
-| `src/Apdlc.Core` | the rules, the shell readers, the dispatcher, the Project layer and the stores (control state, claims), the shadow comparison, the platform layer and the privacy check |
-| `src/Apdlc.Cli` | the `apdlc` command line and service entry point, published native AOT |
-| `tests/Apdlc.Tests` | xUnit tests; synthetic data only (`synthetic` names, `Contoso` and similar) |
+| `terroir.slnx` | the solution |
+| `src/Terroir.Core` | the rules, the shell readers, the dispatcher, the Project layer and the stores (control state, claims), the shadow comparison, the platform layer and the privacy check |
+| `src/Terroir.Cli` | the `apdlc` command line and service entry point, published native AOT |
+| `tests/Terroir.Tests` | xUnit tests; synthetic data only (`synthetic` names, `Contoso` and similar) |
 | `tests/vectors` | the JSON test vectors that prove the rules (format in its README) |
 | `plugins/` | the `apdlc-core` plugin: hook registration and the hook script (ADR 0002) |
 | `tools/replay` | the release gate's replay of real calls (its README) |
@@ -23,9 +23,9 @@ in `global.json`). A user who only runs the system needs neither: the service in
 ## Commands
 
 ```
-dotnet build Apdlc.slnx --disable-build-servers
+dotnet build terroir.slnx --disable-build-servers
 dotnet test --configuration Release
-dotnet publish src/Apdlc.Cli -c Release -r win-x64 -o artifacts/win-x64 --disable-build-servers
+dotnet publish src/Terroir.Cli -c Release -r win-x64 -o artifacts/win-x64 --disable-build-servers
 dotnet build-server shutdown
 ```
 
@@ -108,12 +108,12 @@ vectors first, then the rule, then mutations, then the progress-log record.
 1. **Vectors first.** Write the cases in `tests/vectors/` (format and layout in its README) and
    register the file in `GuardVectorTests` (a test that runs it against the rules it needs) and in
    `VectorFileTests.ExpectedCounts` (its count). Run them: they fail.
-2. **The rule.** A rule implements `IRule` (`src/Apdlc.Core/Rules/IRule.cs`: an id, its hook events,
+2. **The rule.** A rule implements `IRule` (`src/Terroir.Core/Rules/IRule.cs`: an id, its hook events,
    whether it fails closed, `Evaluate`). Rules run in the order of the list `ServiceRules.Build`
-   (`src/Apdlc.Core/Rules/ServiceRules.cs`): the dispatcher runs every rule of the event in that
+   (`src/Terroir.Core/Rules/ServiceRules.cs`): the dispatcher runs every rule of the event in that
    order and a refusal beats a question, so add yours where its place in the list is natural.
 3. **A pack** is a `RemoteWritePack` listed in `RemoteWritesRule.KnownPacks`
-   (`src/Apdlc.Core/Rules/RemoteWritesRule.cs`). Its patterns live beside its definition:
+   (`src/Terroir.Core/Rules/RemoteWritesRule.cs`). Its patterns live beside its definition:
    `AzureDevOpsPack` and `TfvcPack` in `RemoteWritesRule.cs`, `GitHubPack` and `GitLabPack` in
    `ForgePacks.cs`. A pack is accepted in a Project's `packs` once it is in `KnownPacks`; `dotnet`
    is there with no rule.
@@ -124,7 +124,7 @@ vectors first, then the rule, then mutations, then the progress-log record.
    tests only; the full suite runs once when the slice is done, and in CI.
 5. **Record.** The slice and its counts go in `docs/progress-log.md`; the increment's row in the roadmap's Progress is updated.
 
-Pattern helpers: `Ps.Match` (`src/Apdlc.Core/Shell/Ps.cs`) ignores case, as PowerShell does;
+Pattern helpers: `Ps.Match` (`src/Terroir.Core/Shell/Ps.cs`) ignores case, as PowerShell does;
 `Ps.CMatch` is case-sensitive, as POSIX shells and most tools are. Use the one that matches the
 shell the rule reads, since a case-folding match can let through, or refuse, what the other would
 not.
@@ -152,14 +152,14 @@ not.
 ## Release gate: replay of real calls
 
 Before a release, and before a pull request that changes PowerShell or shell reading
-(`src/Apdlc.Core/Shell/`) merges, the change is replayed on what a registered Project really did
+(`src/Terroir.Core/Shell/`) merges, the change is replayed on what a registered Project really did
 (`tools/replay/`, its README). Vectors prove the cases someone thought of; the replay proves the
 ones nobody did. The procedure is the `/release-gate` skill (`.claude/skills/release-gate/SKILL.md`):
 when to run it, the steps, how to classify a failure. Outputs hold the Project's text: they go to
 a scratch folder outside this repository, never into a commit.
 
 1. Build the new code into a folder outside the repository:
-   `dotnet build src/Apdlc.Cli -c Release -o <scratch>/bin-new --disable-build-servers`. The
+   `dotnet build src/Terroir.Cli -c Release -o <scratch>/bin-new --disable-build-servers`. The
    released version is its published binary: given `--base-version` and no `--base`, the driver
    downloads it with `gh` (`--base-repo <owner/repo>`, default this clone's origin) and checks it
    against the release's `SHA256SUMS`. Only when no binary is published, build the released commit
@@ -209,7 +209,7 @@ and defer hosted checks and publishing. Avoid attaching a persistent runner to a
   reviewed branch in Actions. The Linux test job includes repository hygiene.
   - **test** on Windows and Linux: the full suite without the `Category=Timing` tests, then the native AOT build and a smoke run of
     the binary. On Linux the path-based tests see Windows host paths through a path map, as the
-    container does (`tests/Apdlc.Tests/HostFixture.cs`). Skipped tests are pinned per job in
+    container does (`tests/Terroir.Tests/HostFixture.cs`). Skipped tests are pinned per job in
     `tests/expected-skips/<rid>.txt` and checked by `.github/scripts/expected-skips.sh` after the
     Tests step. A test that starts or stops skipping on a runner goes into or out of that file under
     a `#` reason line, with the names taken from the `test-results-<rid>` artifact (uploaded on

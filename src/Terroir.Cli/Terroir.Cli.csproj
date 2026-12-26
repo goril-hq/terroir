@@ -1,0 +1,38 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Terroir.Cli</RootNamespace>
+    <AssemblyName>apdlc</AssemblyName>
+    <!-- One native binary per runtime identifier (ADR 0003, 0008). -->
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- The LibraryImport stubs that read a nonce file's owner (statx, lstat) pin their buffers. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The service (ADR 0011): ASP.NET Core minimal APIs, slim builder, AOT-compatible. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Terroir.Core\Terroir.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Terroir.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The templates of `apdlc service script` (design section 5), versioned with the binary. -->
+    <EmbeddedResource Include="ServiceScripts\*.ps1;ServiceScripts\*.sh" LogicalName="Terroir.Cli.ServiceScripts.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Running under the OS service manager (design section 4): Service Control Manager and Event Log, systemd notify and journal. -->
+    <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="11.0.1" />
+  </ItemGroup>
+
+</Project>

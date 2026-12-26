@@ -28,5 +28,5 @@ jobs:
           global-json-file: global.json
       - name: Tests that read documents
         run: >-
-          dotnet test tests/Apdlc.Tests --configuration Release
+          dotnet test tests/Terroir.Tests --configuration Release
           --filter "(FullyQualifiedName~UsageDocTests|FullyQualifiedName~DocTestsJobTests|FullyQualifiedName~SkipHonestyTests|FullyQualifiedName~CiScriptTests|FullyQualifiedName~AffectedTestsScriptTests|FullyQualifiedName~HereStringWriteTests)&Category!=Timing"

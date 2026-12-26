@@ -14,7 +14,7 @@
 # Rules:
 #   - The vectors always run (GuardVectorTests, VectorFileTests): they are the rules' proof.
 #   - A source file adds its test classes (map in cover() below). The dispatcher, ServiceRules, the
-#     service (src/Apdlc.Cli), the Project layer, the shared hook types, the platform and install
+#     service (src/Terroir.Cli), the Project layer, the shared hook types, the platform and install
 #     code, a build file (csproj, props, rsp, global.json, slnx) and any source file the map does not
 #     know print full.
 #   - A test file adds its own class (the file name); a shared test helper prints full.
@@ -59,41 +59,41 @@ add() {
 # The test classes of a source file; returns 1 when the map does not know it.
 cover() {
   case "$1" in
-    src/Apdlc.Core/Rules/RemoteWritesRule.cs | src/Apdlc.Core/Rules/ForgePacks.cs)
+    src/Terroir.Core/Rules/RemoteWritesRule.cs | src/Terroir.Core/Rules/ForgePacks.cs)
       add RemoteWritesVectorTests RefusalAuditTests AnalyzerTimeoutTests PsIndirectionTests HereStringWriteTests ;;
-    src/Apdlc.Core/Rules/AutonomyRule.cs)
+    src/Terroir.Core/Rules/AutonomyRule.cs)
       add AutonomyDryRunReasonTests RefusalAuditTests ;;
-    src/Apdlc.Core/Rules/KillSwitchRule.cs | src/Apdlc.Core/Control/*)
+    src/Terroir.Core/Rules/KillSwitchRule.cs | src/Terroir.Core/Control/*)
       add KillSwitchTests RouteTierTests ;;
-    src/Apdlc.Core/Rules/ProjectAccessRule.cs)
+    src/Terroir.Core/Rules/ProjectAccessRule.cs)
       add ProjectAccessTests ShellNestingTests ;;
-    src/Apdlc.Core/Rules/ProjectScopeRule.cs)
+    src/Terroir.Core/Rules/ProjectScopeRule.cs)
       add ProjectResolverTests ProjectAccessTests ;;
-    src/Apdlc.Core/Rules/SelfProtectionRule.cs | src/Apdlc.Core/Rules/GuardPaths.cs | src/Apdlc.Core/Rules/GitRunConfig.cs)
+    src/Terroir.Core/Rules/SelfProtectionRule.cs | src/Terroir.Core/Rules/GuardPaths.cs | src/Terroir.Core/Rules/GitRunConfig.cs)
       add GuardPathsTests ;;
-    src/Apdlc.Core/Rules/GuardShellTargets.cs)
+    src/Terroir.Core/Rules/GuardShellTargets.cs)
       add WildcardTests GuardPathsTests ;;
-    src/Apdlc.Core/Rules/AppTargets.cs | src/Apdlc.Core/Rules/AppProfile.cs | src/Apdlc.Core/Rules/ToolsRule.cs)
+    src/Terroir.Core/Rules/AppTargets.cs | src/Terroir.Core/Rules/AppProfile.cs | src/Terroir.Core/Rules/ToolsRule.cs)
       add AppTargetsTests ProjectRulesTests ;;
-    src/Apdlc.Core/Shell/Ps*.cs)
+    src/Terroir.Core/Shell/Ps*.cs)
       add PsIndirectionTests HereStringWriteTests AnalyzerTimeoutTests RegexTimeoutTests RemoteWritesVectorTests ;;
-    src/Apdlc.Core/Shell/RemoteWriteAnalyzer.cs | src/Apdlc.Core/Shell/HttpCallAnalysis.cs | src/Apdlc.Core/Shell/PosixProgramLeaves.cs)
+    src/Terroir.Core/Shell/RemoteWriteAnalyzer.cs | src/Terroir.Core/Shell/HttpCallAnalysis.cs | src/Terroir.Core/Shell/PosixProgramLeaves.cs)
       add AnalyzerTimeoutTests HereStringWriteTests ReplaceEachTests RemoteWritesVectorTests ;;
-    src/Apdlc.Core/Shell/GitCallAnalysis.cs | src/Apdlc.Core/Shell/ShellParser.cs | src/Apdlc.Core/Shell/ShellWrites.cs | src/Apdlc.Core/Shell/CommitAnalysis.cs)
+    src/Terroir.Core/Shell/GitCallAnalysis.cs | src/Terroir.Core/Shell/ShellParser.cs | src/Terroir.Core/Shell/ShellWrites.cs | src/Terroir.Core/Shell/CommitAnalysis.cs)
       add JoinContinuationsTests ShellNestingTests RemoteWritesVectorTests GuardPathsTests VectorRuleTests ProjectResolverTests ;;
-    src/Apdlc.Core/Shell/ShellNesting.cs)
+    src/Terroir.Core/Shell/ShellNesting.cs)
       add ShellNestingTests ;;
-    src/Apdlc.Core/Platform/PathMap.cs | src/Apdlc.Core/Platform/NetworkPath.cs)
+    src/Terroir.Core/Platform/PathMap.cs | src/Terroir.Core/Platform/NetworkPath.cs)
       add PathMapTests NetworkPathTests ;;
-    src/Apdlc.Core/Platform/RegexTimeout.cs)
+    src/Terroir.Core/Platform/RegexTimeout.cs)
       add RegexTimeoutTests DoctorTests ;;
-    src/Apdlc.Core/Platform/Deadline.cs)
+    src/Terroir.Core/Platform/Deadline.cs)
       add DispatcherFailClosedTests KillSwitchTests ;;
-    src/Apdlc.Core/Platform/FileLock.cs | src/Apdlc.Core/Hooks/SecretStore.cs)
+    src/Terroir.Core/Platform/FileLock.cs | src/Terroir.Core/Hooks/SecretStore.cs)
       add SecretStoreTests ;;
-    src/Apdlc.Core/Privacy/*)
+    src/Terroir.Core/Privacy/*)
       add PrivateNamesTests PreCommitHookTests ;;
-    src/Apdlc.Core/Shadow/*)
+    src/Terroir.Core/Shadow/*)
       add ShadowComparisonTests DispatcherFailClosedTests ;;
     *) return 1 ;;
   esac
@@ -122,19 +122,19 @@ while IFS= read -r path || [ -n "$path" ]; do
   case "$path" in
     *.csproj | *.props | *.targets | *.rsp | global.json | *.slnx | NuGet.config)
       full_reason="$path is a build file" ;;
-    src/Apdlc.Core/Hooks/Dispatcher.cs | src/Apdlc.Core/Rules/ServiceRules.cs)
+    src/Terroir.Core/Hooks/Dispatcher.cs | src/Terroir.Core/Rules/ServiceRules.cs)
       full_reason="$path decides every verdict" ;;
-    src/Apdlc.Cli/* | src/Apdlc.Core/Projects/* | src/Apdlc.Core/Rules/ProjectRules.cs)
+    src/Terroir.Cli/* | src/Terroir.Core/Projects/* | src/Terroir.Core/Rules/ProjectRules.cs)
       full_reason="$path is the service or the Project layer" ;;
     src/*.cs)
       cover "$path" || full_reason="$path has no known test class" ;;
     src/*)
       full_reason="$path is a source file of a kind the map does not know" ;;
     tests/vectors/* | tests/expected-skips/*) ;; # the vectors always run
-    tests/Apdlc.Tests/*/*) full_reason="$path is a test fixture" ;;
-    tests/Apdlc.Tests/FakeHost.cs | tests/Apdlc.Tests/HostFixture.cs | tests/Apdlc.Tests/Timing.cs | tests/Apdlc.Tests/ConditionalFacts.cs)
+    tests/Terroir.Tests/*/*) full_reason="$path is a test fixture" ;;
+    tests/Terroir.Tests/FakeHost.cs | tests/Terroir.Tests/HostFixture.cs | tests/Terroir.Tests/Timing.cs | tests/Terroir.Tests/ConditionalFacts.cs)
       full_reason="$path is a helper shared by the tests" ;;
-    tests/Apdlc.Tests/*.cs)
+    tests/Terroir.Tests/*.cs)
       name=${path##*/}
       add "${name%.cs}" ;;
     .github/scripts/* | .github/workflows/*)

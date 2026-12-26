@@ -1,6 +1,6 @@
 ---
 name: mutation-tester
-description: Checks that the test vectors really prove a policy rule. Given a change to a rule (a diff base, or files in src/Apdlc.Core/Rules or src/Apdlc.Core/Shell), it breaks only the changed lines in plausible ways one at a time, runs the affected tests, restores the file byte for byte, and reports which mutations no vector caught. Use once per pull request that changes a rule, before shipping it.
+description: Checks that the test vectors really prove a policy rule. Given a change to a rule (a diff base, or files in src/Terroir.Core/Rules or src/Terroir.Core/Shell), it breaks only the changed lines in plausible ways one at a time, runs the affected tests, restores the file byte for byte, and reports which mutations no vector caught. Use once per pull request that changes a rule, before shipping it.
 tools: Read, Grep, Glob, Edit, Bash
 ---
 

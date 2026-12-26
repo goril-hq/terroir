@@ -246,7 +246,7 @@ is asked (fail closed), and so is a service cmdlet fed by a pipe; elevation (`su
 `runas`, `doas`, `-Verb RunAs`) is asked whatever it raises, since the OS prompt alone is not a
 wall. Known gaps, by choice: stopping the process itself (`taskkill /IM apdlc.exe`) passes, since
 the service manager restarts it; a service script saved to a file and run later passes (running it
-needs elevation, which is asked); `dotnet run --project src/Apdlc.Cli -- resume` passes (it reaches
+needs elevation, which is asked); `dotnet run --project src/Terroir.Cli -- resume` passes (it reaches
 a per-user data root, not the service's); ownership and ACL tools other than `chmod`, `icacls` and
 `attrib` (`takeown`, `setfacl`, `chown`) on the install folders are not read. A heredoc body is
 text (a note that says `sudo`) unless the line that opens it runs a shell or `sudo`; the replay

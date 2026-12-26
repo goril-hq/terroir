@@ -83,7 +83,7 @@ design, and record a new decision in the decision log rather than editing an acc
   what it is for, what it waits on and the ship order (read-only); `/release-gate` replays the
   first Project's real calls through the released version and the new code
   (`tools/replay/gate.mjs`), before every release and before a pull request that changes shell
-  reading (`src/Apdlc.Core/Shell/`) merges. Its scratch data holds Project text: outside the
+  reading (`src/Terroir.Core/Shell/`) merges. Its scratch data holds Project text: outside the
   repository, deleted after the gate.
 - **Agents**: `mutation-tester` (do the vectors catch a broken rule?) and
   `design-conformance-reviewer` (does a change contradict an ADR or make a document stale?).
@@ -92,6 +92,6 @@ design, and record a new decision in the decision log rather than editing an acc
 
 ## Layout
 
-`src/Apdlc.Core` (rules, dispatcher, shell parsing, Project layer), `src/Apdlc.Cli` (the `apdlc`
+`src/Terroir.Core` (rules, dispatcher, shell parsing, Project layer), `src/Terroir.Cli` (the `apdlc`
 program and service), `tests/` (xunit and JSON vectors), `templates/.agentic/` (per-Project
 configuration), `.github/` (CI, release, Dependabot), `docs/` (design and decisions).

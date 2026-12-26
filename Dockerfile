@@ -18,7 +18,7 @@ RUN case "${TARGETARCH:-amd64}" in \
         arm64) rid=linux-arm64 ;; \
         *) echo "unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
     esac \
-    && dotnet publish src/Apdlc.Cli -c Release -r "$rid" -o /out --disable-build-servers
+    && dotnet publish src/Terroir.Cli -c Release -r "$rid" -o /out --disable-build-servers
 
 FROM mcr.microsoft.com/dotnet/runtime-deps:11.0@sha256:68290ec568683f4ad342146591b11bf24204367e47b06cd3dfc5b0f046323613
 COPY --from=build /out/apdlc /usr/local/bin/apdlc

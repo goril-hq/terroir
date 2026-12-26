@@ -49,9 +49,9 @@ jobs:
       # here (the runner is an administrator) and run on the development PC (decision log 2026-12-16).
       - name: Skipped tests are the expected ones
         if: (success() || failure()) # the TRX exists after a failed Tests step too
-        run: bash .github/scripts/expected-skips.sh tests/Apdlc.Tests/TestResults/results.trx tests/expected-skips/${{ matrix.rid }}.txt
+        run: bash .github/scripts/expected-skips.sh tests/Terroir.Tests/TestResults/results.trx tests/expected-skips/${{ matrix.rid }}.txt
       - name: Native AOT publish
-        run: dotnet publish src/Apdlc.Cli -c Release -r ${{ matrix.rid }} -o out/apdlc
+        run: dotnet publish src/Terroir.Cli -c Release -r ${{ matrix.rid }} -o out/apdlc
       - name: Smoke test of the native binary
         run: |
           ./out/apdlc/apdlc version
@@ -119,7 +119,7 @@ jobs:
           global-json-file: global.json
       - name: Native AOT publish, SHA256SUMS and the scripts
         run: |
-          dotnet publish src/Apdlc.Cli -c Release -r ${{ matrix.rid }} -o out/apdlc
+          dotnet publish src/Terroir.Cli -c Release -r ${{ matrix.rid }} -o out/apdlc
           mkdir -p dist
           cp "out/apdlc/apdlc${{ matrix.ext }}" "dist/$BIN"
           (cd dist && sha256sum "$BIN" > SHA256SUMS)
@@ -194,8 +194,8 @@ jobs:
       - name: Root-only tests (Linux)
         if: runner.os == 'Linux'
         run: |
-          dotnet build tests/Apdlc.Tests --configuration Release
-          sudo env "PATH=$PATH" "DOTNET_ROOT=${DOTNET_ROOT:-}" dotnet test tests/Apdlc.Tests --configuration Release --no-build --filter "Category=Root" | tee root-tests.txt
+          dotnet build tests/Terroir.Tests --configuration Release
+          sudo env "PATH=$PATH" "DOTNET_ROOT=${DOTNET_ROOT:-}" dotnet test tests/Terroir.Tests --configuration Release --no-build --filter "Category=Root" | tee root-tests.txt
           grep -Eq 'Passed: +[1-9]' root-tests.txt
           grep -Eq 'Skipped: +0' root-tests.txt
 

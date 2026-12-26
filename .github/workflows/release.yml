@@ -168,7 +168,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Native AOT publish
-        run: dotnet publish src/Apdlc.Cli -c Release -r ${{ matrix.rid }} -o out
+        run: dotnet publish src/Terroir.Cli -c Release -r ${{ matrix.rid }} -o out
       - name: Smoke test
         if: matrix.run
         run: ./out/apdlc version
@@ -205,7 +205,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Native AOT publish
-        run: dotnet publish src/Apdlc.Cli -c Release -r ${{ matrix.rid }} -o out
+        run: dotnet publish src/Terroir.Cli -c Release -r ${{ matrix.rid }} -o out
       - name: Smoke test
         if: matrix.run
         run: ./out/apdlc version
