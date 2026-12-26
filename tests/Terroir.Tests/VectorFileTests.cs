@@ -46,7 +46,7 @@ public class VectorFileTests
         ["core/secret-leak.json"] = 31,
         ["core/secret-write.json"] = 10,
         ["core/self-protection.json"] = 74,
-        ["core/self-protection-service.json"] = 280,
+        ["core/self-protection-service.json"] = 283,
         ["core/shell-writes.json"] = 51,
         ["core/spliced-programs.json"] = 22,
         ["core/tools.json"] = 111,

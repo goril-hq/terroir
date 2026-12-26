@@ -186,7 +186,7 @@ public sealed class KillSwitchTests : IDisposable
     // Known false denies, pinned as they are (docs/known-gaps.md, follow-ups): a folder whose path ends
     // in the product's name, given to git before restore, reads as the program run. An exclusion for
     // git's folder options let command substitutions through (rename Task 1, re-review), so it was
-    // removed; the rename (v0.4.0) reads the folder safely and flips this theory on purpose.
+    // removed. Still open: the fix is planned as its own rule slice and flips this theory on purpose.
     [Theory]
     [InlineData("Bash", "git -C D:/x/terroir restore --staged f")]
     [InlineData("Bash", "git -C \"D:/x/terroir\" restore --staged f")]

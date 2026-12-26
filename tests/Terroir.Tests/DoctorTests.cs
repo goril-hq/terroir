@@ -257,8 +257,8 @@ public sealed class DoctorTests : IAsyncLifetime
         var (code, output) = Doctor(host);
 
         Assert.Equal(Program.Found, code);
-        Assert.Contains("ERROR a registered Project has no project.id: kill and revoke cannot name it", output);
-        Assert.Contains("ERROR a registered Project's project.json cannot be read: kill and revoke cannot name it", output);
+        Assert.Contains("ERROR a registered Project has no project.id: kill and revoke cannot name it (registered Project 1 of 3,", output);
+        Assert.Contains("ERROR a registered Project's project.json cannot be read: kill and revoke cannot name it (registered Project 3 of 3,", output);
         Assert.DoesNotContain(_dir.Path + Path.DirectorySeparatorChar + "example", output);
         Assert.Equal(2, output.Split('\n').Count(l => l.StartsWith("projects", StringComparison.Ordinal)));
     }
@@ -274,7 +274,7 @@ public sealed class DoctorTests : IAsyncLifetime
         var locator = new Terroir.Core.Projects.ProjectLocator(paths);
         var parentRoot = Path.GetDirectoryName(Path.GetDirectoryName(parent))!;
 
-        Assert.Equal(["ERROR a registered Project has no project.id: kill and revoke cannot name it"], Terroir.Cli.Doctor.ProjectFindings([nested], paths));
+        Assert.Equal(["ERROR a registered Project has no project.id: kill and revoke cannot name it (registered Project 1 of 1, in the order of projects in service.json; an elevated doctor names it)"], Terroir.Cli.Doctor.ProjectFindings([nested], paths));
         Assert.Empty(Terroir.Cli.Doctor.ProjectFindings([parentRoot], paths));
     }
 
@@ -300,7 +300,7 @@ public sealed class DoctorTests : IAsyncLifetime
     {
         var findings = Terroir.Cli.Doctor.ConfigurationFindings([new("one", null, "{ \"restricted_actions\": [\"push\", \"pushes\"] }")]);
 
-        Assert.Equal(["ERROR restricted_actions: unknown name \"pushes\""], findings);
+        Assert.Equal(["ERROR restricted_actions: unknown name \"pushes\" (registered Project 1 of 1, in the order of projects in service.json; an elevated doctor names it)"], findings);
         Assert.StartsWith("ERROR restricted_actions: client.json cannot be read",
             Assert.Single(Terroir.Cli.Doctor.ConfigurationFindings([new("one", "{ not json", null)])));
     }
@@ -338,6 +338,30 @@ public sealed class DoctorTests : IAsyncLifetime
         Assert.Contains("projects   ERROR the client.json copies of one client differ (2 Projects)", output);
         Assert.Contains("projects   WARN restricted_actions: ", output);
         Assert.DoesNotContain(Path.Combine(_dir.Path, "one"), output);
+    }
+
+    // The upgrade guide sends the user to the file to fix: each line says which Project it is about, by
+    // its place in the list, and by its path only when elevated (a session may run doctor).
+    [Fact]
+    public void Each_finding_says_which_Project_it_is_about()
+    {
+        _dir.Write("one/.agentic/project.json", "{ \"project\": { \"id\": \"one\" } }");
+        _dir.Write("two/.agentic/project.json", "{ \"project\": { \"id\": \"two\" } }");
+        _dir.Write("two/.agentic/autonomy-policy.json", "{ \"restricted_actions\": [\"pushes\", \"message\"] }");
+        _dir.Write("two/.agentic/client.json", "{ not json");
+        var two = Path.Combine(_dir.Path, "two");
+        var config = _dir.Write("config/service.json", $"{{ \"projects\": [{Json(Path.Combine(_dir.Path, "one"))}, {Json(two)}] }}");
+        var host = Host(extra: new() { [Program.ServiceConfigVariable] = config, ["TERROIR_SOCKET"] = Path.Combine(_socketDir, "none.sock") });
+        static List<string> Lines(string output) => output.Split('\n').Where(l => l.StartsWith("projects", StringComparison.Ordinal)).Select(l => l.TrimEnd('\r')).ToList();
+
+        var (_, output) = Doctor(host);
+        var (_, elevated) = Doctor(host, new FakeDoctorProbes { Elevated = true });
+
+        Assert.Equal(3, Lines(output).Count);
+        Assert.All(Lines(output), l => Assert.EndsWith(" (registered Project 2 of 2, in the order of projects in service.json; an elevated doctor names it)", l));
+        Assert.DoesNotContain(two, output);
+        Assert.Equal(3, Lines(elevated).Count);
+        Assert.All(Lines(elevated), l => Assert.EndsWith($" ({two})", l));
     }
 
     private static string Json(string path) => System.Text.Json.JsonSerializer.Serialize(path);
@@ -596,7 +620,8 @@ public sealed class DoctorTests : IAsyncLifetime
         var removal = System.Text.RegularExpressions.Regex.Match(output.ToString(), @"claude plugin marketplace remove (\S+)");
         Assert.True(removal.Success, "the hint names no marketplace removal");
         Assert.Equal(name, removal.Groups[1].Value);
-        Assert.Contains("claude plugin uninstall terroir-core,", output.ToString());
+        // Without a scope, Claude Code looks in the user's only and fails for a Project's install.
+        Assert.Contains("claude plugin uninstall terroir-core --scope project in each Project,", output.ToString());
     }
 
     // The old plugin's hook finds no service once terroir replaced it, and blocks every call.
@@ -621,7 +646,8 @@ public sealed class DoctorTests : IAsyncLifetime
         var root = Path.Combine(_dir.Path, "project");
         Assert.DoesNotContain(root, output);
         var (_, elevated) = Doctor(PluginHost(), new FakeDoctorProbes { Elevated = true });
-        Assert.Equal(scope != "user", elevated.Contains(root, StringComparison.Ordinal));
+        var named = Assert.Single(elevated.Split('\n'), l => l.StartsWith("plugin", StringComparison.Ordinal));
+        Assert.Equal(scope != "user", named.Contains(root, StringComparison.Ordinal));
 
         Assert.Equal(content, File.ReadAllText(settings));
     }

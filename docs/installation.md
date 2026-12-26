@@ -229,8 +229,10 @@ The hooks come from the core plugin, served by this repository as the local mark
 Once per machine, from a clone of the repository:
 
 ```
-claude plugin marketplace add .
+claude plugin marketplace add ./
 ```
+
+Keep the clone where it is: Claude Code reads the plugin from that folder each time.
 
 Then, from each Project root:
 
@@ -277,16 +279,20 @@ to what decides it.
 The data of a container install can come along. Do steps 1 to 3 in one sitting: between the first
 and the last, the hooks fail closed.
 
+From a container of before v0.4.0 (named `apdlc`), first close every Claude Code session until step 3 is
+done, and remove the `APDLC_*` variables (step 2 of "Move from apdlc to terroir" below): `terroir` refuses to
+run while one is set.
+
 1. Stop the container: `docker compose down` in the repository folder. Until the service runs,
-   the hooks fail closed. Stop a container from before v0.4.0 (named `apdlc`) before you update the
-   repository folder: the new `compose.yaml` no longer knows it.
+   the hooks fail closed. Stop a container from before v0.4.0 before you update the repository folder:
+   the new `compose.yaml` no longer knows it.
 2. Install the service with `-Import <container data root>` (`--import` on Linux and macOS): the
    folder `.env` names as `TERROIR_DATA_HOST` (`APDLC_DATA_HOST` before v0.4.0).
-3. Grant each Project, update the plugin (pull the repository, then
-   `claude plugin marketplace update terroir`; replace an `apdlc-core` plugin as in "Move from apdlc
-   to terroir" below), and run `terroir doctor`. A Project that calls the service with hand-written `curl`
-   hooks in its `.claude/settings.json` gets the plugin instead (`claude plugin install
-   terroir-core@terroir --scope project`, then remove those hooks).
+3. Grant each Project, bring the plugin up to date, and run `terroir doctor`. For `terroir-core`: pull the
+   repository, then `claude plugin marketplace update terroir`. An `apdlc-core` plugin is replaced:
+   follow step 4 of "Move from apdlc to terroir" below, which says when to update the repository folder.
+   A Project that calls the service with hand-written `curl` hooks in its `.claude/settings.json` gets the
+   plugin instead (`claude plugin install terroir-core@terroir --scope project`, then remove those hooks).
 4. Register each secret again with `terroir secret set NAME` (elevated), and check the kill switch
    with `terroir control` (elevated): the import copies neither the secret store nor a kill that was
    recorded beside `control.json` while another program held that file.
@@ -305,52 +311,81 @@ container has its own steps, at the end of this section.
 
 **Before you start:**
 
-- Check the Projects with the new binary (step 1 below), before anything changes. From v0.4.0 on, a
-  `restricted_actions` name outside the vocabulary, or an `autonomy-policy.json` or `client.json` that
-  cannot be read, refuses every changing call in that Project. No `apdlc` version released reports
-  it; the `doctor` of the new binary does, when it reads the old service's list of Projects. On
-  Windows, in the download folder:
-
-  ```
-  $env:TERROIR_SERVICE_CONFIG = "$env:ProgramData\apdlc\config\service.json"
-  .\terroir-<version>-win-x64.exe doctor
-  Remove-Item Env:TERROIR_SERVICE_CONFIG
-  ```
-
-  On Linux: `TERROIR_SERVICE_CONFIG=/etc/apdlc/service.json ./terroir-<version>-linux-<arch> doctor`
-  (on macOS the file is `/Library/Application Support/apdlc/config/service.json`). Read the `projects`
-  lines only, and fix what they call an ERROR (the names are in
-  `templates/.agentic/autonomy-policy.json`). The other errors are expected: `terroir` is not
-  installed yet.
-- Every user removes the variables named `APDLC_*` from their own shell profile and from the `env` of
-  their Claude Code settings, then signs out and in again: programs that are open keep what was set.
-  The script refuses when it finds one, and names it without its value, but it cannot see every
-  place a user sets variables. On Linux and macOS it only warns about Claude Code settings that name
-  one, as it cannot tell their `env` from a permission rule.
+- **Do not update, move or delete the clone that your `apdlc` marketplace points at** before step 4 tells
+  you to (`claude plugin marketplace list` shows its folder). Claude Code reads the old plugin from that
+  folder each time. Once the folder holds this version, the old hook is gone: sessions run with no guard,
+  and nothing says so.
 - With a custom `socket` in `service.json`, make sure its folder is not one of `apdlc`'s, which go
-  away, and that the new service account may create a file there. The script keeps the socket, and
-  each user who had `APDLC_SOCKET` sets `TERROIR_SOCKET` to the same path instead.
-- Close the Claude Code sessions, and have the new plugin at hand (step 3 below).
+  away, and that the new service account may create a file there. The script keeps the socket.
+- Run every `claude` command below in a terminal of your own, not in a Claude Code session.
 
-**1. Download, check, print the script.** The `terroir` binary and its `SHA256SUMS` go into one folder;
-check them as for an install (step 1 above). Save the script and read it. On Windows:
+**1. Download, check the binary, check the Projects.** Put the `terroir` binary and its `SHA256SUMS` into
+one folder. You run the binary before any script has checked it, so compare its hash yourself. On
+Windows, in that folder, the two values must be the same:
+
+```
+(Get-FileHash .\terroir-<version>-win-x64.exe).Hash
+Select-String win-x64 .\SHA256SUMS
+```
+
+On Linux: `sha256sum --check --ignore-missing SHA256SUMS`, then `chmod +x` on the binary. On macOS:
+`shasum -a 256 --check --ignore-missing SHA256SUMS`, then `chmod +x`.
+
+Then check the Projects, before anything changes. From v0.4.0 on, a `restricted_actions` name outside the
+vocabulary, or an `autonomy-policy.json` or `client.json` that cannot be read, refuses every changing
+call in that Project. No released `apdlc` version reports it. The `doctor` of the new binary does, when it
+reads the old service's list of Projects. It refuses to run while a variable `APDLC_*` is set, so the first
+line clears them, for this window only. On Windows, in a PowerShell window that you close afterwards:
+
+```
+Get-ChildItem Env:APDLC_* | Remove-Item
+$env:TERROIR_SERVICE_CONFIG = "$env:ProgramData\apdlc\config\service.json"
+.\terroir-<version>-win-x64.exe doctor
+Remove-Item Env:TERROIR_SERVICE_CONFIG
+```
+
+On Linux: `TERROIR_SERVICE_CONFIG=/etc/apdlc/service.json ./terroir-<version>-linux-<arch> doctor` (on macOS
+the file is `/Library/Application Support/apdlc/config/service.json`). If it names a variable `APDLC_*`, put
+`env -u <that variable>` in front of the line, once for each one.
+
+Read the `projects` lines only. The other errors are expected: `terroir` is not installed yet. A line about
+one Project ends with its place in the `projects` list of that `service.json` (an elevated `doctor` prints
+its folder instead). Fix each ERROR in the Project's `.agentic/` folder, and run `doctor` again until
+none is left. The names allowed are in `templates/.agentic/autonomy-policy.json` of the new version: read it
+on the repository's page, since your clone must stay as it is for now. If the line says `not checked`, run
+`doctor` elevated.
+
+**2. Remove the `APDLC_*` variables for good.** Every user removes them from their own shell profile, from
+their user variables and from the `env` of their Claude Code settings; an administrator removes the
+machine ones. Then sign out and in again: programs that are open keep what was set. The migrate script
+refuses when it finds one, and names it without its value, but it cannot see every place a user sets
+variables. On Linux and macOS it only warns about Claude Code settings that name one, as it cannot tell
+their `env` from a permission rule.
+
+Whoever had `APDLC_SOCKET` sets `TERROIR_SOCKET` to the same path instead. Their sessions are blocked from here
+until step 4 is done: the old hook now calls the default socket, where nothing answers.
+
+**3. Close every Claude Code session, then migrate.** Leave them closed until the end of step 4: an open
+session keeps the old hook. Save the script and read it. On Windows:
 
 ```
 .\terroir-<version>-win-x64.exe service script migrate > terroir-migrate.ps1
 ```
 
-On Linux and macOS, after `chmod +x` on the binary:
+On Linux and macOS:
 
 ```
 ./terroir-<version>-<os>-<arch> service script migrate > terroir-migrate.sh
 ```
 
-**2. Run it elevated.** The script checks the sums again. On Windows, from an elevated PowerShell in
-that folder:
+Then run it elevated. It checks the sums again. On Windows, from an elevated PowerShell in that folder:
 
 ```
 .\terroir-migrate.ps1 -Binary .\terroir-<version>-win-x64.exe -Sums .\SHA256SUMS
 ```
+
+If the execution policy refuses a saved script:
+`powershell -ExecutionPolicy Bypass -File .\terroir-migrate.ps1 -Binary ... -Sums ...`.
 
 On Linux and macOS:
 
@@ -361,34 +396,56 @@ sudo sh terroir-migrate.sh --binary <file> --sums <SHA256SUMS>
 The macOS script has not been run on a real machine yet, only its functions in tests. Take a backup
 first there.
 
-**3. Replace the plugin right away.** The hook of the `apdlc-core` plugin still calls the old service,
-and blocks every call until `terroir-core` takes its place. From each Project root:
+**4. Replace the plugin right away.** Until you do, the hook of `apdlc-core` finds no service and blocks
+every call. **Between the uninstall and the install below, no hook guards the Project:** open no session
+before the last command of this step says so.
+
+From each Project root:
 
 ```
 claude plugin uninstall apdlc-core --scope project
 ```
 
-Then update your clone of the repository and, from the clone:
+If it answers that the plugin is not installed in that scope, it was installed at another one (`local` or
+`user`). `doctor` names the scope for each settings file that still enables `apdlc-core`: use it here and in
+the install below. Run it from the download folder, as in step 1 but without the variable.
+
+Then once, from anywhere:
 
 ```
 claude plugin marketplace remove apdlc
-claude plugin marketplace add .
 ```
+
+Only now update your clone of the repository to this version. Then, from the clone:
+
+```
+claude plugin marketplace add ./
+```
+
+The order matters. While the folder is still registered as `apdlc`, the `add` answers that it is already on
+disk and adds nothing. The `./` is needed too: Claude Code refuses a plain `.`.
 
 Then, from each Project root again:
 
 ```
 claude plugin install terroir-core@terroir --scope project
+claude plugin list
 ```
 
-**4. Open the other folders again.** A folder that you opened with the `read` script (scratchpads,
+Open sessions in a Project again once the list shows `terroir-core@terroir` enabled there.
+
+**5. Open the other folders again.** A folder that you opened with the `read` script (scratchpads,
 side-session notes) is recorded nowhere, so the migration cannot carry it over. Run the `read` script
 of `terroir` on each one (`terroir service script read`). Do the same for a folder that the migration
-warned it could not give access to.
+warned it could not give access to. On Windows, a terminal knows the command `terroir` once you have
+signed in again; until then, call the downloaded binary by its path.
 
-**5. Check it.** Run `terroir doctor` twice, elevated and not elevated. The secret store comes along
-with the data. A secret that was only a User-scope environment variable is watched no more: register
-it with `terroir secret set NAME` (elevated).
+**6. Register the secrets that were only variables.** The secret store comes along with the data. A secret
+that was only a User-scope environment variable is watched no more: register it with
+`terroir secret set NAME` (elevated).
+
+**7. Check it.** Run `terroir doctor` twice, elevated and not elevated. It also names an `apdlc-core` plugin
+that is still enabled somewhere.
 
 **What it refuses.** It checks everything it can before the stop, and a refusal there changes nothing:
 
@@ -419,14 +476,21 @@ recorded is kept in the same way as `terroir.rolled-back-<stamp>`.
 
 **A container install** has no script. In your clone of the repository:
 
-1. Stop the old container with `docker compose down`, before you update the clone: the new
-   `compose.yaml` no longer knows it. The hooks fail closed until the new one runs.
-2. Update the clone, and rename the variables of `.env`: `APDLC_<X>` becomes `TERROIR_<X>`, with the
+1. Close every Claude Code session, and leave them closed until the last step: from step 3 on, no hook
+   guards the Projects.
+2. Stop the old container with `docker compose down`, before you update the clone: the new
+   `compose.yaml` no longer knows it.
+3. Uninstall the old plugin from each Project and remove the marketplace `apdlc`: the first two commands
+   of "Replace the plugin right away" above.
+4. Update the clone, and rename the variables of `.env`: `APDLC_<X>` becomes `TERROIR_<X>`, with the
    same value (`.env.example` lists them). The data folder may stay where it is: only the name of the
    variable that points at it changes, `TERROIR_DATA_HOST`.
-3. Rename or remove the `APDLC_*` variables in the `env` of Claude Code's settings too.
-4. `docker compose up -d --build`, then `docker compose exec terroir terroir doctor`.
-5. Replace the plugin, as in "Replace the plugin right away" above.
+5. Check the `restricted_actions` of each Project yourself against
+   `templates/.agentic/autonomy-policy.json`: `doctor` reads the Projects of a service install only.
+6. Rename or remove the `APDLC_*` variables everywhere else, as in step 2 above, the `env` of Claude Code's
+   settings included.
+7. `docker compose up -d --build`, then `docker compose exec terroir terroir doctor`.
+8. Add the marketplace and install the new plugin: the rest of "Replace the plugin right away" above.
 
 ## Upgrade
 
@@ -468,8 +532,8 @@ twice returns to where you started.
 
 `terroir uninstall-hint` prints the steps for the install present. For the service:
 
-1. Turn the plugin off: `claude plugin uninstall terroir-core`, then
-   `claude plugin marketplace remove terroir`.
+1. Turn the plugin off: `claude plugin uninstall terroir-core --scope project` from each Project root (or
+   the scope it was installed at), then once `claude plugin marketplace remove terroir`.
 2. Take a backup if you may want the data (elevated: `terroir backup --to <folder>`).
 3. Print and run the uninstall script:
 

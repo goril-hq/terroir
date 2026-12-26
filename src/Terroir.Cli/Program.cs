@@ -1190,7 +1190,7 @@ public static class Program
         {
             var windows = host.Os == HostOs.Windows;
             output.WriteLine("To remove the terroir service from this machine:");
-            output.WriteLine("  1. Unregister the plugin in Claude Code: claude plugin uninstall terroir-core, then claude plugin marketplace remove terroir");
+            output.WriteLine("  1. Unregister the plugin in Claude Code: claude plugin uninstall terroir-core --scope project in each Project, then once claude plugin marketplace remove terroir");
             output.WriteLine(windows
                 ? "  2. Save the uninstall script: terroir service script uninstall > terroir-uninstall.ps1"
                 : "  2. Save the uninstall script: terroir service script uninstall > terroir-uninstall.sh");
@@ -1202,7 +1202,7 @@ public static class Program
         }
 
         output.WriteLine("To remove terroir from this machine, on the host:");
-        output.WriteLine("  1. Unregister the plugin in Claude Code: claude plugin uninstall terroir-core, then claude plugin marketplace remove terroir");
+        output.WriteLine("  1. Unregister the plugin in Claude Code: claude plugin uninstall terroir-core --scope project in each Project, then once claude plugin marketplace remove terroir");
         output.WriteLine("  2. Stop and remove the container: docker compose down (in the folder of the terroir repository)");
         output.WriteLine($"  3. Optionally remove the image: docker image rm terroir/terroir:{ProductInfo.Version}");
         output.WriteLine("  4. Your data stays in the data root on the host; delete it only if you no longer need it (take a backup first: terroir backup --to <dir>)");

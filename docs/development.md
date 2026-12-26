@@ -221,6 +221,10 @@ and defer hosted checks and publishing. Avoid attaching a persistent runner to a
     median-of-five budgets, deadlines), alone, with test collections run one at a time and a runner
     of their own, so a loaded machine does not fail them. Thresholds are unchanged. A run that ran
     none fails. Its check names are `timing (windows-latest)` and `timing (ubuntu-latest)`.
+  - **service-install** on Windows and Linux: the printed service scripts run elevated on a fresh
+    runner (install, grant, revoke, upgrade, roll back, uninstall), with hook calls over the socket.
+    Then it downloads the published v0.3.1 `apdlc`, installs it and migrates it to `terroir`, failures
+    and interrupted runs included.
   - **image**: the amd64 image built and smoke-tested. The arm64 image runs on demand (Actions, run
     workflow, arm64), since emulation is slow.
 

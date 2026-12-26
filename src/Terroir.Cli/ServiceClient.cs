@@ -131,8 +131,9 @@ public sealed class ServiceClient : IDisposable
     internal static ServiceClient Socket(string path) => new(path, ServiceSettings.DefaultPort, false);
 
     /// <summary>
-    /// The service's config file: TERROIR_SERVICE_CONFIG when set (tests and CI only; an installed
-    /// service never sets it), else the layout's. Null when the layout cannot be told (Windows
+    /// The service's config file: TERROIR_SERVICE_CONFIG when set (tests, CI, and the guide's
+    /// check of an apdlc service's Projects before its migration; an installed service never sets it),
+    /// else the layout's. Null when the layout cannot be told (Windows
     /// without ProgramData).
     /// </summary>
     public static string? ConfigFile(IHostEnvironment host) =>
@@ -163,8 +164,7 @@ public sealed class ServiceClient : IDisposable
     /// <summary>
     /// The service's data root: the layout's. The caller's TERROIR_DATA belongs to the user's
     /// environment, not the service's, so it is ignored and named in <c>Note</c> when it differs.
-    /// Only with TERROIR_SERVICE_CONFIG (tests and CI, where the service is started with the same
-    /// variables) does TERROIR_DATA stand for the service's data root.
+    /// Only with TERROIR_SERVICE_CONFIG (tests and CI start the service with the same variables) does TERROIR_DATA stand for the service's data root.
     /// </summary>
     public static (string Root, string? Note) ServiceDataRoot(IHostEnvironment host)
     {

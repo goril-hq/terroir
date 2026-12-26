@@ -2219,8 +2219,11 @@ function Complete-Migration {
     }
 
     Write-Host 'terroir: next, in Claude Code: until the plugin is replaced, the hooks of apdlc-core find no service and block every call'
-    Write-Host 'terroir:   claude plugin uninstall apdlc-core, then claude plugin marketplace remove apdlc'
-    Write-Host 'terroir:   claude plugin marketplace add <clone of the repository>, then in each Project claude plugin install terroir-core@terroir --scope project'
+    Write-Host 'terroir:   in each Project: claude plugin uninstall apdlc-core --scope project'
+    Write-Host 'terroir:   once: claude plugin marketplace remove apdlc, then update your clone of the repository and, in it, claude plugin marketplace add ./'
+    Write-Host 'terroir:   in each Project: claude plugin install terroir-core@terroir --scope project'
+    Write-Host 'terroir:   between uninstall and install no hook guards a Project: open no session there before claude plugin list shows terroir-core enabled'
+    Write-Host 'terroir:   terroir doctor names a plugin apdlc-core installed at another scope (user, local)'
     Write-Host 'terroir: a folder opened with the read script (scratchpads, notes) is recorded nowhere: run the read script of terroir on it again'
 }
 

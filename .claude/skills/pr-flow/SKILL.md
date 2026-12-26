@@ -51,5 +51,8 @@ accept. Run these commands in the Bash tool.
    not retry, do not go around it (no API call, no connector tool), and say what is ready: give the
    pull request's link and the CI result, ask the user to merge it (browser, Rider or their own
    terminal), and go on with step 9 once they say it is merged.
-9. **Clean up**: `git switch main`, `git pull --ff-only`, `git branch -D <branch>` (the remote
-   branch is deleted on merge). Report the PR link and the merge commit.
+9. **Clean up.** Until this machine is migrated to v0.4.0, look at `claude plugin marketplace list` first:
+   if `apdlc` points at this clone, stop here and say so, as a pull would turn the guard off without a
+   word (`docs/installation.md`, "Move from apdlc to terroir"). Else `git switch main`,
+   `git pull --ff-only`, `git branch -D <branch>` (the remote branch is deleted on merge). Report the PR
+   link and the merge commit.

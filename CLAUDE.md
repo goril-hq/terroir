@@ -42,7 +42,8 @@ design, and record a new decision in the decision log rather than editing an acc
   comparison runs (roadmap, I1) a rebuild would mix two versions in the measurement. The same
   holds for the native service: do not stop, restart or replace it without asking. Until the user's
   machine is migrated to v0.4.0, the running service and container are named `apdlc`: the same rule
-  protects them.
+  protects them. Until the clone's `.env` has the `TERROIR_*` names, the name check above fails closed: it
+  runs nothing and names a variable that is missing.
   One-off `docker compose run --rm --no-deps` for a check is fine. Stop every process a check
   started (`dotnet build-server shutdown` after builds).
 - **Worktrees** made by hand live in the user's temp folder, `%TEMP%\wt\<repo>\<name>`, never

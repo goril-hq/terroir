@@ -288,6 +288,10 @@ As built (I1, 2026-11-28):
     Write of a configuration file), by `core.remote-writes`; a shell write of an `[alias]` section
     is asked.
 
+  Writes in the data root are refused, not asked. So are writes in a data root that a migration or its
+  undo set aside next to it (`apdlc.migrated-<stamp>`, `terroir.rolled-back-<stamp>`): it holds an audit
+  too.
+
   A path is judged as written and as spelled: separators, case, `.` and `..`, NTFS stream
   suffixes (`::$DATA`), trailing dots and spaces, the profile's spellings, and 8.3 short names
   (expanded by the file system; one that cannot be expanded is read as each guard name it could

@@ -1408,8 +1408,11 @@ complete_migration() {
     say "its data root was renamed by an earlier run: ${cp_before:-not found}"
   fi
   say "next, in Claude Code: until the plugin is replaced, the hooks of apdlc-core find no service and block every call"
-  say "  claude plugin uninstall apdlc-core, then claude plugin marketplace remove apdlc"
-  say "  claude plugin marketplace add <clone of the repository>, then in each Project claude plugin install terroir-core@terroir --scope project"
+  say "  in each Project: claude plugin uninstall apdlc-core --scope project"
+  say "  once: claude plugin marketplace remove apdlc, then update your clone of the repository and, in it, claude plugin marketplace add ./"
+  say "  in each Project: claude plugin install terroir-core@terroir --scope project"
+  say "  between uninstall and install no hook guards a Project: open no session there before claude plugin list shows terroir-core enabled"
+  say "  terroir doctor names a plugin apdlc-core installed at another scope (user, local)"
   say "a folder opened with the read script (scratchpads, notes) is recorded nowhere: run the read script of terroir on it again"
 }
 

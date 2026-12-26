@@ -1193,5 +1193,9 @@ pass there.
 - **Removed:** 145 vectors naming `apdlc` whose `terroir` twin, same input and same verdict, stays. A
   name that says "twin of" or an entry above may cite a removed id; ids are never used again.
 
-Counts: `self-protection-service.json` 280, `self-protection.json` 74, `guard-files.json` 430,
-`here-strings.json` 172, all files 4753.
+**Added after a separate mutation run, 2026-12-26 (sps-415 to sps-417):** a file whose name only starts like
+a set-aside data root passes; `cmd` removing one through `%ProgramData%` is refused; a write run from inside
+one is refused. Each fails under the mutation that had survived.
+
+Counts: `self-protection-service.json` 283, `self-protection.json` 74, `guard-files.json` 430,
+`here-strings.json` 172, all files 4756.

@@ -21,26 +21,41 @@ The vocabulary is in the template `templates/.agentic/autonomy-policy.json` (the
 
 ### Upgrade
 
-For an installed `apdlc` service. Details: `docs/installation.md`, "Move from apdlc to terroir".
+For an installed `apdlc` service. The commands, step by step with the same numbers:
+`docs/installation.md`, "Move from apdlc to terroir".
 
-1. **Check each Project first.** Download the `terroir` binary and `SHA256SUMS`, and run its `doctor` on
-   the old service's list of Projects (the guide has the command). Fix each `restricted_actions` name
-   it calls unknown. The `doctor` of v0.3.1 does not report them.
+**Do not update, move or delete the clone that your `apdlc` marketplace points at before step 4**
+(`claude plugin marketplace list` shows its folder). Claude Code reads the old plugin from it: once the
+clone holds this version, sessions run with no guard, and nothing says so.
+
+1. **Check each Project first.** Download the `terroir` binary and `SHA256SUMS`, compare the hash, and run
+   its `doctor` on the old service's list of Projects, in a shell where you cleared the `APDLC_*` variables:
+   it refuses to run while one is set. Fix what its `projects` lines call an ERROR. The `doctor` of v0.3.1
+   does not report a wrong `restricted_actions`.
 2. **Remove the `APDLC_*` variables of every user**: shell profiles, user and machine variables, the
-   `env` of Claude Code's settings. Sign out and in again.
-3. **Run the migrate script**, elevated: `terroir service script migrate` prints it. It moves the
-   service, its settings, Projects, users and data. Hooks are blocked while it runs.
-4. **Replace the plugin** in each Project: `claude plugin uninstall apdlc-core --scope project`, then
-   `claude plugin marketplace remove apdlc` and `claude plugin marketplace add .` from the updated
-   clone, then `claude plugin install terroir-core@terroir --scope project`.
+   `env` of Claude Code's settings. Sign out and in again. Whoever had set `APDLC_SOCKET` is blocked from
+   here until step 4 is done.
+3. **Close every session, then run the migrate script**, elevated: `terroir service script migrate` prints
+   it. It moves the service, its settings, Projects, users and data. Hooks are blocked while it runs.
+4. **Replace the plugin**, in this order:
+   - in each Project, `claude plugin uninstall apdlc-core --scope project`. For a plugin installed at
+     another scope (`local`, `user`), the new `terroir doctor` names the scope to give;
+   - once, `claude plugin marketplace remove apdlc`. It must come before the `add`, which otherwise finds the
+     folder already registered and adds nothing;
+   - update the clone and, from it, `claude plugin marketplace add ./`;
+   - in each Project, `claude plugin install terroir-core@terroir --scope project`.
+
+   **A Project has no guard between its uninstall and its install.** Open no session there before
+   `claude plugin list` shows `terroir-core` enabled.
 5. **Run the `read` script again** on each folder you had opened with it: that is recorded nowhere.
 6. **Register a secret again** with `terroir secret set NAME` (elevated) if it was only a User-scope
    environment variable. The secret store itself is carried over by the migration.
 7. **Run `terroir doctor`**, elevated and not elevated.
 
-**Container users:** stop the old container before you update the clone, give the variables of `.env`
-their new names (`.env.example`), then `docker compose up -d --build` and replace the plugin as in
-step 4. The data folder may stay where it is: `TERROIR_DATA_HOST` points at it.
+**Container users:** close every session, stop the old container, and take the old plugin and marketplace
+away (step 4) before you update the clone. Then give the variables of `.env` their new names
+(`.env.example`), run `docker compose up -d --build`, and finish step 4. The data folder may stay where it
+is: `TERROIR_DATA_HOST` points at it. The guide has the whole list.
 
 ### Changed (breaking)
 

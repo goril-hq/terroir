@@ -1,6 +1,6 @@
-using Terroir.Core.Rules;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Terroir.Core.Rules;
 
 namespace Terroir.Core.Platform;
 

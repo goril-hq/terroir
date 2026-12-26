@@ -88,6 +88,20 @@ public partial class ServiceScriptsTests
 
     // The old data root is renamed; what deletes a data root is reached only for terroir's own copy
     // that never ran.
+    // Without a scope the uninstall fails for a Project's install, and an updated clone still registered
+    // as apdlc is not added again: the marketplace goes first, and "." is no source for Claude Code.
+    [Theory, MemberData(nameof(AllOs))]
+    public void Migrate_ends_with_the_plugin_steps_in_an_order_that_works(HostOs os)
+    {
+        var script = Script("migrate", os);
+
+        InOrder(script,
+            "in each Project: claude plugin uninstall apdlc-core --scope project",
+            "claude plugin marketplace remove apdlc, then update your clone of the repository and, in it, claude plugin marketplace add ./",
+            "in each Project: claude plugin install terroir-core@terroir --scope project",
+            "open no session there before claude plugin list shows terroir-core enabled");
+    }
+
     [Theory, MemberData(nameof(AllOs))]
     public void Migrate_never_deletes_the_old_data_root(HostOs os)
     {

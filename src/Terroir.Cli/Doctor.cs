@@ -144,7 +144,7 @@ internal static class Doctor
             try
             {
                 projects = ServiceSettings.Load(ServiceClient.ConfigFile(host) ?? "").Projects;
-                foreach (var finding in ProjectFindings(projects, new DefaultPathResolver(PathMap.FromEnvironment(host), host.Os)))
+                foreach (var finding in ProjectFindings(projects, new DefaultPathResolver(PathMap.FromEnvironment(host), host.Os), probes.IsElevated()))
                 {
                     if (finding.StartsWith("ERROR ", StringComparison.Ordinal))
                     {
@@ -442,16 +442,18 @@ internal static class Doctor
     /// What is wrong with the registered Projects, read as the user: a Project that <c>kill</c> and
     /// <c>revoke</c> cannot name (no <c>project.id</c>, or a <c>project.json</c> that cannot be read),
     /// then <see cref="ConfigurationFindings"/> on each root's <c>.agentic/</c> files. Each line starts
-    /// with its level and never names a path (doctor may be run by a session).
+    /// with its level and ends with the Project it is about (<see cref="Which"/>): its path only when
+    /// doctor runs elevated, since a session may run it.
     /// </summary>
-    internal static IReadOnlyList<string> ProjectFindings(IEnumerable<string> roots, IPathResolver paths)
+    internal static IReadOnlyList<string> ProjectFindings(IEnumerable<string> roots, IPathResolver paths, bool elevated = false)
     {
         var list = roots.ToList();
         var findings = Service.ReadProjectIds(list, new ProjectLocator(paths))
+            .Select((p, i) => (p.Id, p.Unreadable, Which: Which(list, i, elevated)))
             .Where(p => p.Id is null)
-            .Select(p => p.Unreadable
+            .Select(p => (p.Unreadable
                 ? "ERROR a registered Project's project.json cannot be read: kill and revoke cannot name it"
-                : "ERROR a registered Project has no project.id: kill and revoke cannot name it")
+                : "ERROR a registered Project has no project.id: kill and revoke cannot name it") + p.Which)
             .ToList();
 
         string? Text(string root, string relative)
@@ -469,9 +471,15 @@ internal static class Doctor
 
         findings.AddRange(ConfigurationFindings(list
             .Select(r => new RegisteredProject(r, Text(r, RestrictedActions.ClientRelativePath), Text(r, AutonomyPolicy.RelativePath)))
-            .ToList()));
+            .ToList(), elevated));
         return findings;
     }
+
+    // Which Project a finding is about: its path for an elevated doctor, else its position in the
+    // "projects" list of service.json, which the user can look up and a session learns nothing from.
+    private static string Which(IReadOnlyList<string> roots, int index, bool elevated) => elevated
+        ? $" ({roots[index]})"
+        : string.Create(CultureInfo.InvariantCulture, $" (registered Project {index + 1} of {roots.Count}, in the order of projects in service.json; an elevated doctor names it)");
 
     /// <summary>
     /// The settings files that still enable the plugin of the old name (<see cref="LegacyNames.Plugin"/>),
@@ -556,7 +564,7 @@ internal static class Doctor
     /// ERROR: core.project-access refuses every change in that Project); names no call shows yet (one
     /// WARN per Project).
     /// </summary>
-    internal static IReadOnlyList<string> ConfigurationFindings(IReadOnlyList<RegisteredProject> projects)
+    internal static IReadOnlyList<string> ConfigurationFindings(IReadOnlyList<RegisteredProject> projects, bool elevated = false)
     {
         var findings = new List<string>();
         foreach (var group in projects
@@ -570,14 +578,16 @@ internal static class Doctor
             }
         }
 
-        foreach (var project in projects)
+        var roots = projects.Select(p => p.Root).ToList();
+        foreach (var (index, project) in projects.Index())
         {
+            var which = Which(roots, index, elevated);
             var set = RestrictedActions.Parse(project.AutonomyJson, project.ClientJson);
-            findings.AddRange(set.Unreadable.Select(f => $"ERROR restricted_actions: {f} cannot be read (not JSON, or restricted_actions is not a list of names): the guard refuses every change in that Project"));
-            findings.AddRange(set.Unknown.Select(n => $"ERROR restricted_actions: unknown name \"{n}\""));
+            findings.AddRange(set.Unreadable.Select(f => $"ERROR restricted_actions: {f} cannot be read (not JSON, or restricted_actions is not a list of names): the guard refuses every change in that Project{which}"));
+            findings.AddRange(set.Unknown.Select(n => $"ERROR restricted_actions: unknown name \"{n}\"{which}"));
             if (set.NotEnforced.Count > 0)
             {
-                findings.Add($"WARN restricted_actions: no call shows these actions yet, so the guard does not hold them: {string.Join(", ", set.NotEnforced)}");
+                findings.Add($"WARN restricted_actions: no call shows these actions yet, so the guard does not hold them: {string.Join(", ", set.NotEnforced)}{which}");
             }
         }
 

@@ -95,7 +95,7 @@ Two installs, one per machine. On Windows, hooks run in Git Bash.
   `127.0.0.1:27613`.
 
 Then, for either: add this repository as a plugin marketplace once per machine
-(`claude plugin marketplace add .` from the repository root), give each Project a `.agentic/`
+(`claude plugin marketplace add ./` from the repository root), give each Project a `.agentic/`
 folder copied from `templates/.agentic/`, and turn the core plugin on for that Project only
 (`claude plugin install terroir-core@terroir --scope project`, from the Project root).
 

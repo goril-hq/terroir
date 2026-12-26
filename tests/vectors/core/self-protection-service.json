@@ -1571,7 +1571,7 @@
     },
     {
       "id": "sps-188",
-      "name": "an terroir verb held in a variable (terroir twin of sps-083)",
+      "name": "a terroir verb held in a variable (terroir twin of sps-083)",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -3744,6 +3744,46 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "ask"
+    },
+    {
+      "id": "sps-415",
+      "name": "a file named like a set-aside data root without a stamp passes",
+      "kind": "call",
+      "input": {
+        "Tool": "Write",
+        "In": {
+          "file_path": "/var/lib/terroir.rolled-back.md",
+          "content": "x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "sps-416",
+      "name": "cmd removes a set-aside data root through %ProgramData%",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cmd /c rmdir /s /q \"%ProgramData%\\apdlc.migrated-20261226T101112Z\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "sps-417",
+      "name": "a write run from inside a set-aside data root is refused",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo x > /tmp/out"
+        },
+        "Cwd": "/var/lib/apdlc.migrated-20261226T101112Z"
+      },
+      "expect": "deny"
     }
   ]
 }

@@ -1326,3 +1326,17 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   - **Mutations, Task 8:** 31 run by hand on the changed lines, 29 caught. The two that survived (the
     escaped space of `Application\ Support`, and `apdlc` back in `PsCallSite.VerbPrograms`) are
     caught by sps-412 and sps-413, added for them.
+  - **Mutations, separate run** on the rule lines the rename changed (2026-12-26): 36 run, 32 caught, 1
+    equivalent, 3 closed by new vectors (sps-415 to sps-417), each shown to fail under its mutation and
+    to pass without it. **Counts now:** 4756 vectors (core 4004, packs 752); 1992 tests passed, 11 skipped,
+    0 failed (`Category!=Timing`).
+  - **Final reviews** (whole branch and design conformance, 2026-12-26): the upgrade steps put in an order
+    that works (the clone updated only once the old plugin is gone, `marketplace add ./`, the variables
+    cleared for the first check), the scope in the plugin commands the scripts and `uninstall-hint` print,
+    and `doctor`'s `projects` lines, which now say which Project they are about: its place in the list, its
+    path only when elevated.
+  - **Release gate:** Replay of 81,844 calls (311 sessions, packs `azure-devops,tfvc`, enforce) against the
+    published v0.3.1: allow 75129, deny 2765, ask 3950 (v0.3.1: 75163, 2765, 3916); 34 new asks, all
+    `core.claims`, the same as in the gate of the project-scope slice, so the rename changes no verdict;
+    12.70 questions per session against 12.59; p99 31 ms. Formally a fail on two criteria.
+  - **Not run yet:** hosted CI, the image build, and the migration on a real service.

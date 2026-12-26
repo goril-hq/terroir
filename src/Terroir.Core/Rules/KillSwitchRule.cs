@@ -30,7 +30,7 @@ public sealed class KillSwitchRule(Func<ControlState> control) : IRule, IEnforce
     // The verb right after the program, as run (a quoted path to terroir.exe included); text that only
     // names it (grep, echo, a commit message, a note written by heredoc) is not a lift. A folder that
     // ends in the name before a verb (git -C D:/x/terroir restore) reads as the program too: a known
-    // false deny (docs/known-gaps.md), kept until the rename reads the folder safely.
+    // false deny (docs/known-gaps.md), still open: its fix is planned as its own rule slice.
     private const string LiftCommand = @"(?i)(?<=\bterroir(\.exe)?[""']?\s+)(resume|restore)\b";
     // The control files, under the name before v0.4.0 too: an old data root may still be the live one.
     private const string ControlFile = @"(?i)[\\/](apdlc|terroir)[\\/]data[\\/]control(\.json|\.lock|\.kill|-log\.jsonl)\b";
