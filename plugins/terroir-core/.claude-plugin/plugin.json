@@ -1,0 +1,5 @@
+{
+  "name": "terroir-core",
+  "version": "0.1.0",
+  "description": "The hook registration of terroir (ADR 0002, 0011, 0012): PreToolUse, PostToolUse and SessionEnd posted to the service over its Unix socket on a service install, else over TCP on 127.0.0.1:TERROIR_PORT (default 27613), refused when it does not answer."
+}

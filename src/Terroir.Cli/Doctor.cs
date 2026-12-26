@@ -138,12 +138,13 @@ internal static class Doctor
             Error("data root", e.Message);
         }
 
+        IReadOnlyList<string> projects = [];
         if (serviceInstall)
         {
             try
             {
-                var settings = ServiceSettings.Load(ServiceClient.ConfigFile(host) ?? "");
-                foreach (var finding in ProjectFindings(settings.Projects, new DefaultPathResolver(PathMap.FromEnvironment(host), host.Os)))
+                projects = ServiceSettings.Load(ServiceClient.ConfigFile(host) ?? "").Projects;
+                foreach (var finding in ProjectFindings(projects, new DefaultPathResolver(PathMap.FromEnvironment(host), host.Os)))
                 {
                     if (finding.StartsWith("ERROR ", StringComparison.Ordinal))
                     {
@@ -158,6 +159,18 @@ internal static class Doctor
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or InvalidOperationException)
             {
                 Line("projects", "not checked: the service's config file cannot be read here");
+            }
+        }
+
+        foreach (var finding in LegacyPluginFindings(host, projects, probes.IsElevated()))
+        {
+            if (finding.StartsWith("ERROR ", StringComparison.Ordinal))
+            {
+                Error("plugin", finding["ERROR ".Length..]);
+            }
+            else
+            {
+                Line("plugin", finding);
             }
         }
 
@@ -458,6 +471,82 @@ internal static class Doctor
             .Select(r => new RegisteredProject(r, Text(r, RestrictedActions.ClientRelativePath), Text(r, AutonomyPolicy.RelativePath)))
             .ToList()));
         return findings;
+    }
+
+    /// <summary>
+    /// The settings files that still enable the plugin of the old name (<see cref="LegacyNames.Plugin"/>),
+    /// where Claude Code records an enabled plugin: the user's settings (in the folder
+    /// <c>CLAUDE_CONFIG_DIR</c> names, else <c>~/.claude</c>), then the shared and the local settings of
+    /// each registered Project. Its hook finds no service and blocks every call, so each is an error with
+    /// the commands that replace it. Read only. As in <see cref="ProjectFindings"/>, a Project's path is
+    /// left out unless doctor runs elevated.
+    /// </summary>
+    internal static IReadOnlyList<string> LegacyPluginFindings(IHostEnvironment host, IReadOnlyList<string> roots, bool elevated)
+    {
+        var findings = new List<string>();
+
+        void Unreadable(string where) =>
+            findings.Add($"not checked: {where} cannot be read, so whether the plugin {LegacyNames.Plugin} (the name before {ProductInfo.Name}) is still enabled there is unknown");
+
+        void Enabled(string where, string scope, string from) =>
+            findings.Add($"ERROR the plugin {LegacyNames.Plugin} (the name before {ProductInfo.Name}) is still enabled in {where}: its hook finds no service and blocks every call. {from}run: claude plugin uninstall {LegacyNames.Plugin} --scope {scope}, then claude plugin install {ProductInfo.Name}-core@{ProductInfo.Name} --scope {scope} (after claude plugin marketplace add <clone of the repository>, once)");
+
+        var folder = host.GetVariable("CLAUDE_CONFIG_DIR") is { Length: > 0 } chosen ? chosen : Path.Combine(host.HomeDirectory, ".claude");
+        switch (EnablesLegacyPlugin(Path.Combine(folder, "settings.json")))
+        {
+            case true:
+                Enabled("your settings.json", "user", "");
+                break;
+            case null:
+                Unreadable("your settings.json");
+                break;
+        }
+
+        foreach (var (file, scope) in new[] { ("settings.json", "project"), ("settings.local.json", "local") })
+        {
+            var states = roots.Select(root => (Root: root, State: EnablesLegacyPlugin(Path.Combine(root, ".claude", file)))).ToList();
+            string Where(bool? state)
+            {
+                var found = states.Where(s => s.State == state).Select(s => s.Root).ToList();
+                return $"the .claude/{file} of {found.Count.ToString(CultureInfo.InvariantCulture)} registered Project(s)"
+                    + (elevated ? $" ({string.Join(", ", found)})" : " (an elevated doctor names them)");
+            }
+
+            if (states.Any(s => s.State is true))
+            {
+                Enabled(Where(true), scope, "From each Project root, ");
+            }
+
+            if (states.Any(s => s.State is null))
+            {
+                Unreadable(Where(null));
+            }
+        }
+
+        return findings;
+    }
+
+    // Whether a Claude Code settings file enables the old plugin, from any marketplace: false when there
+    // is no file, null when it cannot be read. "enabledPlugins" maps <plugin>@<marketplace> to true.
+    private static bool? EnablesLegacyPlugin(string path)
+    {
+        try
+        {
+            if (!File.Exists(path))
+            {
+                return false;
+            }
+
+            using var doc = JsonDocument.Parse(File.ReadAllText(path), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("enabledPlugins", out var plugins)
+                && plugins.ValueKind == JsonValueKind.Object
+                && plugins.EnumerateObject().Any(p => p.Name.Split('@')[0] == LegacyNames.Plugin && p.Value.ValueKind is not (JsonValueKind.False or JsonValueKind.Null));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

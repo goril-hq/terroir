@@ -149,7 +149,7 @@ jobs:
           sock="$(cygpath -w "$ProgramData")\\terroir\\run\\terroir.sock"
           curl -sSf --unix-socket "$sock" http://terroir/health
           echo
-          bash plugins/apdlc-core/hooks/send.sh PreToolUse < dist/payload.json
+          bash plugins/terroir-core/hooks/send.sh PreToolUse < dist/payload.json
           echo
           "$(cygpath -u "${ProgramFiles:-${PROGRAMFILES:?ProgramFiles is not set}}")/terroir/terroir.exe" doctor  # Git Bash may expose it as PROGRAMFILES
       - name: Grant and revoke the checkout (Windows)
@@ -388,7 +388,7 @@ jobs:
           sudo stat -c '%n %U:%G %a' /run/terroir /run/terroir/terroir.sock /etc/terroir/service.json /var/lib/terroir
           sg terroir-clients -c 'curl -sSf --unix-socket /run/terroir/terroir.sock http://terroir/health'
           echo
-          sg terroir-clients -c 'bash plugins/apdlc-core/hooks/send.sh PreToolUse < dist/payload.json'
+          sg terroir-clients -c 'bash plugins/terroir-core/hooks/send.sh PreToolUse < dist/payload.json'
           echo
           if curl -sS --unix-socket /run/terroir/terroir.sock http://terroir/health; then
             echo "::error::the socket answered a session outside terroir-clients"

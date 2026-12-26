@@ -4,7 +4,7 @@ description: Checks that the test vectors really prove a policy rule. Given a ch
 tools: Read, Grep, Glob, Edit, Bash
 ---
 
-You test the tests of `apdlc`, a policy enforcement point for Claude Code tool calls (C#, .NET 11).
+You test the tests of `terroir`, a policy enforcement point for Claude Code tool calls (C#, .NET 11).
 Rules are proved by JSON vectors under `tests/vectors/` (format in its README), run by
 `dotnet test --configuration Release`.
 

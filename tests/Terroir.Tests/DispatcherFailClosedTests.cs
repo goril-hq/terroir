@@ -227,7 +227,7 @@ public class DispatcherFailClosedTests
         }
 
         Assert.NotNull(dir);
-        var script = File.ReadAllText(Path.Combine(dir.FullName, "plugins", "apdlc-core", "hooks", "send.sh"));
+        var script = File.ReadAllText(Path.Combine(dir.FullName, "plugins", "terroir-core", "hooks", "send.sh"));
         var limits = System.Text.RegularExpressions.Regex.Matches(script, @"--max-time (\d+)").Select(m => int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)).ToList();
         Assert.NotEmpty(limits);
         Assert.Equal(TimeSpan.FromSeconds(4), Dispatcher.RequestBudget);

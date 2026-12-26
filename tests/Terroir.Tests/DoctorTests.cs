@@ -569,6 +569,9 @@ public sealed class DoctorTests : IAsyncLifetime
         Program.Run(["uninstall-hint"], output, new StringWriter(), Host());
 
         Assert.Contains("docker compose down", output.ToString());
+        Assert.Contains("docker image rm terroir/terroir:", output.ToString());
+        Assert.DoesNotContain("apdlc", output.ToString());
+        Assert.DoesNotContain("agentic-pdlc", output.ToString());
     }
 
     // The hint names the marketplace the repository really declares, or its removal step fails.
@@ -593,6 +596,84 @@ public sealed class DoctorTests : IAsyncLifetime
         var removal = System.Text.RegularExpressions.Regex.Match(output.ToString(), @"claude plugin marketplace remove (\S+)");
         Assert.True(removal.Success, "the hint names no marketplace removal");
         Assert.Equal(name, removal.Groups[1].Value);
+        Assert.Contains("claude plugin uninstall terroir-core,", output.ToString());
+    }
+
+    // The old plugin's hook finds no service once terroir replaced it, and blocks every call.
+    [Theory]
+    [InlineData(".claude/settings.json", "user")]
+    [InlineData("project/.claude/settings.json", "project")]
+    [InlineData("project/.claude/settings.local.json", "local")]
+    public void The_plugin_of_the_old_name_is_an_error_naming_both_commands(string file, string scope)
+    {
+        const string content = """{ "enabledPlugins": { "apdlc-core@apdlc": true, "other@somewhere": true } }""";
+        var settings = _dir.Write(file, content);
+
+        var (code, output) = Doctor(PluginHost());
+
+        Assert.Equal(Program.Found, code);
+        var line = Assert.Single(output.Split('\n'), l => l.StartsWith("plugin", StringComparison.Ordinal));
+        Assert.StartsWith("plugin     ERROR ", line);
+        Assert.Contains($"claude plugin uninstall apdlc-core --scope {scope}", line);
+        Assert.Contains($"claude plugin install terroir-core@terroir --scope {scope}", line);
+        Assert.Contains(Path.GetFileName(settings), line);
+        // A session may run doctor: only an elevated one names a Project.
+        var root = Path.Combine(_dir.Path, "project");
+        Assert.DoesNotContain(root, output);
+        var (_, elevated) = Doctor(PluginHost(), new FakeDoctorProbes { Elevated = true });
+        Assert.Equal(scope != "user", elevated.Contains(root, StringComparison.Ordinal));
+
+        Assert.Equal(content, File.ReadAllText(settings));
+    }
+
+    [Fact]
+    public void The_plugin_of_the_old_name_is_found_in_the_folder_CLAUDE_CONFIG_DIR_names()
+    {
+        _dir.Write("elsewhere/settings.json", """{ "enabledPlugins": { "apdlc-core@apdlc": true } }""");
+
+        var (_, output) = Doctor(PluginHost(new() { ["CLAUDE_CONFIG_DIR"] = Path.Combine(_dir.Path, "elsewhere") }));
+
+        Assert.Contains("claude plugin uninstall apdlc-core --scope user", output);
+    }
+
+    [Theory]
+    [InlineData("""{ "enabledPlugins": { "apdlc-core@apdlc": false, "terroir-core@terroir": true } }""")]
+    [InlineData("""{ "enabledPlugins": { "apdlc-core-tools@somewhere": true } }""")]
+    [InlineData("""{ "enabledPlugins": [] }""")]
+    [InlineData("""{ "note": "apdlc-core@apdlc" }""")]
+    [InlineData("[]")]
+    public void No_plugin_line_without_the_old_plugin_enabled(string settings)
+    {
+        _dir.Write(".claude/settings.json", settings);
+
+        Assert.DoesNotContain("\nplugin ", Doctor(PluginHost()).Output);
+    }
+
+    [Fact]
+    public void Settings_that_cannot_be_read_are_said_and_are_no_error()
+    {
+        _dir.Write(".claude/settings.json", "{ not json");
+
+        var (_, output) = Doctor(PluginHost());
+
+        Assert.Contains("plugin     not checked: ", output);
+        Assert.DoesNotContain("plugin     ERROR", output);
+    }
+
+    // The user's folder is the temporary one; the one registered Project is <temp>/project.
+    private FakeHost PluginHost(Dictionary<string, string>? extra = null)
+    {
+        var vars = new Dictionary<string, string>
+        {
+            [Program.ServiceConfigVariable] = _dir.Write("config/service.json", $"{{ \"projects\": [{Json(Path.Combine(_dir.Path, "project"))}] }}"),
+            ["TERROIR_SOCKET"] = Path.Combine(_socketDir, "none.sock"),
+        };
+        foreach (var (k, v) in extra ?? [])
+        {
+            vars[k] = v;
+        }
+
+        return new FakeHost(OperatingSystem.IsWindows() ? HostOs.Windows : HostOs.Linux, _dir.Path, vars);
     }
 
     [Theory]

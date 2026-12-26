@@ -5,15 +5,20 @@
 // reused: then only the new code is served and replayed.
 //
 // Usage:
-//   node tools/replay/gate.mjs --new <apdlc.exe|folder> --packs <list>
+//   node tools/replay/gate.mjs --new <terroir.exe|folder> --packs <list>
 //        (--transcripts <folder>... | --calls <calls.jsonl|latest>)
-//        (--base <apdlc.exe|folder> | --base-version <x.y.z> [--base-repo <owner/repo>])
+//        (--base <binary|folder> | --base-version <x.y.z> [--base-repo <owner/repo>])
 //        [--scratch <folder>] [--label <text>] [--fresh-baseline] [--max-questions <n>]
 //        [--ports <base>,<new>]
 //   node tools/replay/gate.mjs --forget [--scratch <folder>]
 //
+// The program was named apdlc before v0.4.0. --base-version fetches a release under the name it was
+// published with. --base takes either program (a folder must hold one of the two, not both): the
+// binary's own `version` output says which it is, and so which variables it gets, TERROIR_* or
+// APDLC_*, never both. --new is always terroir.
+//
 // Everything it writes holds the Project's own text and goes under the scratch folder (default:
-// <os temp>/apdlc-gate), never inside this repository: runs in run-<stamp>/, baselines and kept
+// <os temp>/terroir-gate), never inside this repository: runs in run-<stamp>/, baselines and kept
 // extractions in baselines/. It never touches the installed service, its port, its socket, its
 // state folder or its registration: it starts its own processes, on its own ports, and stops them.
 // Exit: 0 the gate passes, 1 it fails, 2 a usage or setup error.
@@ -24,6 +29,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assetName, binaryIn, parseVersion, productOfVersion, scrubbedEnv, serviceEnv } from './names.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..');
@@ -92,12 +98,13 @@ async function originRepo() {
   return m[1];
 }
 
-// The release asset of this machine: apdlc-<version>-<rid>, .exe on Windows (release.yml's names).
-function assetName(version) {
-  const os_ = { win32: 'win', linux: 'linux', darwin: 'osx' }[process.platform];
-  const arch = { x64: 'x64', arm64: 'arm64' }[process.arch];
-  if (!os_ || !arch) throw new SetupError(`no published binary for ${process.platform}-${process.arch}: give --base`);
-  return `apdlc-${version}-${os_}-${arch}${os_ === 'win' ? '.exe' : ''}`;
+// A rule of names.mjs that refuses is a setup error of the gate.
+function named(choose) {
+  try {
+    return choose();
+  } catch (e) {
+    throw new SetupError(e.message);
+  }
 }
 
 // The published binary of a released version, downloaded once with gh into the scratch folder and
@@ -105,6 +112,7 @@ function assetName(version) {
 // that does not match deletes the download and stops the gate.
 async function publishedBinary(version, repo, scratch) {
   const name = assetName(version);
+  if (!name) throw new SetupError(`no published binary for ${process.platform}-${process.arch}: give --base`);
   const dir = path.join(scratch, 'bins', version);
   const exe = path.join(dir, name);
   fs.mkdirSync(dir, { recursive: true });
@@ -130,11 +138,8 @@ async function publishedBinary(version, repo, scratch) {
 
 function binary(given) {
   const p = path.resolve(given);
-  const exe = fs.existsSync(p) && fs.statSync(p).isDirectory()
-    ? path.join(p, process.platform === 'win32' ? 'apdlc.exe' : 'apdlc')
-    : p;
-  if (!fs.existsSync(exe)) throw new SetupError(`no apdlc binary at ${exe}`);
-  return exe;
+  if (!fs.existsSync(p)) throw new SetupError(`no binary at ${p}`);
+  return fs.statSync(p).isDirectory() ? named(() => binaryIn(p)) : p;
 }
 
 function run(file, args, opts = {}) {
@@ -151,21 +156,12 @@ function run(file, args, opts = {}) {
 
 const node = (script, args) => run(process.execPath, [path.join(here, script), ...args], { echo: true });
 
-async function versionOf(exe) {
+// Which program a binary is and its version, from the binary itself: { product, version }.
+async function identify(exe) {
   const r = await run(exe, ['version'], { env: scrubbedEnv() });
-  const m = r.out.match(/(\d+\.\d+\.\d+\S*)/);
-  if (r.code !== 0 || !m) throw new SetupError(`${exe} version did not answer a version: ${r.err.trim()}`);
-  return m[1];
-}
-
-// No variable of the installed service or the container reaches a scratch service: its socket,
-// port, service.json, data root and path map are the gate's alone.
-function scrubbedEnv(extra = {}) {
-  const env = {};
-  for (const [k, v] of Object.entries(process.env)) {
-    if (!/^(APDLC|TERROIR)_/i.test(k)) env[k] = v;
-  }
-  return { ...env, ...extra };
+  const id = parseVersion(r.out);
+  if (r.code !== 0 || !id) throw new SetupError(`${exe} version did not answer "terroir <x.y.z>" or "apdlc <x.y.z>": ${r.err.trim()}`);
+  return id;
 }
 
 function listening(port) {
@@ -180,19 +176,19 @@ function listening(port) {
 
 const children = new Set();
 
-async function startService(role, exe, port, dataRoot, packs) {
+async function startService(role, exe, product, port, dataRoot, packs) {
   if (await listening(port)) {
     throw new SetupError(`something already listens on 127.0.0.1:${port}; the gate starts its own services and never reuses one (pick other ports with --ports)`);
   }
   fs.mkdirSync(dataRoot, { recursive: true });
   const child = spawn(exe, ['serve'], {
     stdio: ['ignore', 'ignore', 'pipe'],
-    env: scrubbedEnv({
-      APDLC_LISTEN: `http://127.0.0.1:${port}`,
-      APDLC_MODE: 'enforce',
-      APDLC_DATA: dataRoot,
-      APDLC_PACKS: packs,
-      APDLC_PATH_MAP: '',
+    env: serviceEnv(product, {
+      LISTEN: `http://127.0.0.1:${port}`,
+      MODE: 'enforce',
+      DATA: dataRoot,
+      PACKS: packs,
+      PATH_MAP: '',
     }),
   });
   let stderr = '';
@@ -210,6 +206,7 @@ async function startService(role, exe, port, dataRoot, packs) {
       const r = await fetch(`${url}/health`);
       if (r.ok) {
         const h = await r.json();
+        if (h.product !== product) throw new SetupError(`the ${role} service on ${port} answers as ${h.product}, not ${product}`);
         if (h.mode !== 'enforce') throw new SetupError(`the ${role} service on ${port} answers mode ${h.mode}, not enforce`);
         console.log(`${role}: ${h.product} ${h.version} on ${url}, enforce, packs [${(h.packs ?? []).join(',')}]`);
         return Object.assign(service, { url, version: h.version });
@@ -397,7 +394,7 @@ function pruneStore(store, keepVersion, keepCalls) {
 
 async function main() {
   const o = parseArgs(process.argv.slice(2));
-  const scratch = path.resolve(o.scratch ?? path.join(os.tmpdir(), 'apdlc-gate'));
+  const scratch = path.resolve(o.scratch ?? path.join(os.tmpdir(), 'terroir-gate'));
   if (inside(repoRoot, scratch) || inside(scratch, repoRoot)) {
     throw new SetupError(`the scratch folder ${scratch} must be outside this repository (the data holds the Project's text)`);
   }
@@ -410,9 +407,9 @@ async function main() {
     return 0;
   }
 
-  if (!o.new) throw new SetupError('--new <apdlc.exe|folder> is required');
+  if (!o.new) throw new SetupError('--new <terroir.exe|folder> is required');
   if (!o.packs) throw new SetupError('--packs <list> is required: the Project\'s packs, as the installed service has them');
-  if (!o.base && !o.baseVersion) throw new SetupError('--base <apdlc.exe|folder> or --base-version <x.y.z> is required');
+  if (!o.base && !o.baseVersion) throw new SetupError('--base <binary|folder> or --base-version <x.y.z> is required');
   if (Boolean(o.calls) === (o.transcripts.length > 0)) throw new SetupError('give either --calls or --transcripts');
   const [basePort, newPort] = o.ports;
   if (o.ports.length !== 2 || basePort === newPort || o.ports.some(p => !Number.isInteger(p) || p < 1 || p > 65535 || p === installedPort)) {
@@ -453,13 +450,15 @@ async function main() {
 
   const newExe = binary(o.new);
   const baseExe = o.base ? binary(o.base) : null;
-  const baseVersion = baseExe ? await versionOf(baseExe) : o.baseVersion;
+  const base = baseExe ? await identify(baseExe) : { product: named(() => productOfVersion(o.baseVersion)), version: o.baseVersion };
+  const baseVersion = base.version;
   if (o.base && o.baseVersion && o.baseVersion !== baseVersion) {
     throw new SetupError(`--base answers ${baseVersion}, not --base-version ${o.baseVersion}`);
   }
-  const newVersion = await versionOf(newExe);
-  const newName = `v${newVersion}${o.label ? ` (${o.label})` : ''}`;
-  const key = sha256(`calls ${callsHash}\npacks ${packs}\nconfig ${config.hash}\n`).slice(0, 16);
+  const next = await identify(newExe);
+  if (next.product !== 'terroir') throw new SetupError(`--new is ${next.product} ${next.version}: the new code is terroir`);
+  const newName = `v${next.version}${o.label ? ` (${o.label})` : ''}`;
+  const key = sha256(`program ${base.product}\ncalls ${callsHash}\npacks ${packs}\nconfig ${config.hash}\n`).slice(0, 16);
   const baselineFile = path.join(store, `base-${baseVersion}-${key}.jsonl`);
   const baselineReused = !o.freshBaseline && fs.existsSync(baselineFile);
   console.log(`${calls.length} calls, ${config.roots} Project configuration folder(s); baseline ${baselineReused ? 'found, the released version is not replayed' : 'to replay'}`);
@@ -469,28 +468,30 @@ async function main() {
   if (!baselineReused && !releasedExe) {
     const repo = o.baseRepo ?? (await originRepo());
     releasedExe = await publishedBinary(baseVersion, repo, scratch);
-    const answered = await versionOf(releasedExe);
-    if (answered !== baseVersion) throw new SetupError(`the published binary answers ${answered}, not ${baseVersion}`);
+    const answered = await identify(releasedExe);
+    if (answered.version !== baseVersion || answered.product !== base.product) {
+      throw new SetupError(`the published binary answers ${answered.product} ${answered.version}, not ${base.product} ${baseVersion}`);
+    }
   }
 
   fs.mkdirSync(runDir);
   const outNew = path.join(runDir, 'out-new.jsonl');
   const outBase = path.join(runDir, 'out-base.jsonl');
   // The new code first and alone, so its latency is measured on a quiet machine.
-  const newService = await startService('new', newExe, newPort, path.join(runDir, 'data-new'), packs);
+  const newService = await startService('new', newExe, next.product, newPort, path.join(runDir, 'data-new'), packs);
   await replay(newService, callsFile, calls, outNew);
   await stopService(newService);
 
   if (baselineReused) {
     fs.copyFileSync(baselineFile, outBase);
   } else {
-    const baseService = await startService('released', releasedExe, basePort, path.join(runDir, 'data-base'), packs);
+    const baseService = await startService('released', releasedExe, base.product, basePort, path.join(runDir, 'data-base'), packs);
     if (baseService.version !== baseVersion) throw new SetupError(`the released service answers ${baseService.version}, not ${baseVersion}`);
     await replay(baseService, callsFile, calls, outBase);
     await stopService(baseService);
     fs.copyFileSync(outBase, baselineFile);
     fs.writeFileSync(baselineFile.replace(/\.jsonl$/, '.json'), JSON.stringify({
-      version: baseVersion, packs, callsFile: path.basename(callsFile), callsHash, configHash: config.hash,
+      program: base.product, version: baseVersion, packs, callsFile: path.basename(callsFile), callsHash, configHash: config.hash,
       calls: calls.length, stored: new Date().toISOString(),
     }, null, 2) + '\n');
     pruneStore(store, baseVersion, path.basename(callsFile));

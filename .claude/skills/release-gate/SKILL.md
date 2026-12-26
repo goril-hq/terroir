@@ -1,6 +1,6 @@
 ---
 name: release-gate
-description: The release gate of apdlc - replay every real tool call of the first Project through the released version and the new code on two scratch services, compare, and judge (zero new refusals, about one question per session at most, p99 under 100 ms). Use before every release, on every pull request that changes PowerShell or shell reading (src/Terroir.Core/Shell), and when asked to run, check or classify the release gate.
+description: The release gate of terroir - replay every real tool call of the first Project through the released version and the new code on two scratch services, compare, and judge (zero new refusals, about one question per session at most, p99 under 100 ms). Use before every release, on every pull request that changes PowerShell or shell reading (src/Terroir.Core/Shell), and when asked to run, check or classify the release gate.
 ---
 
 # The release gate
@@ -19,15 +19,17 @@ state. Background: `tools/replay/README.md`, `docs/development.md` (Release gate
 ## What it never touches
 
 The installed service (its port 27613, its socket, its `service.json`, its data root, its Windows
-service registration) and the `apdlc` container. The driver starts its own processes from the
-binaries it is given, with `APDLC_LISTEN`, `APDLC_DATA` and `APDLC_PACKS` of its own and every other
-`APDLC_*` variable removed, refuses a port where anything already listens (another gate, often:
-then wait for it, or pass `--ports`), and stops what it started, even on an error.
+service registration) and the `terroir` container, or their `apdlc` forms on a machine not migrated
+yet. The driver starts its own processes from the binaries it is given, with `TERROIR_LISTEN`,
+`TERROIR_DATA` and `TERROIR_PACKS` of its own (`APDLC_*` for a released version below v0.4.0, which has
+the old name) and every other `TERROIR_*` and `APDLC_*` variable removed, refuses a port where anything
+already listens (another gate, often: then wait for it, or pass `--ports`), and stops what it started,
+even on an error.
 
 ## Privacy
 
 The calls, the replay outputs, the baselines and the summary hold the Project's own text. They live
-under the scratch folder, `<os temp>/apdlc-gate` by default (`--scratch` moves it), which the
+under the scratch folder, `<os temp>/terroir-gate` by default (`--scratch` moves it), which the
 driver refuses inside this repository. The transcript folder is a parameter (Claude Code's
 `projects/<encoded Project path>` folder of the first Project): never write it into a file of this
 repository. Nothing of a run goes into a commit, a pull request or a document except the summary's
@@ -37,12 +39,13 @@ synthetic names (`someone`, `example`) first.
 ## Steps
 
 All commands in Git Bash, from the worktree of the change. `<scratch>` is a folder outside the
-repository (for example `$TEMP/apdlc-gate-bin`), apart from the driver's own scratch folder.
+repository (for example `$TEMP/terroir-gate-bin`), apart from the driver's own scratch folder.
 
 1. **Build the new code**:
    `dotnet build src/Terroir.Cli -c Release -o <scratch>/bin-new --disable-build-servers`.
 2. **The released version** is the published binary: with `--base-version <X.Y.Z>` and no
-   `--base`, the driver downloads `apdlc-<X.Y.Z>-<rid>` with `gh` from `--base-repo <owner/repo>`
+   `--base`, the driver downloads `terroir-<X.Y.Z>-<rid>` (`apdlc-<X.Y.Z>-<rid>` below 0.4.0) with
+   `gh` from `--base-repo <owner/repo>`
    (default: this clone's origin; give the archive repository for a version released there),
    checks it against the release's `SHA256SUMS`, and keeps it under `<scratch>/bins/`. A digest
    that does not match deletes the download and stops the gate. These are the bytes the installed
@@ -50,9 +53,10 @@ repository (for example `$TEMP/apdlc-gate-bin`), apart from the driver's own scr
    build the released commit and give `--base`:
    `mkdir -p <scratch>/base-src && git archive <released commit> | tar -x -C <scratch>/base-src`, then
    `dotnet build <scratch>/base-src/src/Terroir.Cli -c Release -o <scratch>/bin-base --disable-build-servers`
-   (the project is `src/Apdlc.Cli` in a commit from before the rename).
+   (the project is `src/Apdlc.Cli` in a commit from before the rename; the driver asks the binary
+   which program it is).
    Then `dotnet build-server shutdown`.
-3. **Run the gate.** The packs are the installed service's (`apdlc doctor`, or its `service.json`).
+3. **Run the gate.** The packs are the installed service's (`terroir doctor`, or its `service.json`).
    - A release, or the first gate after one:
      `node tools/replay/gate.mjs --transcripts <transcript folder> --base-version <X.Y.Z> [--base-repo <owner/repo>] --new <scratch>/bin-new --packs <packs> --label <branch or commit>`
    - A pull request later in the cycle, on the kept extraction and the stored baseline (no base
@@ -95,8 +99,8 @@ repository (for example `$TEMP/apdlc-gate-bin`), apart from the driver's own scr
 7. **Clean up.** Delete the run folder once every refusal is classified (`rm -rf <run folder>`), and
    `<scratch>` with its builds. After the release, `node tools/replay/gate.mjs --forget` deletes the
    whole scratch folder, baselines included (it refuses a folder holding anything the gate did not
-   make). Check that nothing listens on the gate's ports and that no `apdlc.exe` from a scratch
-   folder runs (the installed service's own process stays). Say what you stopped and deleted.
+   make). Check that nothing listens on the gate's ports and that no `terroir.exe` or `apdlc.exe` from a
+   scratch folder runs (the installed service's own process stays). Say what you stopped and deleted.
 
 ## The baseline
 

@@ -1,6 +1,6 @@
 ---
 name: rule-slice
-description: The method for adding or changing a policy rule or pack in apdlc (core rules, azure-devops, tfvc, github, a future gitlab or POSIX-shell slice, I2 approvals) - vectors first, the rule, mutations, counts recorded in the progress log. Use whenever a change touches src/Terroir.Core/Rules, the shell analysis, the dispatcher, or tests/vectors.
+description: The method for adding or changing a policy rule or pack in terroir (core rules, azure-devops, tfvc, github, a future gitlab or POSIX-shell slice, I2 approvals) - vectors first, the rule, mutations, counts recorded in the progress log. Use whenever a change touches src/Terroir.Core/Rules, the shell analysis, the dispatcher, or tests/vectors.
 ---
 
 # A rule slice
@@ -58,8 +58,8 @@ inside a quoted argument, PowerShell and Bash forms. Use only generic names (own
    step 1, not the full suite. Note how many vectors fail and restore the file byte for byte. A
    mutation no vector catches means a missing vector: add it. Mutations run once per pull request,
    on its whole diff, not once per task.
-4. If the slice changes a Project's verdicts, `apdlc vectors --project <root>` replays that
-   Project's own vectors, with the native `apdlc` or inside the container (`docs/usage.md`,
+4. If the slice changes a Project's verdicts, `terroir vectors --project <root>` replays that
+   Project's own vectors, with the native `terroir` or inside the container (`docs/usage.md`,
    `docs/development.md`).
 
 ## 5. Record

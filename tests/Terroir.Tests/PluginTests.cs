@@ -32,7 +32,7 @@ public class PluginTests
     [InlineData("SessionEnd")]
     public void Each_event_posts_to_the_service_and_fails_closed(string hookEvent)
     {
-        var groups = Load("plugins/apdlc-core/hooks/hooks.json").GetProperty("hooks").GetProperty(hookEvent).EnumerateArray().ToList();
+        var groups = Load("plugins/terroir-core/hooks/hooks.json").GetProperty("hooks").GetProperty(hookEvent).EnumerateArray().ToList();
         var hook = Assert.Single(Assert.Single(groups).GetProperty("hooks").EnumerateArray().ToList());
 
         Assert.False(Assert.Single(groups).TryGetProperty("matcher", out _), "a matcher would leave some tools unchecked");
@@ -50,9 +50,12 @@ public class PluginTests
     [Fact]
     public void Marketplace_lists_the_core_plugin_from_its_folder()
     {
-        var plugin = Assert.Single(Load(".claude-plugin/marketplace.json").GetProperty("plugins").EnumerateArray().ToList());
-        Assert.Equal("apdlc-core", plugin.GetProperty("name").GetString());
+        var marketplace = Load(".claude-plugin/marketplace.json");
+        Assert.Equal("terroir", marketplace.GetProperty("name").GetString());
+        var plugin = Assert.Single(marketplace.GetProperty("plugins").EnumerateArray().ToList());
+        Assert.Equal("terroir-core", plugin.GetProperty("name").GetString());
         var source = plugin.GetProperty("source").GetString()!;
-        Assert.Equal("apdlc-core", Load(Path.Combine(source, ".claude-plugin", "plugin.json")).GetProperty("name").GetString());
+        Assert.Equal("./plugins/terroir-core", source);
+        Assert.Equal("terroir-core", Load(Path.Combine(source, ".claude-plugin", "plugin.json")).GetProperty("name").GetString());
     }
 }

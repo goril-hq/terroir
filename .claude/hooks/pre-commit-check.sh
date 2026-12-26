@@ -3,11 +3,11 @@
 # checks a commit needs, and refuse the commit (exit 2) when one fails or cannot run.
 #   1. hygiene.sh: no em dash in a document, no real home folder, no personal e-mail in a tracked file,
 #      Markdown tables well formed, a status line on every plan, every action pinned by commit SHA;
-#   2. apdlc check-names against every registered Project. It prints file and line only, never the
+#   2. terroir check-names against every registered Project. It prints file and line only, never the
 #      name, and scans only the files Git could commit (tracked, or untracked and not ignored), so
 #      a git-ignored local file such as .agentic/project.json is left out.
-#      - On a native service install (ADR 0012): the installed `apdlc`, over the Projects listed
-#        in the service's service.json.
+#      - On a native service install (ADR 0012): the installed `terroir`, else the installed `apdlc`
+#        (the name before), each over the Projects listed in its own service.json.
 #      - Otherwise: a one-off container (development form), over the Project roots holding
 #        .agentic/project.json under the projects mount; an image older than --files-from scans
 #        the whole tree instead.
@@ -23,15 +23,15 @@
 # With no registered Project the hook refuses (exit 2): a check that scans nothing is no check.
 # Read from the environment of the Claude Code process (a prefix on the command never reaches the
 # hook; the script reads no other setting):
-#   APDLC_PRECOMMIT_NO_PROJECT_OK=1      accept a machine with no registered Project: start Claude
-#                                        Code with it set, or commit from your own terminal.
+#   TERROIR_PRECOMMIT_NO_PROJECT_OK=1      accept a machine with no registered Project: start Claude
+#                                          Code with it set, or commit from your own terminal.
 # Test-only variables:
-#   APDLC_PRECOMMIT_DRY_RUN=1            print `check` or `pass` after the trigger test, exit 0;
-#                                        never set it outside tests: it skips the checks;
-#   APDLC_PRECOMMIT_SERVICE_JSON=<file>  read the Projects from this service.json, native branch
-#                                        (no installed binary and no Docker needed to reach it);
-#   APDLC_PRECOMMIT_PRINT_TREES=1        print the trees the checks would run in, one per line,
-#                                        and exit 0 without checking.
+#   TERROIR_PRECOMMIT_DRY_RUN=1            print `check` or `pass` after the trigger test, exit 0;
+#                                          never set it outside tests: it skips the checks;
+#   TERROIR_PRECOMMIT_SERVICE_JSON=<file>  read the Projects from this service.json, native branch
+#                                          (no installed binary and no Docker needed to reach it);
+#   TERROIR_PRECOMMIT_PRINT_TREES=1        print the trees the checks would run in, one per line,
+#                                          and exit 0 without checking.
 set -u
 payload=$(cat)
 
@@ -46,7 +46,7 @@ if printf '%s' "$payload" | grep -Eq '"tool_name" *: *"(Bash|PowerShell)"' \
   && printf '%s' "$payload" | grep -Eiq "$re"; then
   trigger=1
 fi
-if [ -n "${APDLC_PRECOMMIT_DRY_RUN:-}" ]; then
+if [ -n "${TERROIR_PRECOMMIT_DRY_RUN:-}" ]; then
   if [ "$trigger" = 1 ]; then echo check; else echo pass; fi
   exit 0
 fi
@@ -123,41 +123,48 @@ while IFS=$'\t' read -r kind target; do
   trees=$(printf '%s\n%s' "$trees" "$tree" | awk '!seen[$0]++')
 done <<<"$targets"
 
-if [ -n "${APDLC_PRECOMMIT_PRINT_TREES:-}" ]; then
+if [ -n "${TERROIR_PRECOMMIT_PRINT_TREES:-}" ]; then
   printf '%s\n' "$trees"
   exit 0
 fi
 
-# A native service install: its binary and its configuration, per OS (ADR 0012). Git Bash may
-# expose ProgramFiles as PROGRAMFILES; ProgramData keeps its case.
-native=""
-config=""
-case "$(uname -s)" in
-  MINGW*|MSYS*|CYGWIN*)
-    pf="${ProgramFiles:-${PROGRAMFILES:-}}"
-    pd="${ProgramData:-${PROGRAMDATA:-}}"
-    if [ -n "$pf" ] && [ -n "$pd" ]; then
-      native="$(cygpath -u "$pf")/apdlc/apdlc.exe"
-      config="$(cygpath -u "$pd")/apdlc/config/service.json"
-    fi
-    ;;
-  Darwin)
-    native="/usr/local/libexec/apdlc/apdlc"
-    config="/Library/Application Support/apdlc/config/service.json"
-    ;;
-  *)
-    native="/opt/apdlc/apdlc"
-    config="/etc/apdlc/service.json"
-    ;;
-esac
+# Sets native and config to the binary and the configuration of a service install named $1, per OS
+# (ADR 0012), and fails when either is missing: a binary only ever reads its own install's list. Git
+# Bash may expose ProgramFiles as PROGRAMFILES; ProgramData keeps its case.
+find_install() {
+  local pf pd
+  native=""
+  config=""
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+      pf="${ProgramFiles:-${PROGRAMFILES:-}}"
+      pd="${ProgramData:-${PROGRAMDATA:-}}"
+      [ -n "$pf" ] && [ -n "$pd" ] || return 1
+      native="$(cygpath -u "$pf")/$1/$1.exe"
+      config="$(cygpath -u "$pd")/$1/config/service.json"
+      ;;
+    Darwin)
+      native="/usr/local/libexec/$1/$1"
+      config="/Library/Application Support/$1/config/service.json"
+      ;;
+    *)
+      native="/opt/$1/$1"
+      config="/etc/$1/service.json"
+      ;;
+  esac
+  [ -f "$config" ] && [ -x "$native" ]
+}
+
+# Remove the apdlc fallback once the user's machine is migrated (terroir service script migrate).
+find_install terroir || find_install apdlc || { native=""; config=""; }
 
 no_project() {
-  [ -n "${APDLC_PRECOMMIT_NO_PROJECT_OK:-}" ] && return 0
-  echo "pre-commit check refused the commit: no registered Project, so the private-name check would scan nothing. Register a Project, start Claude Code with APDLC_PRECOMMIT_NO_PROJECT_OK=1 in its environment, or commit from your own terminal." >&2
+  [ -n "${TERROIR_PRECOMMIT_NO_PROJECT_OK:-}" ] && return 0
+  echo "pre-commit check refused the commit: no registered Project, so the private-name check would scan nothing. Register a Project, start Claude Code with TERROIR_PRECOMMIT_NO_PROJECT_OK=1 in its environment, or commit from your own terminal." >&2
   exit 2
 }
 
-[ -n "${APDLC_PRECOMMIT_SERVICE_JSON:-}" ] && config="$APDLC_PRECOMMIT_SERVICE_JSON"
+[ -n "${TERROIR_PRECOMMIT_SERVICE_JSON:-}" ] && config="$TERROIR_PRECOMMIT_SERVICE_JSON"
 
 # Hygiene and the private-name check over one tree (the current directory).
 check_tree() {
@@ -172,7 +179,7 @@ check_tree() {
     exit 2
   fi
 
-  if [ -f "$config" ] && { [ -x "$native" ] || [ -n "${APDLC_PRECOMMIT_SERVICE_JSON:-}" ]; }; then
+  if [ -f "$config" ]; then
     # The registered Projects: the strings of the "projects" array, JSON escapes undone.
     set --
     while IFS= read -r project; do
@@ -191,7 +198,7 @@ check_tree() {
     return 0
   fi
 
-  # The container mounts the tree compose runs in (compose.yaml, `source: .`) at /apdlc-repo. A
+  # The container mounts the tree compose runs in (compose.yaml, `source: .`) at /terroir-repo. A
   # linked worktree has no .env (git-ignored): it reads the main clone's.
   local env_file=() main
   if [ ! -f .env ]; then
@@ -201,10 +208,10 @@ check_tree() {
   # shellcheck disable=SC2016 # expanded by the container's shell
   local names='set --; for d in /work/projects/*/; do [ -f "$d.agentic/project.json" ] && set -- "$@" --project "$d"; done
 if [ $# -eq 0 ]; then echo "no registered Project"; exit 0; fi
-if apdlc help | grep -q -- --files-from; then set -- "$@" --files-from -; fi
-exec apdlc check-names --repo /apdlc-repo "$@"'
-  if ! out=$(printf '%s\n' "$files" | MSYS_NO_PATHCONV=1 docker compose ${env_file[@]+"${env_file[@]}"} run --rm --no-deps -T --entrypoint sh apdlc -c "$names" 2>/dev/null); then
-    printf 'pre-commit check refused the commit: the private-name check failed or could not run in %s (is Docker up?).\n%s\n' "$PWD" "$out" >&2
+if terroir help | grep -q -- --files-from; then set -- "$@" --files-from -; fi
+exec terroir check-names --repo /terroir-repo "$@"'
+  if ! out=$(printf '%s\n' "$files" | MSYS_NO_PATHCONV=1 docker compose ${env_file[@]+"${env_file[@]}"} run --rm --no-deps -T --entrypoint sh terroir -c "$names" 2>/dev/null); then
+    printf 'pre-commit check refused the commit: the private-name check failed or could not run in %s (is Docker up, and does .env hold the TERROIR_ names of .env.example?).\n%s\n' "$PWD" "$out" >&2
     exit 2
   fi
   case "$out" in *"no registered Project"*) no_project ;; esac

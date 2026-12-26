@@ -1,9 +1,9 @@
 namespace Terroir.Core.Platform;
 
 /// <summary>
-/// The product's first name, where the program must still know it: its service (doctor reports one
-/// left behind) and its variables. The rename kept no alias, so a variable that is still set would be
-/// ignored and leave the user on a mode, a data root or a socket they did not choose: the program
+/// The product's first name, where the program must still know it: its service and its plugin (doctor
+/// reports one left behind) and its variables. The rename kept no alias, so a variable that is still
+/// set would be ignored and leave the user on a mode, a data root or a socket they did not choose: the program
 /// refuses to run instead (kill and revoke on an install only warn). The hook script
 /// (<c>send.sh</c>) makes the same check.
 /// </summary>
@@ -11,6 +11,9 @@ public static class LegacyNames
 {
     /// <summary>The service's name before the rename: on Windows, systemd and launchd.</summary>
     public const string Service = "apdlc";
+
+    /// <summary>The Claude Code plugin's name before the rename; its hook posts to the old service.</summary>
+    public const string Plugin = "apdlc-core";
 
     /// <summary>
     /// What registers a service of the old name on <paramref name="os"/>: a file (systemd, launchd),

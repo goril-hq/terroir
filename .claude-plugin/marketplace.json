@@ -1,11 +1,11 @@
 {
-  "name": "apdlc",
+  "name": "terroir",
   "owner": { "name": "someone" },
   "plugins": [
     {
-      "name": "apdlc-core",
-      "source": "./plugins/apdlc-core",
-      "description": "Sends every tool call to the apdlc service for its policy verdict; refuses the call when the service does not answer (fail closed)."
+      "name": "terroir-core",
+      "source": "./plugins/terroir-core",
+      "description": "Sends every tool call to the terroir service for its policy verdict; refuses the call when the service does not answer (fail closed)."
     }
   ]
 }

@@ -11,7 +11,7 @@ public class PreCommitHookTests
 {
     private const string Script = ".claude/hooks/pre-commit-check.sh";
 
-    private static (int Exit, string Output) Hook(string tool, string command, bool dryRun, string? serviceJson = null, string? cwd = null, bool printTrees = false)
+    private static (int Exit, string Output) Hook(string tool, string command, bool dryRun, string? serviceJson = null, string? cwd = null, bool printTrees = false, Dictionary<string, string>? env = null)
     {
         var root = CiScripts.RepoRoot();
         var payload = JsonSerializer.Serialize(new
@@ -29,11 +29,15 @@ public class PreCommitHookTests
             WorkingDirectory = root,
         };
         info.ArgumentList.Add(Path.Combine(root, Script).Replace('\\', '/'));
-        info.Environment["APDLC_PRECOMMIT_DRY_RUN"] = dryRun ? "1" : "";
-        info.Environment["APDLC_PRECOMMIT_NO_PROJECT_OK"] = "";
-        info.Environment["APDLC_PRECOMMIT_SERVICE_JSON"] = serviceJson?.Replace('\\', '/') ?? "";
-        info.Environment["APDLC_PRECOMMIT_PRINT_TREES"] = printTrees ? "1" : "";
+        info.Environment["TERROIR_PRECOMMIT_DRY_RUN"] = dryRun ? "1" : "";
+        info.Environment["TERROIR_PRECOMMIT_NO_PROJECT_OK"] = "";
+        info.Environment["TERROIR_PRECOMMIT_SERVICE_JSON"] = serviceJson?.Replace('\\', '/') ?? "";
+        info.Environment["TERROIR_PRECOMMIT_PRINT_TREES"] = printTrees ? "1" : "";
         info.Environment["CLAUDE_PROJECT_DIR"] = root;
+        foreach (var (k, v) in env ?? [])
+        {
+            info.Environment[k] = v;
+        }
 
         using var process = Process.Start(info)!;
         var stdout = process.StandardOutput.ReadToEndAsync();
@@ -202,6 +206,91 @@ public class PreCommitHookTests
             Assert.True(p.ExitCode == 0, $"git {string.Join(' ', args)}: {err.Result}");
             return output;
         }
+    }
+
+    // Which install checks the names: terroir's, else the one of the name before (until the user's
+    // machine is migrated), else a container (here a docker that always fails). A binary is used only
+    // with the Projects of its own service.json.
+    [WindowsBashFact]
+    public void The_installed_binary_runs_with_its_own_projects()
+    {
+        (string Installs, string? Used)[] cases =
+        [
+            ("terroir+config", "terroir"),
+            ("apdlc+config", "apdlc"),
+            ("terroir+config apdlc+config", "terroir"),
+            ("terroir apdlc+config", "apdlc"),
+            ("config:terroir apdlc+config", "apdlc"),
+            ("config:terroir apdlc", null),
+            ("terroir config:apdlc", null),
+            ("", null),
+        ];
+        foreach (var (installs, used) in cases)
+        {
+            var (exit, output) = HookWithInstalls(installs, checkNamesExit: 0, out var calls);
+
+            Assert.True(exit == (used is null ? 2 : 0), $"[{installs}] exit {exit}: {output}");
+            if (used is null)
+            {
+                Assert.Empty(calls);
+                Assert.Contains("the private-name check failed or could not run", output);
+                continue;
+            }
+
+            var call = Assert.Single(calls);
+            Assert.StartsWith($"{used} check-names --repo ", call);
+            Assert.Contains($"--project C:\\projects of {used} --files-from -", call);
+        }
+    }
+
+    [WindowsBashFact]
+    public void A_name_found_by_the_installed_binary_refuses_the_commit()
+    {
+        foreach (var installs in new[] { "terroir+config", "terroir+config apdlc+config", "apdlc+config" })
+        {
+            var (exit, output) = HookWithInstalls(installs, checkNamesExit: 1, out var calls);
+
+            Assert.True(exit == 2, $"[{installs}] exit {exit}: {output}");
+            Assert.Single(calls); // the other install is no second opinion
+            Assert.Contains("the private-name check failed", output);
+        }
+    }
+
+    // <name>+config: a whole install; <name>: its binary alone; config:<name>: its service.json alone.
+    private static (int Exit, string Output) HookWithInstalls(string installs, int checkNamesExit, out string[] calls)
+    {
+        using var repos = new GitRepos();
+        using var dir = new TempDir();
+        Directory.CreateDirectory(Path.Combine(repos.Main, ".github", "scripts"));
+        File.WriteAllText(Path.Combine(repos.Main, ".github", "scripts", "hygiene.sh"), "exit 0\n");
+        var log = Path.Combine(dir.Path, "calls.txt");
+        foreach (var install in installs.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var name = install.Replace("+config", "").Replace("config:", "");
+            if (!install.StartsWith("config:", StringComparison.Ordinal))
+            {
+                dir.Write($"pf/{name}/{name}.exe", $"#!/bin/sh\nprintf '%s\\n' \"{name} $*\" >> '{log.Replace('\\', '/')}'\nexit {checkNamesExit}\n");
+            }
+
+            if (install.Contains("config", StringComparison.Ordinal))
+            {
+                dir.Write($"pd/{name}/config/service.json", $"{{ \"projects\": [\"C:\\\\projects of {name}\"] }}");
+            }
+        }
+
+        dir.Write("bin/docker", "#!/bin/sh\nexit 1\n");
+        Directory.CreateDirectory(Path.Combine(dir.Path, "pf"));
+        Directory.CreateDirectory(Path.Combine(dir.Path, "pd"));
+        // Windows sets ProgramFiles again in every new process: bash takes the test's from a start file.
+        var start = dir.Write("start.sh", $"ProgramFiles='{Path.Combine(dir.Path, "pf")}'\n");
+        var result = Hook("Bash", "git commit -m x", dryRun: false, cwd: repos.Main, env: new()
+        {
+            ["BASH_ENV"] = start.Replace('\\', '/'),
+            ["ProgramData"] = Path.Combine(dir.Path, "pd"),
+            ["PATH"] = Path.Combine(dir.Path, "bin") + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH"),
+        });
+        calls = File.Exists(log) ? File.ReadAllLines(log) : [];
+        return result;
     }
 
     [BashFact]

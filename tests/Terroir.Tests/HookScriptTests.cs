@@ -111,7 +111,7 @@ public sealed class HookScriptTests : IAsyncLifetime
     /// </summary>
     private Run Send(string hookEvent, Dictionary<string, string> env, string payload = Payload, bool withoutProgramData = false)
     {
-        var script = Path.Combine(RepoRoot(), "plugins", "apdlc-core", "hooks", "send.sh").Replace('\\', '/');
+        var script = Path.Combine(RepoRoot(), "plugins", "terroir-core", "hooks", "send.sh").Replace('\\', '/');
         var start = new ProcessStartInfo(BashFactAttribute.Bash!)
         {
             RedirectStandardInput = true,
@@ -414,7 +414,7 @@ public sealed class HookScriptTests : IAsyncLifetime
     [Fact]
     public void The_script_has_lf_line_endings_and_no_em_dash()
     {
-        var bytes = File.ReadAllBytes(Path.Combine(RepoRoot(), "plugins", "apdlc-core", "hooks", "send.sh"));
+        var bytes = File.ReadAllBytes(Path.Combine(RepoRoot(), "plugins", "terroir-core", "hooks", "send.sh"));
         Assert.DoesNotContain((byte)'\r', bytes);
         Assert.DoesNotContain((char)0x2014, Encoding.UTF8.GetString(bytes)); // the em dash
     }

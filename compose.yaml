@@ -1,42 +1,42 @@
-# The apdlc service on the host's Docker (ADR 0011). Host paths come from .env (copy .env.example);
+# The terroir service on the host's Docker (ADR 0011). Host paths come from .env (copy .env.example);
 # .env is never committed. Start: docker compose up -d   Stop: docker compose down
-name: apdlc
+name: terroir
 
 services:
-  apdlc:
+  terroir:
     build:
       context: .
       dockerfile: Dockerfile
-    image: agentic-pdlc/apdlc:0.3.1
+    image: terroir/terroir:0.3.1
     restart: unless-stopped
     ports:
-      # Loopback only, never another interface. APDLC_PORT moves the host side; inside, 27613.
-      - "127.0.0.1:${APDLC_PORT:-27613}:27613"
+      # Loopback only, never another interface. TERROIR_PORT moves the host side; inside, 27613.
+      - "127.0.0.1:${TERROIR_PORT:-27613}:27613"
     environment:
       # The service accepts Host 127.0.0.1 or localhost on this port (browser refusal, design 2a).
-      APDLC_PORT: ${APDLC_PORT:-27613}
-      APDLC_PATH_MAP: ${APDLC_PATH_MAP:?set APDLC_PATH_MAP in .env}
-      APDLC_MODE: ${APDLC_MODE:-shadow}
-      APDLC_PACKS: ${APDLC_PACKS:-}
+      TERROIR_PORT: ${TERROIR_PORT:-27613}
+      TERROIR_PATH_MAP: ${TERROIR_PATH_MAP:?set TERROIR_PATH_MAP in .env}
+      TERROIR_MODE: ${TERROIR_MODE:-shadow}
+      TERROIR_PACKS: ${TERROIR_PACKS:-}
     volumes:
       - type: bind
-        source: ${APDLC_DATA_HOST:?set APDLC_DATA_HOST in .env}
+        source: ${TERROIR_DATA_HOST:?set TERROIR_DATA_HOST in .env}
         target: /data
       # Read-only in I0: nothing writes there yet. System-started runs (I7) mount their job's folders.
       - type: bind
-        source: ${APDLC_PROJECTS_HOST:?set APDLC_PROJECTS_HOST in .env}
+        source: ${TERROIR_PROJECTS_HOST:?set TERROIR_PROJECTS_HOST in .env}
         target: /work/projects
         read_only: true
       - type: bind
-        source: ${APDLC_TRANSCRIPTS_HOST:?set APDLC_TRANSCRIPTS_HOST in .env}
+        source: ${TERROIR_TRANSCRIPTS_HOST:?set TERROIR_TRANSCRIPTS_HOST in .env}
         target: /claude-transcripts
         read_only: true
       - type: bind
         source: .
-        target: /apdlc-repo
+        target: /terroir-repo
         read_only: true
       - type: bind
-        source: ${APDLC_BACKUP_HOST:?set APDLC_BACKUP_HOST in .env}
+        source: ${TERROIR_BACKUP_HOST:?set TERROIR_BACKUP_HOST in .env}
         target: /backup
     # The service uses about 20 MB (I0 spike); these caps keep a fault from weighing on the host.
     mem_limit: 256m

@@ -1,4 +1,4 @@
-// Posts extracted tool calls to an apdlc service in enforce mode, in time order, and records its
+// Posts extracted tool calls to a terroir service in enforce mode, in time order, and records its
 // answer per call; each session gets a SessionEnd after its last call (claims are released).
 // Usage: node tools/replay/replay.mjs <base-url> <calls.jsonl> <out.jsonl>
 import fs from 'node:fs';
