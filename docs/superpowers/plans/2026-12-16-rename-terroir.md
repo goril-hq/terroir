@@ -1,6 +1,6 @@
 # Rename to terroir: implementation plan
 
-**Status:** not started
+**Status:** in progress: Task 1 merged in #18, Tasks 2 to 9 built on `feat/rename-terroir` (an unticked step there is still open), Task 10 not started
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -129,12 +129,12 @@ in the P1 release, so the installed `apdlc` service protects the `terroir` paths
 - Modify: every `namespace Apdlc.` and `using Apdlc.`, `Directory.Build.props`, `InternalsVisibleTo`,
   `.github/workflows/*.yml` project paths, `Dockerfile` build paths, `docs/development.md` paths
 
-- [ ] **Step 1:** `git mv` the folders and files; rename namespaces and type names that carry
+- [x] **Step 1:** `git mv` the folders and files; rename namespaces and type names that carry
   `Apdlc` (for example `Answer.Apdlc` in `Doctor.cs` becomes `Answer.Terroir`). `AssemblyName` stays
   `apdlc` in this task.
-- [ ] **Step 2:** `dotnet test --configuration Release` passes with the same test count as before.
-- [ ] **Step 3:** `git grep -n 'Apdlc' -- src tests` prints nothing.
-- [ ] **Step 4: Commit** `refactor: rename the C# projects and namespaces to Terroir`.
+- [x] **Step 2:** `dotnet test --configuration Release` passes with the same test count as before.
+- [x] **Step 3:** `git grep -n 'Apdlc' -- src tests` prints nothing.
+- [x] **Step 4: Commit** `refactor: rename the C# projects and namespaces to Terroir`.
 
 ### Task 3: Runtime names
 
@@ -150,15 +150,15 @@ in the P1 release, so the installed `apdlc` service protects the `terroir` paths
   `ServiceScriptsTests.cs`, `NonceDoorTests.cs`, `CliTests.cs`, `HookScriptTests.cs`, and every
   vector whose command or message names `apdlc`
 
-- [ ] **Step 1:** update the tests to the name map (layout paths per OS, accounts, groups, socket,
+- [x] **Step 1:** update the tests to the name map (layout paths per OS, accounts, groups, socket,
   data root `%LOCALAPPDATA%\terroir\data`, `TERROIR_*` names, header `X-Terroir-Nonce`, backup file
   name). They fail.
-- [ ] **Step 2:** apply the name map to the code and the three service scripts.
-- [ ] **Step 3:** `dotnet test --configuration Release` passes; `git grep -n -i 'apdlc' -- src tests`
+- [x] **Step 2:** apply the name map to the code and the three service scripts.
+- [x] **Step 3:** `dotnet test --configuration Release` passes; `git grep -n -i 'apdlc' -- src tests`
   prints only `KillSwitchRule.cs` and `GuardPaths.cs` (Task 1's old-name branch, removed in Task 8)
   and the vectors of Task 1.
-- [ ] **Step 4:** native AOT publish for the host RID; `terroir help` and `terroir version` run.
-- [ ] **Step 5: Commit** `feat!: rename the program, service and its layout to terroir`.
+- [x] **Step 4:** native AOT publish for the host RID; `terroir help` and `terroir version` run.
+- [x] **Step 5: Commit** `feat!: rename the program, service and its layout to terroir`.
 
 ### Task 4: Leftover `APDLC_*` variables are refused
 
@@ -173,16 +173,16 @@ in the P1 release, so the installed `apdlc` service protects the `terroir` paths
   variable named `APDLC_*` is set (any case), else one message listing each such variable with its
   `TERROIR_` replacement.
 
-- [ ] **Step 1:** tests: `Refusal` is null on a clean host; with `APDLC_PORT=1` it returns a message
+- [x] **Step 1:** tests: `Refusal` is null on a clean host; with `APDLC_PORT=1` it returns a message
   containing `APDLC_PORT` and `TERROIR_PORT`; with `apdlc_mode` set (lower case) it refuses too; with
   both `APDLC_SOCKET` and `TERROIR_SOCKET` set it still refuses. `CliTests`: `terroir doctor` with
   `APDLC_DATA` set exits 2 and prints the message on stderr. `HookScriptTests`: `send.sh` with
   `APDLC_SOCKET` set exits 2 (Claude Code's blocking code) and names the variable.
-- [ ] **Step 2:** run them; they fail.
-- [ ] **Step 3:** implement `LegacyNames.Refusal`; `Main` and serve exit 2 with it; `send.sh` checks
+- [x] **Step 2:** run them; they fail.
+- [x] **Step 3:** implement `LegacyNames.Refusal`; `Main` and serve exit 2 with it; `send.sh` checks
   `env | grep -i '^APDLC_'` first.
-- [ ] **Step 4:** the suite passes.
-- [ ] **Step 5: Commit** `feat: refuse leftover APDLC_ variables`.
+- [x] **Step 4:** the suite passes.
+- [x] **Step 5: Commit** `feat: refuse leftover APDLC_ variables`.
 
 ### Task 5: Audit continuity
 
@@ -191,11 +191,11 @@ in the P1 release, so the installed `apdlc` service protects the `terroir` paths
   `tests/Terroir.Tests/Fixtures/audit-v0.3.0.jsonl` (a few records taken from a v0.3.0 test run, no
   real data)
 
-- [ ] **Step 1:** test: `compare` over a data root holding the v0.3.0 fixture and new records pairs
+- [x] **Step 1:** test: `compare` over a data root holding the v0.3.0 fixture and new records pairs
   both and counts them, as it does for one version.
-- [ ] **Step 2:** if it fails, fix the reader (expected: passes, since the record format is
+- [x] **Step 2:** if it fails, fix the reader (expected: passes, since the record format is
   unchanged); keep the test either way.
-- [ ] **Step 3: Commit** `test(shadow): read audit records written before the rename`.
+- [x] **Step 3: Commit** `test(shadow): read audit records written before the rename`.
 
 ### Task 6: `terroir service script migrate`
 
@@ -222,15 +222,15 @@ The script takes the new binary and `SHA256SUMS` like `upgrade` does and runs el
 5. Then uninstall `apdlc` (service, account, group, binary), rename its data root to
    `apdlc.migrated-<UTC stamp>`, never delete it; print the plugin steps of Task 7.
 
-- [ ] **Step 1:** tests on the rendered scripts (as the existing ones do): `migrate` is in `Actions`;
+- [x] **Step 1:** tests on the rendered scripts (as the existing ones do): `migrate` is in `Actions`;
   each script refuses a `terroir` config folder without the marker; deletes nothing under the old data
   root; checks `doctor` before uninstalling `apdlc`; rerun after step 3 skips steps 2 and 3.
   `DoctorTests`: an `apdlc` service still registered is reported with the `migrate` command.
-- [ ] **Step 2:** run them; they fail.
-- [ ] **Step 3:** write `migrate` in the three scripts, reusing their install and uninstall functions.
+- [x] **Step 2:** run them; they fail.
+- [x] **Step 3:** write `migrate` in the three scripts, reusing their install and uninstall functions.
 - [ ] **Step 4:** the suite passes; push the branch only on the user's word and read the
   `service-install` job on Windows and Linux (poll in a background loop, never a fixed sleep).
-- [ ] **Step 5: Commit** `feat(service): migrate an apdlc install to terroir`.
+- [x] **Step 5: Commit** `feat(service): migrate an apdlc install to terroir`.
 
 ### Task 7: Plugin, hooks, compose and image
 
@@ -243,13 +243,13 @@ The script takes the new binary and `SHA256SUMS` like `upgrade` does and runs el
   names); `src/Terroir.Cli/Doctor.cs` (plugin check)
 - Test: `PluginTests.cs`, `HookScriptTests.cs`, `DoctorTests.cs`
 
-- [ ] **Step 1:** tests: the marketplace lists `terroir-core` at `./plugins/terroir-core`; `doctor`
+- [x] **Step 1:** tests: the marketplace lists `terroir-core` at `./plugins/terroir-core`; `doctor`
   reports an enabled `apdlc-core` plugin with
   `claude plugin uninstall apdlc-core` and the `terroir-core` install command.
-- [ ] **Step 2:** fail, implement, pass.
-- [ ] **Step 3:** `bash .github/scripts/hygiene.sh` passes. The pre-commit hook still finds the
+- [x] **Step 2:** fail, implement, pass.
+- [x] **Step 3:** `bash .github/scripts/hygiene.sh` passes. The pre-commit hook still finds the
   installed `apdlc` until the cut-over: keep both layouts in its lookup until Task 8.
-- [ ] **Step 4: Commit** `feat!: rename the plugin, hooks, compose service and image to terroir`.
+- [x] **Step 4: Commit** `feat!: rename the plugin, hooks, compose service and image to terroir`.
 
 ### Task 8: Drop the old names from the guard
 
@@ -259,10 +259,10 @@ The script takes the new binary and `SHA256SUMS` like `upgrade` does and runs el
   `apdlc resume` after migration names no program of ours: decision as for any unknown program),
   keep the `terroir` ones; remove the `apdlc` branch of each regex and of the hook's lookup.
 - [ ] **Step 2:** suite and `mutation-tester` pass; counts in the roadmap.
-- [ ] **Step 3:** `git grep -n -i 'apdlc' -- . ':!docs/spec-history' ':!audit' ':!CHANGELOG.md'
+- [x] **Step 3:** `git grep -n -i 'apdlc' -- . ':!docs/spec-history' ':!audit' ':!CHANGELOG.md'
   ':!docs/decision-log.md' ':!docs/architecture-decisions' ':!docs/superpowers'` prints only Task 4
   and Task 6 code (the refusal and the migration) and their tests.
-- [ ] **Step 4: Commit** `refactor(guard): drop the apdlc names`.
+- [x] **Step 4: Commit** `refactor(guard): drop the apdlc names`.
 
 ### Task 9: Documents, logo and decision record
 
@@ -285,8 +285,8 @@ The script takes the new binary and `SHA256SUMS` like `upgrade` does and runs el
   reference this plan), `CHANGELOG.md` (v0.4.0, breaking: every name in the map, the migration, the
   `APDLC_*` refusal)
 
-- [ ] **Step 1:** apply the name map to the living documents; leave history as the constraints say.
-- [ ] **Step 2:** `grep -c $'\xe2\x80\x94'` on every changed document prints 0; `Terroir` with a
+- [x] **Step 1:** apply the name map to the living documents; leave history as the constraints say.
+- [x] **Step 2:** `grep -c $'\xe2\x80\x94'` on every changed document prints 0; `Terroir` with a
   capital appears only in C# identifiers (`git grep -n 'Terroir' -- '*.md'` shows code spans only).
 - [ ] **Step 3:** the private-name check against every registered Project, then `hygiene.sh`.
 - [ ] **Step 4:** publish for `win-x64`; Explorer shows the icon on `terroir.exe`, and its

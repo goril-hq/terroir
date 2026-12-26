@@ -1,4 +1,4 @@
-# Working in agentic-pdlc
+# Working in terroir
 
 What the project is: `README.md`. Where it stands: `docs/implementation-roadmap.md` (Progress), the slice journal in `docs/progress-log.md`.
 How to build, test, release: `docs/development.md`. Why things are as they are: the ADRs in
@@ -11,7 +11,7 @@ design, and record a new decision in the decision log rather than editing an acc
   hardware detail. Those are parameters: `.env` (git-ignored) and each Project's `.agentic/`.
   Examples use the synthetic user `someone`, owner `someone`, repo `example`. Before every commit,
   run the private-name check against every registered Project (Git Bash):
-  `MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -T apdlc check-names --repo /apdlc-repo --project /work/projects/<project>`
+  `MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -T terroir check-names --repo /terroir-repo --project /work/projects/<project>`
   It prints file and line only, never the name, and scans the whole tree, git-ignored files
   included; the pre-commit hook scans only what Git could commit (`--files-from`). Then
   `bash .github/scripts/hygiene.sh`.
@@ -38,9 +38,11 @@ design, and record a new decision in the decision log rather than editing an acc
   above that (APPROVAL here, since 2026-12-09); if a merge is denied, the user merges.
   `/pr-flow` has the steps.
 - **The running service is the user's.** Do not `docker compose build`, `up`, `restart` or `down`
-  the `apdlc` service without asking: the first Project's hooks call it, and while a shadow
+  the `terroir` service without asking: the first Project's hooks call it, and while a shadow
   comparison runs (roadmap, I1) a rebuild would mix two versions in the measurement. The same
-  holds for the native service: do not stop, restart or replace it without asking.
+  holds for the native service: do not stop, restart or replace it without asking. Until the user's
+  machine is migrated to v0.4.0, the running service and container are named `apdlc`: the same rule
+  protects them.
   One-off `docker compose run --rm --no-deps` for a check is fine. Stop every process a check
   started (`dotnet build-server shutdown` after builds).
 - **Worktrees** made by hand live in the user's temp folder, `%TEMP%\wt\<repo>\<name>`, never
@@ -92,6 +94,6 @@ design, and record a new decision in the decision log rather than editing an acc
 
 ## Layout
 
-`src/Terroir.Core` (rules, dispatcher, shell parsing, Project layer), `src/Terroir.Cli` (the `apdlc`
+`src/Terroir.Core` (rules, dispatcher, shell parsing, Project layer), `src/Terroir.Cli` (the `terroir`
 program and service), `tests/` (xunit and JSON vectors), `templates/.agentic/` (per-Project
 configuration), `.github/` (CI, release, Dependabot), `docs/` (design and decisions).

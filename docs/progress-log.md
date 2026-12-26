@@ -1298,7 +1298,7 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   not a false block; no fix.
 
 - **The rename to terroir** (2026-12-26, branch `feat/rename-terroir`, plan
-  `docs/superpowers/plans/2026-12-16-rename-terroir.md`, Tasks 2 to 8; Task 1 shipped in v0.3.1):
+  `docs/superpowers/plans/2026-12-16-rename-terroir.md`, Tasks 2 to 9; Task 1 shipped in v0.3.1):
   - **Task 2:** the projects and namespaces are `Terroir.*`. **Task 3:** the program, service,
     accounts, folders, socket, `TERROIR_*` variables and messages. No vector changed.
   - **Task 4:** a leftover `APDLC_*` variable makes the program and the hook refuse, naming it and
@@ -1314,6 +1314,9 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     data root a migration or an undo sets aside (`apdlc.migrated-*`, `terroir.rolled-back-*`, beside
     the service's data root) is refused as a data root is. Before this change such a folder could be
     removed without a question.
+  - **Task 9:** the living documents and templates, the README header with the logo, the icon and
+    version details of the Windows binary, the image labels, the decision rows and the changelog. The
+    code of the rules did not change.
   - **Counts:** vectors 4862 before Task 8, 4753 after (core 4001, packs 752 unchanged): 36 added
     (sps-379 to sps-414), 145 removed, each with a `terroir` twin of the same input and verdict, 25
     kept as negatives with their new verdict, and one that keeps its own (sps-047). `dotnet test

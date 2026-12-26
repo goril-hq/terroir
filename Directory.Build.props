@@ -9,6 +9,10 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <Deterministic>true</Deterministic>
     <Version>0.3.1</Version>
-    <Authors>agentic-pdlc</Authors>
+    <!-- The assembly attributes, and on Windows the details of the file (Explorer, Properties). -->
+    <Product>terroir</Product>
+    <Company>GoRil</Company>
+    <Authors>GoRil</Authors>
+    <Copyright>Copyright 2026 GoRil</Copyright>
   </PropertyGroup>
 </Project>

@@ -68,22 +68,22 @@ product requirements of this system; several are now carried by spec 3.0, noted 
 | UR-06 | No client, customer or host name in this repository. | every increment; a repository check in `tests/` | §15.2 |
 | UR-07 | The user's rules for every project hold in every Project: no em dash in text others read (documents, commit messages; code and data files are free since 2026-12-16), no Claude attribution, French for client-facing text and English inside, absolute dates, configuration scoped to the repository, Rider owns the runtime, nothing leaves the PC without the user's word. | core rule modules (I1); language rules per Client (K03) | operator level (`operator.json`), K03 |
 | UR-08 | Every core and pack tool runs on Windows, Linux and macOS; the system code is C# on .NET 11 (user, 2026-11-28). Project-layer tools may stay platform-specific when the Project itself is. | ADR 0003, 0005, 0008; I0 test matrix (macOS untested until a Mac or runner exists) | none (an ADR matter) |
-| UR-09 | Nothing installed on the host beyond Claude Code and the `apdlc` service; Docker only for development and background sandboxes; how usage is imported natively is decided in I3 (user, restated 2026-11-29; first written 2026-11-28 as "nothing beyond Docker and Claude Code, the system in a container"). | ADR 0012 (superseding parts of 0008 and 0011); `docs/installation.md`; I3 for usage import | none (an ADR matter) |
+| UR-09 | Nothing installed on the host beyond Claude Code and the `terroir` service; Docker only for development and background sandboxes; how usage is imported natively is decided in I3 (user, restated 2026-11-29; first written 2026-11-28 as "nothing beyond Docker and Claude Code, the system in a container"). | ADR 0012 (superseding parts of 0008 and 0011); `docs/installation.md`; I3 for usage import | none (an ADR matter) |
 
 ## 4. Glossary extensions (§3)
 
 | Term | Definition |
 |---|---|
-| **Core** | The `apdlc-core` plugin: what is true on every Project. |
-| **Pack** | A named rule set compiled into `apdlc`, enabled per Project in `.agentic/project.json`; it may later ship a plugin with skills or agents (decision log 2026-11-28). |
+| **Core** | The `terroir-core` plugin: what is true on every Project. |
+| **Pack** | A named rule set compiled into `terroir`, enabled per Project in `.agentic/project.json`; it may later ship a plugin with skills or agents (decision log 2026-11-28). |
 | **Project layer** | A Project's `.agentic/` and `.claude/` folders: its facts, policy and conventions. |
 | **Dispatcher** | The single process per hook event that runs every rule module and returns one decision (ADR 0005); the guard of spec 3.0. |
-| **Rule module** | One policy rule set inside `apdlc`, proved by its own test vectors, run by the dispatcher. |
+| **Rule module** | One policy rule set inside `terroir`, proved by its own test vectors, run by the dispatcher. |
 | **Test vector** | A platform-neutral sample (a command or an edit, its shell, the expected verdict) used to prove a rule, and the parity of a port. |
 | **Action ID** | The identifier of an action at level APPROVAL, for example `A-20261128-007` (ADR 0006). A delivery plan has an ID of the same form. |
-| **Launch point** | A place where the system starts AI work: the Agent and Workflow tools, `apdlc run`, a schedule (ADR 0007). |
+| **Launch point** | A place where the system starts AI work: the Agent and Workflow tools, `terroir run`, a schedule (ADR 0007). |
 | **Local accounting** | Usage measured from Claude Code's transcripts on this PC (§9.2). |
 | **Container** | The one pinned Linux image that runs the whole system on the host's Docker (ADR 0011). |
-| **Hook shim** | The small script (`send.sh`, one `curl` call) each hook runs on the host to reach the dispatcher: over the service's Unix socket on a service install, else over TCP on `127.0.0.1:APDLC_PORT` to the container (ADR 0005, 0011, 0012). |
-| **Native service** | The same `apdlc` built as a native binary and installed as an OS service under its own account: the production install (ADR 0012, which supersedes the "fallback" wording of ADR 0008). The container is the development form. |
+| **Hook shim** | The small script (`send.sh`, one `curl` call) each hook runs on the host to reach the dispatcher: over the service's Unix socket on a service install, else over TCP on `127.0.0.1:TERROIR_PORT` to the container (ADR 0005, 0011, 0012). |
+| **Native service** | The same `terroir` built as a native binary and installed as an OS service under its own account: the production install (ADR 0012, which supersedes the "fallback" wording of ADR 0008). The container is the development form. |
 | **Control tower** | The live local web app (ADR 0009); it shows the delivery screen. |

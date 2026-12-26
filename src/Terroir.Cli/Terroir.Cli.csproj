@@ -11,6 +11,11 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
+  <!-- The icon Explorer shows on terroir.exe; only a Windows binary carries one. -->
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('win'))">
+    <ApplicationIcon>..\..\assets\brand\terroir.ico</ApplicationIcon>
+  </PropertyGroup>
+
   <ItemGroup>
     <!-- The service (ADR 0011): ASP.NET Core minimal APIs, slim builder, AOT-compatible. -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

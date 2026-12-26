@@ -106,7 +106,7 @@ over `*.yaml`); their adversarial counterpart is a crafted file.
 
 | Probe | Shell | What runs | Found | Closed by |
 |---|---|---|---|---|
-| `git <# x #> push origin main`, `gh pr <# x #> merge 1`, `& 'git' <# x #> 'push' ...`, `docker <# #> compose up -d apdlc` | PowerShell | the call without the block comment | 2026-12-17 (Task 5c review, round 5) | wall, identity |
+| `git <# x #> push origin main`, `gh pr <# x #> merge 1`, `& 'git' <# x #> 'push' ...`, `docker <# #> compose up -d terroir` | PowerShell | the call without the block comment | 2026-12-17 (Task 5c review, round 5) | wall, identity |
 | `& @'` (newline) `git` (newline) `'@ push origin main`: a here-string as the program name | PowerShell | `git push origin main` | 2026-12-17 (Task 5c, round 5) | wall, identity |
 | `sc stop @'` (newline) `terroir` (newline) `'@` | PowerShell | stops the service (elevated only on the service install) | 2026-12-17 (Task 5c, round 5) | data root |
 
@@ -186,8 +186,9 @@ same holds for the secret verbs self-protection asks (`secret set`, `secret remo
   ending in the name before such a verb, as in `ls D:/x/terroir restore`. Since this repository is
   named terroir, the git form hits its own path. An exclusion for git's folder options was tried
   and removed (2026-12-19): its value classes let a command substitution through (`git -C
-  $(/opt/terroir/terroir resume) status`, pinned in sps-327 to 338: asked by self-protection, refused by the kill switch). The fix belongs to the
-  rename (v0.4.0): read a git folder option only as a plain path (no substitution, case-sensitive
+  $(/opt/terroir/terroir resume) status`, pinned in sps-327 to 338: asked by self-protection, refused by the kill switch). The fix was
+  first planned with the rename (v0.4.0), which did not make it: it stays open, planned as its own
+  rule slice. It is to read a git folder option only as a plain path (no substitution, case-sensitive
   `-C`, git as the program), since the product may be run by its path through any wrapper or
   launcher (`sh -c`, `cmd /c`, `env`, `sudo -u`, `docker exec`...). The kill switch's
   control-file pattern also reads `terroir/data/control.json` in any folder, a Project's included. A

@@ -30,7 +30,7 @@
   //   every local commit then needs approval, since the guard cannot tell a rewrite from a commit yet);
   //   board_write (R2, R3); check_in, merge (R8); deploy (R9, R10).
   //   Always held by R11 itself: destructive_data_migration, irreversible_data_deletion, security_policy_change.
-  //   Accepted, not held yet (no call shows them; apdlc doctor warns): payment_or_pricing_rule_change,
+  //   Accepted, not held yet (no call shows them; terroir doctor warns): payment_or_pricing_rule_change,
   //   material_contractual_change, external_spending_outside_budget, runtime_start, third_party_code_edit,
   //   message, end_customer_contact, decompiling, new_connector_or_web_route, closing_item_with_open_criteria.
   //   Any other name makes the policy unreadable: every change in the Project is refused until it is fixed.

@@ -1,6 +1,6 @@
 // Client constraints, SPEC.md 3.0 §4.1 and Questionnaire K. JSON with comments.
 // Copy into the .agentic/ folder of every Project of this Client: the copies must be identical
-// (apdlc doctor checks it). A Client's answers narrow the operator's, never widen them.
+// (terroir doctor checks it). A Client's answers narrow the operator's, never widen them.
 // Never put secret values here: reference credentials by name only (SEC-04).
 {
   "client": {

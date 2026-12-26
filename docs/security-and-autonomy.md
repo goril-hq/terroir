@@ -44,7 +44,7 @@ and `security_policy_change` are held by R11's own patterns whatever the list sa
 shows yet (`payment_or_pricing_rule_change`, `material_contractual_change`,
 `external_spending_outside_budget`, `runtime_start`, `third_party_code_edit`, `message`,
 `end_customer_contact`, `decompiling`, `new_connector_or_web_route`,
-`closing_item_with_open_criteria`) are accepted and not held; `apdlc doctor` warns. Any other name,
+`closing_item_with_open_criteria`) are accepted and not held; `terroir doctor` warns. Any other name,
 a `restricted_actions` that is not a list of names, or an `autonomy-policy.json` or `client.json`
 that is not JSON, makes the policy unreadable: `core.project-access` refuses every call that can
 change something until it is fixed, and doctor names what is wrong.
@@ -120,7 +120,7 @@ change something until it is fixed, and doctor names what is wrong.
 - **Claude Code permission rules** are a second layer for whole tools (deny lists per client
   policy). Claude Code's own prompt carries the rules' "ask" decisions: what only the user can
   judge is put to them there, where a session cannot answer (decision log, 2026-11-28).
-- **State** the rules need (approvals, reservations, claims) comes from `apdlc`; agent text cannot
+- **State** the rules need (approvals, reservations, claims) comes from `terroir`; agent text cannot
   change it.
 
 ## 3. Approvals and escalation channel (H07)
@@ -154,35 +154,35 @@ user's presence (SEC-16): once per plan under `plan`, once per write under `per-
 - The leak detector (PostToolUse) reports any secret registered in the secret store found in a
   tool's input or output, by name, never by value. The store is machine-wide, in the data root
   (`secrets.json`), and keeps only lengths and hashes of each form a value takes in a transcript;
-  the user registers each secret with `apdlc secret set NAME` (elevated on a service install).
+  the user registers each secret with `terroir secret set NAME` (elevated on a service install).
   User-scope variables are no longer read: the service account cannot see them (audit CTRL-01).
   Both the raw payload and its decoded strings are scanned, so a value holding a quote, a backslash
   or a tab, or written with JSON `\u` escapes, is caught; a store it cannot read is reported on each
   call. Matching covers exact forms only, so these are not caught: a percent-encoded value, the
   base64 of the value followed by a newline, URL-safe or line-wrapped base64, hex, and doubly
   escaped JSON. In shadow mode a SECRET LEAK report, and the report of a store it cannot read, go
-  to the audit only (the leak rule does not act in shadow mode); `apdlc doctor` is what tells the
-  user the store is empty or unreadable. A session's `apdlc secret set` or `remove` is asked
+  to the audit only (the leak rule does not act in shadow mode); `terroir doctor` is what tells the
+  user the store is empty or unreadable. A session's `terroir secret set` or `remove` is asked
   (`core.self-protection`), and the store's files in the data root are refused like the rest of it.
 
 ## 5. Kill switch and revocation (SEC-11, FR-029)
 
-`apdlc kill` (global or per Project; per Client planned in I2; from the tower, or from a terminal:
-`apdlc kill` on the host for the native service, `docker compose exec` for the container) sets the switch in
-`system.db`; the dispatcher denies every tool call of system-started runs immediately; `apdlc` ends
+`terroir kill` (global or per Project; per Client planned in I2; from the tower, or from a terminal:
+`terroir kill` on the host for the native service, `docker compose exec` for the container) sets the switch in
+`system.db`; the dispatcher denies every tool call of system-started runs immediately; `terroir` ends
 their processes within 60 s (each is to run in its own sandbox container started by the native
 service, ADR 0012 and the 2026-11-29 background direction in the decision log, so stopping those
 containers also stops them);
-the tower shows the state. `apdlc revoke <integration>` disables one integration per Project (for example board reads),
+the tower shows the state. `terroir revoke <integration>` disables one integration per Project (for example board reads),
 enforced by the dispatcher. Interactive sessions see the switch too: their gated actions are denied
 while it is on.
 
 As built (I1, 2026-11-28):
 
-- `apdlc kill [--project <id>] [--reason <text>]`, `apdlc resume [--project <id>]`,
-  `apdlc revoke|restore <integration> --project <id>` and `apdlc control`, run by the user (on a
+- `terroir kill [--project <id>] [--reason <text>]`, `terroir resume [--project <id>]`,
+  `terroir revoke|restore <integration> --project <id>` and `terroir control`, run by the user (on a
   service install from any terminal, with `resume` and `restore` elevated since they loosen the
-  guard; in the container with `docker compose exec apdlc apdlc ...`; `docs/usage.md`; the full
+  guard; in the container with `docker compose exec terroir terroir ...`; `docs/usage.md`; the full
   state of every Project is read elevated, unelevated `control` shows the tier-1 view). State in
   `control.json` under the data root (the `control`
   table of `system.db` with I3), every change appended to `control-log.jsonl`; the service reads it on
@@ -192,7 +192,7 @@ As built (I1, 2026-11-28):
   local git change, no in-place edit, nothing opaque, nothing run unread). Everything else is denied.
 - An integration is a pack (`azure-devops`, `tfvc`: refused in a command or in a script it runs) or
   an MCP server (`mcp:<server>`: its tools refused).
-- **Lifting is the user's act**: a session's `apdlc resume` or `apdlc restore`, and any change to the
+- **Lifting is the user's act**: a session's `terroir resume` or `terroir restore`, and any change to the
   control files, are refused; turning the switch on from a session is allowed.
 - The switch **acts in shadow mode too**: shadow mode compares ported rules with the guards they
   replace, and a stop ordered by the user must stop.
@@ -223,7 +223,7 @@ As built (I1, 2026-11-28):
 | SEC-12 | per-Project databases, retention per D06, deletion by folder |
 | SEC-13 | verifier contracts (agent contracts) |
 | SEC-14 | insert-only `audit_event`, `approval`, `work_item_transition` |
-| SEC-15 | one `project.db` per Project, each belonging to one Client; no index, memory or credential spanning two Clients; `client.json` identical across a Client's Projects (`apdlc doctor`) |
+| SEC-15 | one `project.db` per Project, each belonging to one Client; no index, memory or credential spanning two Clients; `client.json` identical across a Client's Projects (`terroir doctor`) |
 | SEC-16 | the guard-wall design's presence-gated write key (parts 2 and 4), once per plan or per write |
 | SEC-17 | the hook shim exits 2 when the service does not answer; an unreadable payload or command is refused (ADR 0005, 0011) |
 | SEC-18 | `core.self-protection` in the guard layer: changes to `.agentic/`, Claude Code settings and plugins, the service and git hooks are asked, and since guard hardening slice (b) every file that runs a program beside the guard (§7, "Every guard file is protected"); the data root (audit, control, claims) is never written by a session |
@@ -255,14 +255,14 @@ As built (I1, 2026-11-28):
   (`/path-map` echoes the path it was given, container only), so a session learns nothing about the
   user's other Projects from them. The hook routes are not yet held to that: the deny reason of
   `core.project-access` names a registered root, a fix planned with the hook-route slice. Tier 3,
-  elevated: `/audit`, the full `/control` and any other `/access` path, through the nonce door: an elevated `apdlc door <operation>` writes a one-use
+  elevated: `/audit`, the full `/control` and any other `/access` path, through the nonce door: an elevated `terroir door <operation>` writes a one-use
   file (valid 60 s) in `config/nonce/`, which sessions can neither list nor write, and the service
   checks its owner, that it is no link, its expiry, operation, arguments and body hash, and deletes
   it before it acts. The operations are `audit.read`, `access.check`, `control.read`, and `secret.set`,
   `secret.remove` and `secret.list` (`POST`, `DELETE` and `GET /secrets`; the value travels only in
   the body, list answers names only). Tier 2
   (presence) has no route yet (I2). The door exists only on a service install; the container and a
-  hand-run `serve` have no tier-3 routes, and there `apdlc compare` reads the audit files directly.
+  hand-run `serve` have no tier-3 routes, and there `terroir compare` reads the audit files directly.
   Every pattern the process builds has a 200 ms match timeout, so a crafted command cannot hold a
   thread; a timeout is a rule error and a fail-closed rule refuses the call.
 - **Every guard file is protected** (guard hardening slice (b), decision log 2026-12-11). Besides
@@ -318,5 +318,5 @@ As built (I1, 2026-11-28):
 - **Parallel sessions**: one writer per checkout through claims; at most two writer sessions per PC.
 - **Hygiene of what leaves the PC**: no em dash, no Claude attribution, a work item reference in
   commits where the Project requires it.
-- **Backups**: the data root and the Projects' repositories without a remote, by `apdlc backup` to a
+- **Backups**: the data root and the Projects' repositories without a remote, by `terroir backup` to a
   host folder mounted for it, run on the user's word.

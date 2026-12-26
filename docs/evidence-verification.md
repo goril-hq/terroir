@@ -21,7 +21,7 @@ Return FAIL for a proven mismatch, out-of-scope change, timeout or observer erro
 
 ## Implementation order
 
-1. **EV1 | Contract and fixtures.** Add immutable records under `src/Apdlc.Core/Verification/` and versioned cases under `tests/vectors/verification/`. Test round trips, unsupported versions, missing fields and sanitized output in `tests/Apdlc.Tests/Verification/`. Keep the existing audit format readable.
+1. **EV1 | Contract and fixtures.** Add immutable records under `src/Terroir.Core/Verification/` and versioned cases under `tests/vectors/verification/`. Test round trips, unsupported versions, missing fields and sanitized output in `tests/Terroir.Tests/Verification/`. Keep the existing audit format readable.
 2. **EV2 | Correlation.** Read `AuditRecord` and `TranscriptCall` from `Shadow/ShadowComparison.cs` through a read-only adapter. Use runner-assigned call IDs for synthetic evidence. Historical records lacking a unique link or policy revision stay UNKNOWN. Test duplicate inputs, retries, shuffled events, stale evidence and identical IDs in different Projects. Avoid changing the dispatcher or adding hook latency.
 3. **EV3 | Independent observer.** Build a test-only fake writer with a complete operation journal and a runner that compares the entire disposable workspace before and after each case. Include write-then-revert and unrelated edits. Reject any attempt to use the builder's report as an observation.
 4. **EV4 | Evaluator and report.** Implement the precedence above as a pure function. Emit one sanitized result per attempt and counts by verdict, disposition and reason. Distinguish an expected negative fixture passing its assertion from a delivery passing verification.

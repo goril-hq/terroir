@@ -1,6 +1,6 @@
 # I4 | Recoverable card delivery
 
-Proposed implementation slices for the [roadmap](implementation-roadmap.md). Preserve SPEC.md §§7.4 and 7.7, C10, SEC-07 and SEC-08. Use the existing lifecycle and keep `apdlc job` as its sole writer in `project.db`. Start in session mode with a fake clock, two simulated workers and a recording adapter. No background scheduling or change to I2 authority.
+Proposed implementation slices for the [roadmap](implementation-roadmap.md). Preserve SPEC.md §§7.4 and 7.7, C10, SEC-07 and SEC-08. Use the existing lifecycle and keep `terroir job` as its sole writer in `project.db`. Start in session mode with a fake clock, two simulated workers and a recording adapter. No background scheduling or change to I2 authority.
 
 ## Build in order
 

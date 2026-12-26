@@ -10,10 +10,10 @@ in `global.json`). A user who only runs the system needs neither: the service in
 |---|---|
 | `terroir.slnx` | the solution |
 | `src/Terroir.Core` | the rules, the shell readers, the dispatcher, the Project layer and the stores (control state, claims), the shadow comparison, the platform layer and the privacy check |
-| `src/Terroir.Cli` | the `apdlc` command line and service entry point, published native AOT |
+| `src/Terroir.Cli` | the `terroir` command line and service entry point, published native AOT |
 | `tests/Terroir.Tests` | xUnit tests; synthetic data only (`synthetic` names, `Contoso` and similar) |
 | `tests/vectors` | the JSON test vectors that prove the rules (format in its README) |
-| `plugins/` | the `apdlc-core` plugin: hook registration and the hook script (ADR 0002) |
+| `plugins/` | the `terroir-core` plugin: hook registration and the hook script (ADR 0002) |
 | `tools/replay` | the release gate's replay of real calls (its README) |
 | `templates/.agentic` | the per-Project configuration a Project copies |
 | `.github` | workflows, scripts, Dependabot and the ruleset file |
@@ -52,8 +52,8 @@ stop only what the build started, never the user's own (Rider owns the runtime).
 ## The container, the development loop
 
 The container runs the binary built from the working tree, on TCP, with the host folders of `.env`
-mounted: the loop for changing `apdlc` itself. Daily use runs the service install instead
-(`docs/installation.md`, ADR 0012); run one or the other on a machine, never both (`apdlc doctor`
+mounted: the loop for changing `terroir` itself. Daily use runs the service install instead
+(`docs/installation.md`, ADR 0012); run one or the other on a machine, never both (`terroir doctor`
 refuses it). The container is also the future sandbox runtime of background runs (decision log,
 2026-11-29).
 
@@ -62,16 +62,16 @@ copy .env.example .env        # then set your host paths; .env is never committe
 docker compose build
 docker compose up -d
 curl http://127.0.0.1:27613/health
-docker compose exec apdlc apdlc doctor
+docker compose exec terroir terroir doctor
 docker compose down
 ```
 
-- Port 27613 by default (7600 before 2026-11-29); `APDLC_PORT` in `.env` moves it, and the same
+- Port 27613 by default (7600 before 2026-11-29); `TERROIR_PORT` in `.env` moves it, and the same
   value in Claude Code's settings `env` makes the hooks follow. The service refuses a browser
   request (an `Origin` header, or a `Host` other than `127.0.0.1`, `localhost` or `[::1]`).
 - With no service install on the machine, the plugin's hook posts to the container over TCP. If
   a service install is present (its `service.json` exists), the hook uses its socket only.
-- A native `apdlc serve` started by hand (`docs/usage.md`) is the other development form, used by
+- A native `terroir serve` started by hand (`docs/usage.md`) is the other development form, used by
   the release gate below; it keeps its data in your own data root.
 
 - From Git Bash, arguments that look like paths (`/backup`) are rewritten into Windows paths before
@@ -136,12 +136,12 @@ not.
   home folder, 3 no personal e-mail, 4 Markdown tables well formed, 5 a status line on every plan, 6 every workflow action
   pinned by commit SHA.
 - No private name in the repository (UR-06): run, for every registered Project,
-  `apdlc check-names --repo <this repository> --project <project root>`. It reads the names from
+  `terroir check-names --repo <this repository> --project <project root>`. It reads the names from
   the Project's own `.agentic/project.json` and reports only file and line, never the name. With
   `--files-from -` it scans only the paths given on stdin; fed by `git ls-files -co
   --exclude-standard` (as the pre-commit hook does), it leaves out git-ignored local files such
   as `.env` or `.agentic/`, which can never be committed. Without it, it scans the whole tree.
-  The hook refuses a commit when no Project is registered; `APDLC_PRECOMMIT_NO_PROJECT_OK=1` accepts
+  The hook refuses a commit when no Project is registered; `TERROIR_PRECOMMIT_NO_PROJECT_OK=1` accepts
   that, but the hook reads it from the environment of the Claude Code process, so start Claude Code
   with it set, or commit from your own terminal (a prefix on the command does not reach the hook).
 - No em dash in a document written for this repository (`.md`, `.markdown`, `.mdx`, `.txt`, `.rst`,
@@ -161,15 +161,16 @@ a scratch folder outside this repository, never into a commit.
 1. Build the new code into a folder outside the repository:
    `dotnet build src/Terroir.Cli -c Release -o <scratch>/bin-new --disable-build-servers`. The
    released version is its published binary: given `--base-version` and no `--base`, the driver
-   downloads it with `gh` (`--base-repo <owner/repo>`, default this clone's origin) and checks it
-   against the release's `SHA256SUMS`. Only when no binary is published, build the released commit
+   downloads it with `gh` (`--base-repo <owner/repo>`, default this clone's origin; a version below
+   v0.4.0 under its old name, `apdlc`) and checks it against the release's `SHA256SUMS`. Only when
+   no binary is published, build the released commit
    (`git archive <released commit> | tar -x -C <scratch>/base-src`, the same build into
    `<scratch>/bin-base`) and give `--base`.
 2. `node tools/replay/gate.mjs --transcripts <transcript folder of the Project> --base-version <X.Y.Z> --new <scratch>/bin-new --packs <packs>`
    extracts the calls, serves each build natively (enforce mode, its own data root, the Project's
    packs, no path map, ports 7611 and 7612), replays the new code alone first and then the released
    version, compares, writes the summary, stops both services and deletes their state. The running
-   `apdlc` container and the installed native service are not touched; a port already in use is
+   `terroir` container and the installed native service are not touched; a port already in use is
    refused. Later in the same release cycle,
    `node tools/replay/gate.mjs --calls latest --base-version <X.Y.Z> --new <scratch>/bin-new --packs <packs>`
    reuses the kept extraction and the released version's stored verdicts (keyed by its version, the
@@ -239,7 +240,7 @@ the new digests the same way (decision log, 2026-11-28).
 `.github/workflows/release.yml` runs on a tag `vX.Y.Z`, which must equal `<Version>` in
 `Directory.Build.props`:
 
-- the image `ghcr.io/<owner>/apdlc` for `linux/amd64` and `linux/arm64` (arm64 under emulation),
+- the image `ghcr.io/<owner>/terroir` for `linux/amd64` and `linux/arm64` (arm64 under emulation),
   tagged `X.Y.Z`, `X.Y` and `latest`, with build provenance and an SBOM;
 - a GitHub release with the native binaries the service install uses (ADR 0012): `linux-x64` and `linux-arm64`
   taken from the image build itself, `win-x64` and `win-arm64` built on their runners, and
@@ -247,6 +248,10 @@ the new digests the same way (decision log, 2026-11-28).
   those only: `osx-arm64` and `osx-x64` (macOS is untested) are built on GitHub's macOS runners and
   attached with their sums once both have built, so a release stays without them when those runners
   never start (decision log, 2026-12-10).
+
+The product, company and copyright in `Directory.Build.props` become the version details of
+`terroir.exe`, and `assets/brand/terroir.ico` its icon (Windows binaries only). The image carries the
+matching `title` and `vendor` labels.
 
 The release notes are the version's section of `CHANGELOG.md` (highlights, install or upgrade,
 known limits), followed by the artifacts and the list of merged pull requests, grouped by

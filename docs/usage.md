@@ -1,6 +1,6 @@
-# Using apdlc
+# Using terroir
 
-What `apdlc` does once it is installed, every command, where its data lives, and what to do when a
+What `terroir` does once it is installed, every command, where its data lives, and what to do when a
 hook blocks. Installing, granting a Project, upgrading and removing: `docs/installation.md`.
 
 Examples use the account `someone` and a Project `example` at `D:\work\example` (Windows) or
@@ -15,14 +15,14 @@ A Project is a folder you work in, with its own configuration. Three steps:
    `packs` that apply (`azure-devops`, `tfvc`, `github`, `gitlab`; `dotnet` is accepted and holds no rule yet), and its own rules.
 2. **Let the service see it.** Service install: run the grant script for the Project root
    (`docs/installation.md`, "Grant a Project"). Container install: keep the root under the folder
-   `.env` mounts (`APDLC_PROJECTS_HOST`) and maps (`APDLC_PATH_MAP`).
+   `.env` mounts (`TERROIR_PROJECTS_HOST`) and maps (`TERROIR_PATH_MAP`).
 3. **Turn the plugin on**, from the Project root:
 
    ```
-   claude plugin install apdlc-core@apdlc --scope project
+   claude plugin install terroir-core@terroir --scope project
    ```
 
-   This writes `"enabledPlugins": { "apdlc-core@apdlc": true }` to the Project's
+   This writes `"enabledPlugins": { "terroir-core@terroir": true }` to the Project's
    `.claude/settings.json`. The plugin registers three hooks (`PreToolUse`, `PostToolUse`,
    `SessionEnd`). It is on per Project, never for the whole user: a session in another folder does
    not depend on the service. Remove any hand-written copy of the same hooks from the Project's
@@ -49,8 +49,8 @@ Every verdict is recorded in the audit, as hashes, never the command's text.
 would decide and lets every call through: compare it with reality first (`terroir compare`, run
 elevated on a service install). In `enforce` mode it refuses. To switch a service install, edit
 `mode` in `service.json` in an elevated editor, then restart the service (Windows:
-`Restart-Service apdlc` elevated; Linux: `sudo systemctl restart apdlc`). For the container, set
-`APDLC_MODE` in `.env`. The mode is exactly `shadow` or `enforce`, in lower case, in every install:
+`Restart-Service terroir` elevated; Linux: `sudo systemctl restart terroir`). For the container, set
+`TERROIR_MODE` in `.env`. The mode is exactly `shadow` or `enforce`, in lower case, in every install:
 anything else (`Enforce`, a typo) stops the start with the reason, and unset means `shadow`.
 
 **Fail closed.** If the service does not answer, the hook exits 2 and Claude Code refuses the call.
@@ -90,7 +90,7 @@ mapping:
 |---|---|---|---|
 | `ui` | task list, panes, sidebar, widgets | pass | pass |
 | `sessions` | list and read sessions, start one in this folder, message one | pass | pass |
-| `sessions-out` | start in the cloud, on another host or folder, or with an input key apdlc does not know; an `Agent` or `Task` with `isolation` other than `worktree` (a remote agent); hand off; clear, delete or detach a session | refused | asked |
+| `sessions-out` | start in the cloud, on another host or folder, or with an input key terroir does not know; an `Agent` or `Task` with `isolation` other than `worktree` (a remote agent); hand off; clear, delete or detach a session | refused | asked |
 | `guard-loosening` | permission mode, app settings, connectors on or off, auto-merge, change folder | refused | refused |
 | `terminal` | the app's terminal panel | judged as a shell command; a tab opened in another folder (`cwd`) is refused | same |
 | `browser-pane`, `chrome` | the two browsers | refused | by target (below) |
@@ -113,19 +113,19 @@ in Chrome (it holds your sign-ins). `preview_start` by name runs a command from
 
 ## Commands
 
-Run `terroir help` for the list. On a service install, `apdlc` is on the PATH; in a container
-install, run each command inside it: `docker compose exec apdlc apdlc <command>`.
+Run `terroir help` for the list. On a service install, `terroir` is on the PATH; in a container
+install, run each command inside it: `docker compose exec terroir terroir <command>`.
 
 ### `terroir doctor`
 
 Checks the install: which one answers (service or container) and over what (socket or port), that
-it is `apdlc` and only one install, that TCP refuses browser requests, on Windows that the port is
+it is `terroir` and only one install, that TCP refuses browser requests, on Windows that the port is
 outside the reserved ranges; on a service install also the socket's rights, what the service can
 read (each Project, the transcripts), and that your account cannot write the binary, the
 configuration or the data root. Exit 1 when it finds an error.
 
 ```
-apdlc doctor
+terroir doctor
 ```
 
 Run it **unelevated** for the rights check: elevated, it skips that check, since an administrator can
@@ -139,8 +139,8 @@ then no gesture, and elevation is what guards `resume` and `restore`.
 Exit 0 when the service answers where the hooks reach it, 1 otherwise.
 
 ```
-apdlc health
-apdlc health --url http://127.0.0.1:27613/health
+terroir health
+terroir health --url http://127.0.0.1:27613/health
 ```
 
 ### `terroir control` and `terroir status`
@@ -152,8 +152,8 @@ who set it, when and why. Unelevated, it is what any local caller may know: the 
 a line saying the full view needs elevation. `--project <id>` asks for one Project, unelevated too.
 
 ```
-apdlc control
-apdlc status --project example
+terroir control
+terroir status --project example
 ```
 
 ### `terroir door`
@@ -165,12 +165,12 @@ never creates that folder (the install and the upgrade script do) and a failed c
 it wrote.
 
 ```
-apdlc door audit.read --since 2026-12-01
-apdlc door access.check --path /work/example
-apdlc door access.check
-apdlc door control.read
-apdlc door secret.list
-apdlc door secret.remove --name EXAMPLE_TOKEN
+terroir door audit.read --since 2026-12-01
+terroir door access.check --path /work/example
+terroir door access.check
+terroir door control.read
+terroir door secret.list
+terroir door secret.remove --name EXAMPLE_TOKEN
 ```
 
 `terroir compare`, `terroir control` (elevated) and `terroir doctor` (elevated) make the same calls in
@@ -188,15 +188,15 @@ name is 2 to 64 characters of `A-Z`, `0-9` and `_`, starting with a letter; a va
 at least 16 characters. No command prints a value.
 
 ```
-apdlc secret set EXAMPLE_TOKEN < example-token.txt
-apdlc secret list
-apdlc secret remove EXAMPLE_TOKEN
+terroir secret set EXAMPLE_TOKEN < example-token.txt
+terroir secret list
+terroir secret remove EXAMPLE_TOKEN
 ```
 
 On a service install the store is the service's: **run these in an elevated terminal**, they go
 through the nonce door (`secret.set`, `secret.remove`, `secret.list`). Unelevated, `set` refuses
 before it reads stdin. Without a service install they change the store in the data root this
-command resolves (`APDLC_DATA`, as for the control state). `/health` reports how many secrets are
+command resolves (`TERROIR_DATA`, as for the control state). `/health` reports how many secrets are
 registered (never their names), and `terroir doctor` warns when there are none. A session's
 `terroir secret set` or `remove` is put to you in the prompt, so it cannot quietly stop the detector.
 
@@ -205,10 +205,10 @@ registered (never their names), and `terroir doctor` warns when there are none. 
 The kill switch lets only read-only calls through, for one Project or for every session.
 
 ```
-apdlc kill --project example --reason "checking a leak"
-apdlc kill
-apdlc resume --project example
-apdlc resume
+terroir kill --project example --reason "checking a leak"
+terroir kill
+terroir resume --project example
+terroir resume
 ```
 
 `kill` is open to anyone, a session included: stopping does no harm. `resume` is your act alone:
@@ -221,9 +221,9 @@ state directly. The guard refuses it from a session, in shadow mode too; text th
 Cut one integration for one Project: a pack, or an MCP server as `mcp:<server>`.
 
 ```
-apdlc revoke github --project example
-apdlc revoke mcp:example-board --project example
-apdlc restore github --project example
+terroir revoke github --project example
+terroir revoke mcp:example-board --project example
+terroir restore github --project example
 ```
 
 `revoke` goes through the service. `restore` loosens the guard: **elevated on a service install**,
@@ -236,7 +236,7 @@ transcripts), to judge a rule before enforcing it. Disagreements are listed by t
 name or input hash; `--show` adds the first words of a command (on screen only).
 
 ```
-apdlc compare --transcripts C:\Users\someone\.claude\projects --project D:\work\example --since 2026-11-29
+terroir compare --transcripts C:\Users\someone\.claude\projects --project D:\work\example --since 2026-11-29
 ```
 
 On a service install the audit is read through the nonce door, so run it **elevated**; unelevated it
@@ -249,7 +249,7 @@ install (a container, a hand-run `serve`) it reads the audit files directly, as 
 Archives the data root into a folder.
 
 ```
-apdlc backup --to D:\backups\apdlc
+terroir backup --to D:\backups\terroir
 ```
 
 **On a service install, run it elevated**: the data root is the service's.
@@ -260,7 +260,7 @@ Replays a Project's own test vectors against its `.agentic/project.json`, and pr
 id and name only.
 
 ```
-apdlc vectors --project D:\work\example D:\work\example\.claude\vectors
+terroir vectors --project D:\work\example D:\work\example\.claude\vectors
 ```
 
 ### `terroir check-names`
@@ -269,50 +269,52 @@ Checks that a repository holds none of a Project's private names (read from its
 `.agentic/project.json`). It reports file and line, never the name.
 
 ```
-apdlc check-names --repo . --project D:\work\example
-git ls-files -co --exclude-standard | apdlc check-names --repo . --project D:\work\example --files-from -
+terroir check-names --repo . --project D:\work\example
+git ls-files -co --exclude-standard | terroir check-names --repo . --project D:\work\example --files-from -
 ```
 
 With `--files-from`, only the listed paths are scanned (git-ignored files left out).
 
 ### `terroir service script` and `terroir service config`
 
-`service script <install|grant|revoke|read|upgrade|rollback|uninstall> [<Project root>] [--os windows|linux|macos]`
+`service script <install|grant|revoke|read|upgrade|rollback|uninstall|migrate> [<Project root>] [--os windows|linux|macos]`
 prints a script to save, read and run elevated (`docs/installation.md`). Printing changes nothing.
+`migrate` moves an installed `apdlc` service, the name up to v0.3.x, and its data to `terroir`.
 `grant` and `revoke` take a Project root, an absolute path: the script then holds it as the
 default of `-Path` (`--path` on Linux and macOS) and runs without arguments. This is the command
-the grant hint names ("save the script printed by apdlc service script grant ... and run it
+the grant hint names ("save the script printed by terroir service script grant ... and run it
 elevated"); a `-Path` or `--path` given when the script runs still wins.
 
 ```
-apdlc service script grant "D:\work\example" > apdlc-grant.ps1
-.\apdlc-grant.ps1
+terroir service script grant "D:\work\example" > terroir-grant.ps1
+.\terroir-grant.ps1
 ```
 
 `service config --file <service.json> --add-project <path>` (or `--remove-project`) edits the
 Project list of `service.json`. The grant and revoke scripts call it; you rarely need it yourself,
-and it needs an administrator's rights on an installed `service.json`.
+and it needs an administrator's rights on an installed `service.json`. With `--from <old service.json>`
+it writes a new `service.json` from the one of an `apdlc` install: the migrate script calls it.
 
 ### `terroir uninstall-hint`
 
 Prints the removal steps for the install present.
 
 ```
-apdlc uninstall-hint
+terroir uninstall-hint
 ```
 
 ### `terroir serve`
 
-Runs the service by hand, for development and the release gate. It listens on `APDLC_LISTEN`, else
-on `127.0.0.1:APDLC_PORT` (default 27613), and keeps its data in your own data root (below), not
+Runs the service by hand, for development and the release gate. It listens on `TERROIR_LISTEN`, else
+on `127.0.0.1:TERROIR_PORT` (default 27613), and keeps its data in your own data root (below), not
 the service's.
 
 ```
-APDLC_PORT=27614 apdlc serve
-APDLC_LISTEN=http://127.0.0.1:7611 APDLC_MODE=enforce APDLC_DATA=/tmp/apdlc-data apdlc serve
+TERROIR_PORT=27614 terroir serve
+TERROIR_LISTEN=http://127.0.0.1:7611 TERROIR_MODE=enforce TERROIR_DATA=/tmp/terroir-data terroir serve
 ```
 
-(Bash syntax; in PowerShell, set `$env:APDLC_PORT = '27614'` first, then run `terroir serve`.) Stop
+(Bash syntax; in PowerShell, set `$env:TERROIR_PORT = '27614'` first, then run `terroir serve`.) Stop
 it with Ctrl+C when you are done.
 
 `terroir serve --service` is what the service manager starts: the socket, the data root and
@@ -321,22 +323,27 @@ it with Ctrl+C when you are done.
 ### `terroir version`
 
 ```
-apdlc version
+terroir version
 ```
 
 ## Settings
 
 | Variable | What it sets | Where |
 |---|---|---|
-| `APDLC_SOCKET` | the socket path the hook and the CLI use (and the service, if set in its own environment; on a service install `kill`, `revoke`, `status` and an elevated `doctor` ignore it and use the install's own socket); at most 103 bytes in UTF-8 on macOS, 107 elsewhere (the OS limit, 104 or 108 bytes, counts the terminating NUL) | Claude Code's settings `env`; for the service, `socket` in `service.json` |
-| `APDLC_PORT` | the TCP port, default 27613 | `.env` and Claude Code's settings `env` (container); a hand-run `terroir serve` honours it |
-| `APDLC_LISTEN` | the one address a hand-run `serve` or the container listens on: `http://<loopback IP address>:<port>` or `http://localhost:<port>`; any other address (`0.0.0.0`, `*`, `+`) only inside the container: a hand-run `serve` refuses it. A list or a host name is refused | the container image; a hand-run `serve` |
-| `APDLC_MODE` | `shadow` or `enforce` | `.env`; `mode` in `service.json` |
-| `APDLC_PACKS` | packs on for every Project, comma-separated | `.env`; `packs` in `service.json` |
-| `APDLC_DATA` | the data root of a hand-run `serve` or the container | process environment |
+| `TERROIR_SOCKET` | the socket path the hook and the CLI use (and the service, if set in its own environment; on a service install `kill`, `revoke`, `status` and an elevated `doctor` ignore it and use the install's own socket); at most 103 bytes in UTF-8 on macOS, 107 elsewhere (the OS limit, 104 or 108 bytes, counts the terminating NUL) | Claude Code's settings `env`; for the service, `socket` in `service.json` |
+| `TERROIR_PORT` | the TCP port, default 27613 | `.env` and Claude Code's settings `env` (container); a hand-run `terroir serve` honours it |
+| `TERROIR_LISTEN` | the one address a hand-run `serve` or the container listens on: `http://<loopback IP address>:<port>` or `http://localhost:<port>`; any other address (`0.0.0.0`, `*`, `+`) only inside the container: a hand-run `serve` refuses it. A list or a host name is refused | the container image; a hand-run `serve` |
+| `TERROIR_MODE` | `shadow` or `enforce` | `.env`; `mode` in `service.json` |
+| `TERROIR_PACKS` | packs on for every Project, comma-separated | `.env`; `packs` in `service.json` |
+| `TERROIR_DATA` | the data root of a hand-run `serve` or the container | process environment |
 
 A set variable wins over `service.json`. A service install reads `service.json` at start:
 restart the service after editing it.
+
+**A variable of the old name stops the program.** Up to v0.3.x these variables began with `APDLC_`.
+While one of them is set, whatever its case, every `terroir` command and the hook refuse to run (exit
+2) and name it with its replacement, never its value. The exception is `terroir kill` and
+`terroir revoke` on a service install: they do not read these variables, so they warn and go on.
 
 **On a service install the hook and the CLI use the socket only, never TCP**, so a port taken by
 another program cannot answer for a stopped service.
@@ -345,11 +352,11 @@ another program cannot answer for a stopped service.
 
 | Install | Data root | How you read it |
 |---|---|---|
-| Service, Windows | `%ProgramData%\apdlc\data` | through the service: `terroir control` (full view elevated), `terroir compare` (elevated); `terroir backup` elevated |
-| Service, Linux | `/var/lib/apdlc` | the same |
-| Service, macOS | `/Library/Application Support/apdlc/data` | the same |
-| Container | the host folder `APDLC_DATA_HOST` of `.env`, mounted at `/data` | directly, or the commands above |
-| Hand-run `serve` | `APDLC_DATA`, else `%LOCALAPPDATA%\apdlc\data` (Windows), `$XDG_DATA_HOME/apdlc/data` (Linux), `~/Library/Application Support/apdlc/data` (macOS) | directly |
+| Service, Windows | `%ProgramData%\terroir\data` | through the service: `terroir control` (full view elevated), `terroir compare` (elevated); `terroir backup` elevated |
+| Service, Linux | `/var/lib/terroir` | the same |
+| Service, macOS | `/Library/Application Support/terroir/data` | the same |
+| Container | the host folder `TERROIR_DATA_HOST` of `.env`, mounted at `/data` | directly, or the commands above |
+| Hand-run `serve` | `TERROIR_DATA`, else `%LOCALAPPDATA%\terroir\data` (Windows), `$XDG_DATA_HOME/terroir/data` (Linux), `~/Library/Application Support/terroir/data` (macOS) | directly |
 
 In it: `audit/` (one JSON line per verdict: time, session, tool, decision, rules, hashes of the
 input), `claims/` (which session holds which checkout), `control.json` and `control-log.jsonl` (the
@@ -363,28 +370,34 @@ Claude Code shows a hook error and refuses each tool call: the hook could not re
 failed closed. Run `terroir doctor` in a terminal (not through the blocked session) and read its
 `hooks` and `service` lines.
 
-- **The service is down.** Windows: `Get-Service apdlc`, then `Start-Service apdlc` elevated; look
-  in the Event Log (Application, source `apdlc`) for why it stopped. Linux:
-  `systemctl status apdlc` and `journalctl -u apdlc`, then `sudo systemctl start apdlc`. macOS:
-  `sudo launchctl print system/apdlc`. Container: `docker compose ps`, then `docker compose up -d`.
-- **The wrong socket or port.** `doctor`'s `hooks` line shows what the hook uses. An `APDLC_SOCKET`
-  or `APDLC_PORT` in Claude Code's settings `env` must match the service (`socket` in
-  `service.json`, or `APDLC_PORT` in `.env`). A service install never falls back to TCP: if its
+- **The service is down.** Windows: `Get-Service terroir`, then `Start-Service terroir` elevated; look
+  in the Event Log (Application, source `terroir`) for why it stopped. Linux:
+  `systemctl status terroir` and `journalctl -u terroir`, then `sudo systemctl start terroir`. macOS:
+  `sudo launchctl print system/terroir`. Container: `docker compose ps`, then `docker compose up -d`.
+- **The wrong socket or port.** `doctor`'s `hooks` line shows what the hook uses. A `TERROIR_SOCKET`
+  or `TERROIR_PORT` in Claude Code's settings `env` must match the service (`socket` in
+  `service.json`, or `TERROIR_PORT` in `.env`). A service install never falls back to TCP: if its
   `service.json` exists, the hook uses the socket even when you meant the container.
 - **Your account may not use the socket** ("forbidden by its access permissions", permission
   denied). Linux and macOS: your account joins the clients group at install, which applies after
   you sign in again; check with `id someone`. Windows: the socket accepts the account named with
   `-User` at install; if the install ran as another administrator, uninstall and install again
   with `-User someone`.
-- **The Project is not granted.** Calls inside one registered Project are refused with "apdlc cannot
+- **The Project is not granted.** Calls inside one registered Project are refused with "terroir cannot
   read this Project": save the script printed by `terroir service script grant "<root>"` and run it
   elevated (`docs/installation.md`). `doctor`'s
   `access` lines say what the service can read.
+- **A variable from before the rename is still set.** The hook names it ("variables from before the
+  rename to terroir are still set"). Remove each `APDLC_*` variable, or give it its `TERROIR_` name,
+  where it is set: your shell profile, your user or machine variables, the `env` of Claude Code's
+  settings. Then start Claude Code again.
+- **The old plugin is still on.** The hook of `apdlc-core` calls a service that is gone. `doctor`'s
+  `plugin` lines say where it is enabled and how to replace it.
 - **Two installs answer.** `doctor` says so: stop one (`docker compose down`, or uninstall the
   service).
 
 While a session is blocked, work from a terminal outside Claude Code, or turn the plugin off for
-that Project from a terminal outside Claude Code (`claude plugin disable apdlc-core@apdlc --scope
+that Project from a terminal outside Claude Code (`claude plugin disable terroir-core@terroir --scope
 project`) until it is fixed.
 
 ### A call is denied by mistake
