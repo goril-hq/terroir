@@ -26,9 +26,10 @@ budget. Finding work by itself (telemetry, market watch, prioritisation) is an o
 |---|---|---|
 | I0 Foundations | the `apdlc` program, the container, test vectors from the old PowerShell guards | done |
 | I1 Policy enforcement | the hook dispatcher and its rules, shadow and enforce modes, audit, kill switch | built; in **shadow** on a real Project; a new one-week shadow comparison on the native service, then enforce |
-| I2 Approvals and delivery plans | approval of a specific action by its ID (`approve A-20261128-007`), or of a whole delivery plan where the client allows it, instead of a marker the AI could add itself | next |
+| [I1.5 Evidence and verification](docs/evidence-verification.md) | independently compare policy decisions, adapter behavior and actual effects in synthetic cases | planned after I1 exit |
+| I2 Approvals and delivery plans | approval of a specific action by its ID (`approve A-20261128-007`), or of a whole delivery plan where the client allows it, instead of a marker the AI could add itself | after I1.5 and wall prerequisites |
 | I3 Budgets | admission and ledgers: AI work the system starts runs only within the subscription's windows, with no overage | planned |
-| I4 A card's flow | one tracked path per card, from pick to delivery, with a verification gate and one delivery screen | planned |
+| [I4 A card's flow](docs/card-coordination.md) | one recoverable path per card with bounded retries and expiring claims, from pick to delivery, with a verification gate and one delivery screen | planned |
 | I5 Control tower | a local web page: decisions to take, work in flight, the delivery screen, resources, Approve buttons | planned |
 | I6 Knowledge | references index and memory consolidation, isolated per client | planned |
 | I7 Background mode | runs the system starts itself, several cards at once, paused when budget runs out | planned, per client, only after the subscription terms and the client allow it |
