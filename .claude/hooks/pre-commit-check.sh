@@ -6,8 +6,8 @@
 #   2. terroir check-names against every registered Project. It prints file and line only, never the
 #      name, and scans only the files Git could commit (tracked, or untracked and not ignored), so
 #      a git-ignored local file such as .agentic/project.json is left out.
-#      - On a native service install (ADR 0012): the installed `terroir`, else the installed `apdlc`
-#        (the name before), each over the Projects listed in its own service.json.
+#      - On a native service install (ADR 0012): the installed `terroir`, over the Projects listed in
+#        its service.json.
 #      - Otherwise: a one-off container (development form), over the Project roots holding
 #        .agentic/project.json under the projects mount; an image older than --files-from scans
 #        the whole tree instead.
@@ -128,9 +128,9 @@ if [ -n "${TERROIR_PRECOMMIT_PRINT_TREES:-}" ]; then
   exit 0
 fi
 
-# Sets native and config to the binary and the configuration of a service install named $1, per OS
-# (ADR 0012), and fails when either is missing: a binary only ever reads its own install's list. Git
-# Bash may expose ProgramFiles as PROGRAMFILES; ProgramData keeps its case.
+# Sets native and config to the binary and the configuration of the service install, per OS (ADR 0012),
+# and fails when either is missing: half an install is none. Git Bash may expose ProgramFiles
+# as PROGRAMFILES; ProgramData keeps its case.
 find_install() {
   local pf pd
   native=""
@@ -140,23 +140,22 @@ find_install() {
       pf="${ProgramFiles:-${PROGRAMFILES:-}}"
       pd="${ProgramData:-${PROGRAMDATA:-}}"
       [ -n "$pf" ] && [ -n "$pd" ] || return 1
-      native="$(cygpath -u "$pf")/$1/$1.exe"
-      config="$(cygpath -u "$pd")/$1/config/service.json"
+      native="$(cygpath -u "$pf")/terroir/terroir.exe"
+      config="$(cygpath -u "$pd")/terroir/config/service.json"
       ;;
     Darwin)
-      native="/usr/local/libexec/$1/$1"
-      config="/Library/Application Support/$1/config/service.json"
+      native="/usr/local/libexec/terroir/terroir"
+      config="/Library/Application Support/terroir/config/service.json"
       ;;
     *)
-      native="/opt/$1/$1"
-      config="/etc/$1/service.json"
+      native="/opt/terroir/terroir"
+      config="/etc/terroir/service.json"
       ;;
   esac
   [ -f "$config" ] && [ -x "$native" ]
 }
 
-# Remove the apdlc fallback once the user's machine is migrated (terroir service script migrate).
-find_install terroir || find_install apdlc || { native=""; config=""; }
+find_install || { native=""; config=""; }
 
 no_project() {
   [ -n "${TERROIR_PRECOMMIT_NO_PROJECT_OK:-}" ] && return 0

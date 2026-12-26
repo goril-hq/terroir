@@ -19,8 +19,8 @@ state. Background: `tools/replay/README.md`, `docs/development.md` (Release gate
 ## What it never touches
 
 The installed service (its port 27613, its socket, its `service.json`, its data root, its Windows
-service registration) and the `terroir` container, or their `apdlc` forms on a machine not migrated
-yet. The driver starts its own processes from the binaries it is given, with `TERROIR_LISTEN`,
+service registration) and the `terroir` container. The driver starts its own processes from
+the binaries it is given, with `TERROIR_LISTEN`,
 `TERROIR_DATA` and `TERROIR_PACKS` of its own (`APDLC_*` for a released version below v0.4.0, which has
 the old name) and every other `TERROIR_*` and `APDLC_*` variable removed, refuses a port where anything
 already listens (another gate, often: then wait for it, or pass `--ports`), and stops what it started,

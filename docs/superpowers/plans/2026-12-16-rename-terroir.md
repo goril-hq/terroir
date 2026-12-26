@@ -1,6 +1,6 @@
 # Rename to terroir: implementation plan
 
-**Status:** in progress: Task 1 merged in #18, Tasks 2 to 9 in #27; Task 10 (release and cut-over) open, an unticked step elsewhere is still open
+**Status:** in progress: Task 1 merged in #18, Tasks 2 to 9 in #27; Task 10: v0.4.0 released and installed 2026-12-26, its Step 3 still open for one check, an unticked step elsewhere is still open
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -307,11 +307,13 @@ The script takes the new binary and `SHA256SUMS` like `upgrade` does and runs el
 
 - [x] **Step 1:** pull request `feat!: rename apdlc to terroir`, squash merge once CI is green
   (`/pr-flow`).
-- [ ] **Step 2:** tag and release v0.4.0; check the release has `terroir-*` files and the image
-  `ghcr.io/<owner>/terroir`.
+- [x] **Step 2:** tag and release v0.4.0; check the release has `terroir-*` files and the image
+  `ghcr.io/<owner>/terroir`. Done 2026-12-26 with the Windows and Linux files. The macOS files are missing
+  (no hosted Mac took one of the two builds), and the image is refused to a client that is not signed in.
 - [ ] **Step 3:** the user runs `terroir service script migrate` elevated; then
   `claude plugin uninstall apdlc-core` and installs `terroir-core` in each Project; `terroir doctor`
-  elevated and not elevated is clean; one hook call per Project is recorded in the audit.
+  elevated and not elevated is clean; one hook call per Project is recorded in the audit. Done
+  2026-12-26 except the last check: a recorded hook call per Project is not confirmed yet.
 - [x] **Step 4:** done early (2026-12-18): the repository is `goril-hq/terroir` already, nothing to
   rename.
-- [ ] **Step 5:** roadmap Progress: v0.4.0 installed at its UTC time; memory updated.
+- [x] **Step 5:** roadmap Progress: v0.4.0 installed at its UTC time; memory updated.
