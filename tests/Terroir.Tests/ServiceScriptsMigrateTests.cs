@@ -851,7 +851,7 @@ public partial class ServiceScriptsTests
             Assert.Contains("could not be given read on all of", run.Stderr);
         });
         var revoke = ShFunction(Script("revoke", HostOs.Linux), "terroir_revoke");
-        InOrder(revoke, "remove_read \"$root\" || say", "restart_if_running");
+        InOrder(revoke, "elif ! remove_read \"$root\"", "say \"WARNING", "restart_if_running", "|| die");
     }
 
     // M4 and M5.

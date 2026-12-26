@@ -31,13 +31,15 @@ layout_plist=/Library/LaunchDaemons/terroir.plist
 layout_rundir_plist=/Library/LaunchDaemons/terroir.rundir.plist
 layout_link=/usr/local/bin/terroir
 
-die() {
-  echo "terroir: $*" >&2
-  exit 1
+# Prints one line, whatever a path in it holds: a control character shows as "?", so a line break in a
+# name cannot make a line of its own. Not with echo, which turns a "\n" typed in a name into one.
+say() {
+  printf 'terroir: %s\n' "$(printf '%s' "$*" | LC_ALL=C tr '\000-\037\177' '[?*]')"
 }
 
-say() {
-  echo "terroir: $*"
+die() {
+  say "$*" >&2
+  exit 1
 }
 
 require_root() {
@@ -215,10 +217,12 @@ grant_read() {
 }
 
 # Removes the service's entries on a folder; search entries on the folders above stay (another
-# granted folder may need them).
+# granted folder may need them). chmod also fails on an item that has no such entry, so what is left
+# tells, not chmod: fails when an entry that lets the service read stays, or when ls cannot tell.
 remove_read() {
   find "$1" -type d -exec chmod -a "user:$layout_account allow list,search,readattr,readextattr,readsecurity,file_inherit,directory_inherit" {} + 2>/dev/null || true
   find "$1" -type f -exec chmod -a "user:$layout_account allow read,readattr,readextattr,readsecurity" {} + 2>/dev/null || true
+  ! { find "$1" \( -type d -o -type f \) -exec ls -lde {} + || echo "cannot list"; } | LC_ALL=C grep -Eq "^cannot list|^ *[0-9]+: user:$layout_account (inherited )?allow (list|read)(,|\$)"
 }
 
 # The first id from 300 to 499 that no record of the kind ($1: /Users or /Groups, $2: its id
@@ -543,11 +547,17 @@ terroir_revoke() {
   fi
   "$layout_binary" service config --file "$layout_config" --remove-project "$root"
   protect_config
+  rv_left=
   if [ -d "$root" ]; then
-    remove_read "$root"
-    say "the service may no longer read $root; entries on the folders above stay (remove one with: chmod -a \"user:$layout_account allow search\" <folder>)"
+    # Not the end: the service must still learn that the Project is gone.
+    if ! remove_read "$root"; then
+      rv_left=yes
+      say "WARNING: not every entry of $layout_account under $root could be removed; run this script again with the same --path" >&2
+    fi
+    say "$root is no longer a Project; entries on the folders above stay (remove one with: chmod -a 'user:$layout_account allow search' '<folder>')"
   fi
   restart_if_running
+  [ -z "$rv_left" ] || die "the Project is unregistered, but the service may still read it (above)"
 }
 
 #### read
@@ -573,7 +583,7 @@ terroir_read() {
   [ -d "$path" ] || die "$path is not a folder"
   folder=$(cd "$path" && pwd -P)
   if [ -n "$remove" ]; then
-    remove_read "$folder"
+    remove_read "$folder" || die "not every entry of $layout_account under $folder could be removed; run this script again with the same options"
     say "the service may no longer read $folder; entries on the folders above stay"
     return
   fi
@@ -648,8 +658,11 @@ unregister_install() {
   if [ -f "$layout_transcripts_record" ]; then
     granted=$(head -n 1 "$layout_transcripts_record")
     if [ -n "$granted" ] && [ -d "$granted" ]; then
-      remove_read "$granted"
-      say "the service $layout_service may no longer read the transcripts in $granted"
+      if remove_read "$granted"; then
+        say "the service $layout_service may no longer read the transcripts in $granted"
+      else
+        say "not every entry of $layout_account under $granted could be removed"
+      fi
     fi
   fi
 }
@@ -1229,7 +1242,7 @@ set_data_aside() {
 
 # Takes the entries of the account off a folder and off the folders above it.
 remove_all_entries() {
-  remove_read "$1" || say "not every entry of $layout_account under $1 could be removed (above)"
+  remove_read "$1" || say "not every entry of $layout_account under $1 could be removed"
   re_dir=$(dirname "$1")
   while [ "$re_dir" != / ]; do
     chmod -a "user:$layout_account allow search" "$re_dir" 2>/dev/null || true

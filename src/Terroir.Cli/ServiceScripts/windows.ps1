@@ -536,6 +536,25 @@ function Remove-Read {
     Invoke-Native icacls.exe @($Path, '/q', '/remove:g', $Account) | Out-Null
 }
 
+# A value as one single-quoted string, for a line that a person pastes into an elevated PowerShell:
+# nothing in it is expanded. PowerShell also ends such a string at the typographic quotes U+2018 to
+# U+201B, so each is doubled like the plain one. Null for a value with a control character: without it,
+# it would be another path.
+function ConvertTo-Quoted {
+    param([Parameter(Mandatory = $true)][string]$Value)
+    if ($Value -notmatch '[\x00-\x1f\x7f-\x9f\u2028\u2029]') {
+        "'" + ($Value -replace '([\x27\u2018-\u201b])', '$1$1') + "'"
+    }
+}
+
+$noCommand = '(no command is given: the path holds a control character)'
+
+# Warns in one line, whatever a path in it holds: a line break in a name makes no line of its own.
+function Write-OneLineWarning {
+    param([Parameter(Mandatory = $true)][string]$Text)
+    Write-Warning ($Text -replace '[\x00-\x1f\x7f-\x9f\u2028\u2029]', '?')
+}
+
 # A line to type in Windows PowerShell that takes an account out of the access list of a folder. It
 # works in any order of the list and for an account that is gone, where icacls fails.
 function Get-RemoveCommand {
@@ -543,12 +562,16 @@ function Get-RemoveCommand {
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][string]$Sid
     )
-    $quoted = $Path.Replace("'", "''")
-    "`$f = Get-Item -LiteralPath '$quoted' -Force; `$a = `$f.GetAccessControl('Access'); `$a.SetSecurityDescriptorSddlForm((`$a.GetSecurityDescriptorSddlForm('Access') -replace '\([^()]*;$Sid\)', ''), 'Access'); `$f.SetAccessControl(`$a)"
+    $quoted = ConvertTo-Quoted $Path
+    if (-not $quoted) {
+        return $noCommand
+    }
+
+    "`$f = Get-Item -LiteralPath $quoted -Force; `$a = `$f.GetAccessControl('Access'); `$a.SetSecurityDescriptorSddlForm((`$a.GetSecurityDescriptorSddlForm('Access') -replace '\([^()]*;$Sid\)', ''), 'Access'); `$f.SetAccessControl(`$a)"
 }
 
 # The same as Remove-Read on a folder that is not ours, as one step among others: a failure is said
-# with what to type, and the steps after it still run.
+# with what to type, and the steps after it still run. True when the entry is gone.
 function Remove-ReadOrWarn {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
@@ -559,9 +582,11 @@ function Remove-ReadOrWarn {
     try {
         Remove-Read -Path $Path -Account $Account
         Write-Host $Done
+        $true
     }
     catch {
-        Write-Warning "terroir: the entry of $Account on $Path could not be removed ($($_.Exception.Message)). Remove it yourself, in an elevated Windows PowerShell: $(Get-RemoveCommand -Path $Path -Sid $Sid)"
+        Write-OneLineWarning "terroir: the entry of $Account on $Path could not be removed ($($_.Exception.Message)). Remove it yourself, in an elevated Windows PowerShell: $(Get-RemoveCommand -Path $Path -Sid $Sid)"
+        $false
     }
 }
 
@@ -822,11 +847,16 @@ function Revoke-TerroirAccess {
 
     Invoke-Native $layout.Binary @('service', 'config', '--file', $layout.Config, '--remove-project', $root)
     Protect-File -Path $layout.Config
+    $removed = $true
     if (Test-Path -LiteralPath $root -PathType Container) {
-        Remove-ReadOrWarn -Path $root -Account $serviceAccount -Sid $serviceOwner -Done "terroir: the service may no longer read $root"
+        $removed = Remove-ReadOrWarn -Path $root -Account $serviceAccount -Sid $serviceOwner -Done "terroir: the service may no longer read $root"
     }
 
+    # Whatever came of it, the service must learn that the Project is gone.
     Restart-IfRunning -Layout $layout
+    if (-not $removed) {
+        throw 'terroir: the Project is unregistered, but the service may still read it (above)'
+    }
 }
 
 #### read
@@ -925,7 +955,7 @@ function Unregister-Install {
     if ($service -and (Test-Path -LiteralPath $Layout.TranscriptsRecord -PathType Leaf)) {
         $granted = ([string](Get-Content -LiteralPath $Layout.TranscriptsRecord -TotalCount 1)).Trim()
         if ($granted -and (Test-Path -LiteralPath $granted -PathType Container)) {
-            Remove-ReadOrWarn -Path $granted -Account $Layout.Account -Sid $Layout.Owner -Done "terroir: the service $($Layout.Service) may no longer read the transcripts in $granted"
+            Remove-ReadOrWarn -Path $granted -Account $Layout.Account -Sid $Layout.Owner -Done "terroir: the service $($Layout.Service) may no longer read the transcripts in $granted" | Out-Null
         }
     }
 
@@ -1299,7 +1329,7 @@ function Remove-ForeignEntry {
         }
     }
     catch {
-        Write-Warning "terroir: the entry of $($Layout.Service) on $Path could not be removed ($($_.Exception.Message)); going on. It gives access to nobody else. Remove it yourself, in an elevated Windows PowerShell: $(Get-RemoveCommand -Path $Path -Sid $Layout.Owner)"
+        Write-OneLineWarning "terroir: the entry of $($Layout.Service) on $Path could not be removed ($($_.Exception.Message)); going on. It gives access to nobody else. Remove it yourself, in an elevated Windows PowerShell: $(Get-RemoveCommand -Path $Path -Sid $Layout.Owner)"
     }
 }
 
@@ -1313,7 +1343,9 @@ function Grant-ReadOrWarn {
         $true
     }
     catch {
-        Write-Warning "terroir: the service could not be given read on $Path ($($_.Exception.Message)); going on without. Once the migration is done, type, elevated: icacls `"$Path`" /grant `"${serviceAccount}:(OI)(CI)RX`""
+        $quoted = ConvertTo-Quoted $Path
+        $command = if ($quoted) { "icacls $quoted /grant $(ConvertTo-Quoted "${serviceAccount}:(OI)(CI)RX")" } else { $noCommand }
+        Write-OneLineWarning "terroir: the service could not be given read on $Path ($($_.Exception.Message)); going on without. Once the migration is done, type, in an elevated PowerShell: $command"
         $false
     }
 }
@@ -1510,7 +1542,7 @@ function Get-KnownClients {
 
         $machine = Get-MachineSid
         if (($sid -like 'S-1-5-21-*' -or $sid -like 'S-1-12-*') -and -not ($machine -and $sid.StartsWith("$machine-", [StringComparison]::Ordinal))) {
-            throw "terroir: the account $sid may connect to $($Layout.Service), and Windows cannot name it now: its domain does not answer, or the account was deleted there. Run this again when the domain answers (network, VPN). If the account is deleted, take it out first, in an elevated Windows PowerShell: $(Get-RemoveCommand -Path $Layout.RunDir -Sid $sid). Nothing was changed"
+            throw "terroir: the account $sid may connect to $($Layout.Service), and Windows cannot name it now: its domain does not answer, or the account was deleted there; nothing was changed. Run this again when the domain answers (network, VPN). If the account is deleted, take it out first, in an elevated Windows PowerShell: $(Get-RemoveCommand -Path $Layout.RunDir -Sid $sid)"
         }
 
         Write-Warning "terroir: the account $sid could connect to $($Layout.Service), but it is deleted; it is not carried over"

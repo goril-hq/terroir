@@ -26,13 +26,26 @@ layout_socket=/run/terroir/terroir.sock
 layout_unit=/etc/systemd/system/terroir.service
 layout_link=/usr/local/bin/terroir
 
+# Prints one line, whatever a path in it holds: a control character shows as "?", so a line break in a
+# name cannot make a line of its own. Not with echo, which turns a "\n" typed in a name into one.
+say() {
+  printf 'terroir: %s\n' "$(printf '%s' "$*" | LC_ALL=C tr '\000-\037\177' '[?*]')"
+}
+
 die() {
-  echo "terroir: $*" >&2
+  say "$*" >&2
   exit 1
 }
 
-say() {
-  echo "terroir: $*"
+# Prints the command $1 on the path $2, for a person to paste into a root shell: the path is one
+# single-quoted word, in which the shell expands nothing. A path with a control character gets no
+# command: without the character it would be another path.
+command_on() {
+  if [ "$(printf '%s' "$2" | LC_ALL=C tr -d '\000-\037\177')" != "$2" ]; then
+    echo '(no command is given: the path holds a control character)'
+    return 0
+  fi
+  printf "%s '%s'\n" "$1" "$(printf '%s' "$2" | LC_ALL=C sed "s/'/'\\\\''/g")"
 }
 
 require_root() {
@@ -481,12 +494,20 @@ terroir_revoke() {
   fi
   "$layout_binary" service config --file "$layout_config" --remove-project "$root"
   protect_config
-  if [ -d "$root" ] && command -v setfacl >/dev/null; then
+  rv_left=
+  if [ -d "$root" ]; then
     # Not the end: the service must still learn that the Project is gone.
-    remove_read "$root" || say "WARNING: not every entry of $layout_account under $root could be removed (above); try again with: setfacl -R -x u:$layout_account $root" >&2
-    say "$root is no longer a Project; entries on the folders above stay (remove one with: setfacl -x u:$layout_account <folder>)"
+    if ! command -v setfacl >/dev/null; then
+      rv_left=yes
+      say "WARNING: setfacl not found (package acl), so any entry of $layout_account under $root stays" >&2
+    elif ! remove_read "$root"; then
+      rv_left=yes
+      say "WARNING: not every entry of $layout_account under $root could be removed (above); try again with: $(command_on "setfacl -R -x u:$layout_account" "$root")" >&2
+    fi
+    say "$root is no longer a Project; entries on the folders above stay (remove one with: setfacl -x u:$layout_account '<folder>')"
   fi
   restart_if_running
+  [ -z "$rv_left" ] || die "the Project is unregistered, but the service may still read it (above)"
 }
 
 #### read
@@ -630,7 +651,7 @@ terroir_uninstall() {
   say "binary and configuration removed"
   # By number: --remove-data deletes the account, and setfacl then knows its name no more.
   account_id=$(id -u "$layout_account" 2>/dev/null || echo "$layout_account")
-  say "Project folders granted to the service keep their entries for $layout_account; remove them with: setfacl -R -x u:$account_id <Project root>"
+  say "Project folders granted to the service keep their entries for $layout_account; remove them with: setfacl -R -x u:$account_id '<Project root>'"
   if [ "$remove_data" = yes ]; then
     rm -rf "$layout_data"
     remove_accounts
@@ -1190,7 +1211,7 @@ set_data_aside() {
 
 # Takes the entries of the account off a folder and off the folders above it.
 remove_all_entries() {
-  remove_read "$1" || say "not every entry of $layout_account under $1 could be removed (above); once the account is gone, remove them with: setfacl -R -x u:$(id -u "$layout_account") $1"
+  remove_read "$1" || say "not every entry of $layout_account under $1 could be removed (above); once the account is gone, remove them with: $(command_on "setfacl -R -x u:$(id -u "$layout_account")" "$1")"
   re_dir=$(dirname "$1")
   while [ "$re_dir" != / ]; do
     setfacl -x "u:$layout_account" "$re_dir" 2>/dev/null || true
