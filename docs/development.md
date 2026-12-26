@@ -186,7 +186,9 @@ a scratch folder outside this repository, never into a commit.
 
 ## Continuous integration
 
-Ordinary branch pushes, PRs and merges into main start no hosted jobs in these workflows.
+While the repository is public, a pull request runs `ci` and `hygiene` on hosted runners, which are free
+then; the rule set of `main` requires their checks. Branch pushes and merges start nothing. On a private
+repository every job of a pull request skips, so no Actions minutes are spent.
 Run locally on a trusted checkout with Bash, Git and the SDK from global.json. Restore NuGet
 dependencies while online. Local computing does not consume GitHub Actions minutes.
 
@@ -201,12 +203,12 @@ revision. Record the SHA, OS and outcome in the PR. Repeat if the revision chang
 run covers one machine. Privileged installation, other operating systems, AOT and container
 smoke tests need their own validation. Keep the private-name check on the owner's machine.
 
-Hosted runs consume the organization's shared allowance. Check the Actions budget and enable
+On a private repository, a dispatched run consumes the organization's shared allowance. Check the Actions budget and enable
 stop usage at the limit before dispatch. If the allowance runs out, keep developing locally
 and defer hosted checks and publishing. Avoid attaching a persistent runner to a personal PC.
 
-- **hygiene** is an optional manual check of repository conventions and document tests.
-- **ci** is the full manual matrix. Use `gh workflow run ci.yml --ref main` or select a
+- **hygiene** checks the repository conventions and runs the document tests.
+- **ci** is the full matrix. To run it outside a pull request, use `gh workflow run ci.yml --ref main` or select a
   reviewed branch in Actions. The Linux test job includes repository hygiene.
   - **test** on Windows and Linux: the full suite without the `Category=Timing` tests, then the native AOT build and a smoke run of
     the binary. On Linux the path-based tests see Windows host paths through a path map, as the
@@ -273,9 +275,10 @@ only. Selecting natives adds Windows, Linux and macOS builds. Verify GHCR visibi
 
 ## Pull requests into main
 
-Use PRs by convention. The archived check configuration in `.github/rulesets/main.json`
-is not enforced. Do not import it unchanged with manual workflows as required contexts may
-never run. No direct or forced pushes to main.
+The rule set in `.github/rulesets/main.json` is enforced while the repository is public: a pull request, a
+squash merge, an up-to-date branch and seven green checks. GitHub counts only the checks that the pull
+request itself started, not a dispatched run. On a private repository of the free plan it is not enforced
+and holds by convention. No direct or forced pushes to main.
 
 The flow: a branch named `type/subject` (for example `ci/dependabot`), commits in Conventional
 Commits, a pushed branch, a pull request titled like a commit (a squash merge makes the title the

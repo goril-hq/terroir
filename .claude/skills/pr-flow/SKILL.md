@@ -39,9 +39,10 @@ accept. Run these commands in the Bash tool.
    a file: `--body-file <path>`). No `--dry-run`: `gh` may still push. `gh` prints the pull
    request's URL; note its number `<n>`.
 7. **Verify** a clean checkout at the exact pushed SHA. Run `bash .github/scripts/local-ci.sh`.
-   Record SHA, platform and results. Hosted checks are manual. Never count absent checks as
-   passed. Stop on failure, a changed SHA, missing local results or unfinished requested checks.
-8. **Merge** only after successful local verification and any requested checks:
+   Record SHA, platform and results. On a public repository the pull request starts the
+   hosted checks itself (`gh pr checks <n>`), and the merge needs them green. Never count absent checks as
+   passed. Stop on failure, a changed SHA, missing local results or unfinished checks.
+8. **Merge** only after successful local verification and green hosted checks (none run on a private repository):
    `CLAUDE_REMOTE_WRITE_OK=1 gh pr merge <n> --squash --match-head-commit <full pushed sha> --subject "<PR title> (#<n>)" --body "<commit body>"`.
    `--match-head-commit` makes `gh` refuse if the branch moved since CI ran. A merge is row R8 of
    the autonomy matrix, **FORBIDDEN by default**: the hook then denies the command, marker

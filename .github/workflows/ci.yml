@@ -1,7 +1,10 @@
-# Private full verification. Only an explicit dispatch can start this matrix.
+# Full verification: on every pull request while the repository is public (its runners are free then, and
+# the rule set of main requires these checks), and on request. On a private repository a pull request
+# starts no runner: each job skips, so nothing is spent from the Actions minutes.
 name: ci
 
 on:
+  pull_request:
   workflow_dispatch:
     inputs:
       arm64:
@@ -19,6 +22,7 @@ concurrency:
 jobs:
   test:
     name: test (${{ matrix.os }})
+    if: github.event_name != 'pull_request' || !github.event.repository.private
     strategy:
       fail-fast: false
       matrix:
@@ -69,6 +73,7 @@ jobs:
   # and the job has a runner of its own). Thresholds are unchanged. A run that ran none fails.
   timing:
     name: timing (${{ matrix.os }})
+    if: github.event_name != 'pull_request' || !github.event.repository.private
     strategy:
       fail-fast: false
       matrix:
@@ -95,6 +100,7 @@ jobs:
   # macOS: scripts generated and unit-tested only, never run.
   service-install:
     name: service install (${{ matrix.os }})
+    if: github.event_name != 'pull_request' || !github.event.repository.private
     strategy:
       fail-fast: false
       matrix:
@@ -583,6 +589,7 @@ jobs:
         run: sudo journalctl -u terroir -u apdlc --no-pager -n 200
 
   image:
+    if: github.event_name != 'pull_request' || !github.event.repository.private
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

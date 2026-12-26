@@ -1346,4 +1346,4 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     warning wrapped at another column, the built-in Administrator written `LA` in an access list. The
     fourth, a timing test on Linux, met the 200 ms limit of one pattern once; the same test passes on the
     development PC at 100 ms, with the same margin before the rename and before the project-scope slice.
-    **Not run yet:** a green hosted run, and the macOS script on a Mac.
+    The second run (on `e1149d3`) was green on every job. **Not run yet:** the macOS script on a Mac.

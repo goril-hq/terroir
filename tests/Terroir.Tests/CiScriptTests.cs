@@ -410,26 +410,34 @@ public class CiScriptTests
         Assert.Contains("code=false", output);
     }
 
+    // A pull request into main needs these checks, and GitHub does not count a dispatched run for it. On a
+    // private repository they would spend the Actions minutes, so there every job skips instead.
     [Fact]
-    public void Private_workflows_require_explicit_runs()
+    public void Checks_run_on_a_pull_request_of_a_public_repository_only()
     {
+        const string publicOnly = "    if: github.event_name != 'pull_request' || !github.event.repository.private\n";
         var dir = Path.Combine(CiScripts.RepoRoot(), ".github", "workflows");
         foreach (var name in new[] { "ci", "hygiene", "release" })
         {
             var text = File.ReadAllText(Path.Combine(dir, name + ".yml")).ReplaceLineEndings("\n");
             var triggers = text.Split("\non:\n")[1].Split("\npermissions:")[0];
             Assert.Contains("  workflow_dispatch:", triggers);
-            Assert.DoesNotContain("pull_request", triggers);
+            Assert.DoesNotContain("pull_request_target", triggers);
             Assert.DoesNotContain("schedule:", triggers);
             if (name == "release")
             {
+                Assert.DoesNotContain("pull_request", triggers);
                 Assert.Contains("tags: [\"v*.*.*\"]", triggers);
                 Assert.DoesNotContain("branches:", triggers);
                 Assert.Contains("require-green-ci.sh", text);
             }
             else
             {
+                Assert.Contains("  pull_request:\n", triggers);
                 Assert.DoesNotContain("push:", triggers);
+                var jobs = System.Text.RegularExpressions.Regex.Split(text.Split("\njobs:\n")[1], @"(?m)^(?=  [a-z][a-z0-9-]*:$)").Where(j => j.Contains("runs-on:", StringComparison.Ordinal)).ToList();
+                Assert.NotEmpty(jobs);
+                Assert.All(jobs, j => Assert.True(j.Contains(publicOnly, StringComparison.Ordinal) || j.StartsWith("  image-arm64:", StringComparison.Ordinal), j[..60]));
             }
         }
     }
