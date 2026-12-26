@@ -10,9 +10,9 @@ namespace Terroir.Tests;
 /// sections 1, 2a and 5). They are never run here: they would install a real service. They are
 /// checked for content and, where the tool is present, for syntax (PowerShell parser, bash -n, sh -n).
 /// </summary>
-public class ServiceScriptsTests
+public partial class ServiceScriptsTests
 {
-    private static readonly string[] Actions = ["install", "grant", "revoke", "read", "upgrade", "rollback", "uninstall"];
+    private static readonly string[] Actions = ["install", "grant", "revoke", "read", "upgrade", "rollback", "uninstall", "migrate"];
     private static readonly HostOs[] Systems = [HostOs.Windows, HostOs.Linux, HostOs.MacOS];
 
     public static TheoryData<string, HostOs> AllActionsAllOs()
@@ -143,7 +143,8 @@ public class ServiceScriptsTests
 
         Assert.Contains(@"NT SERVICE\terroir", script);
         Assert.Contains("New-Service", script);
-        Assert.Contains("-StartupType Automatic", script);
+        Assert.Contains("[string]$StartupType = 'Automatic'", script);
+        Assert.Contains("    Register-TerroirService -Layout $layout\n", PsFunction(script, "Install-Terroir"));
         Assert.Contains("serve --service", script);
         Assert.Contains("'failure', 'terroir'", script);   // recovery: restart on failure
         Assert.Contains("'failureflag', 'terroir', '1'", script);   // an error exit counts as a failure
@@ -155,7 +156,8 @@ public class ServiceScriptsTests
     public void Windows_install_creates_the_event_log_source_and_uninstall_removes_it()
     {
         Assert.Contains("CreateEventSource('terroir', 'Application')", Script("install", HostOs.Windows));
-        Assert.Contains("DeleteEventSource('terroir')", Script("uninstall", HostOs.Windows));
+        Assert.Contains("DeleteEventSource($Layout.Service)", Script("uninstall", HostOs.Windows));
+        Assert.Contains("Service   = 'terroir'", Script("uninstall", HostOs.Windows));
     }
 
     [Fact]
@@ -178,7 +180,7 @@ public class ServiceScriptsTests
     {
         var script = Script("install", HostOs.Windows);
 
-        var dataLine = Assert.Single(script.Split('\n'), l => l.Contains("Set-FolderAcl -Path $layout.Data ", StringComparison.Ordinal));
+        var dataLine = Assert.Single(script.Split('\n'), l => l.Contains("Set-FolderAcl -Path $Layout.Data ", StringComparison.Ordinal));
         Assert.DoesNotContain("${users}", dataLine);
         Assert.Contains("${serviceAccount}:(OI)(CI)M", dataLine);
         Assert.Contains("${admins}", dataLine);
@@ -315,7 +317,8 @@ public class ServiceScriptsTests
             Assert.Contains(@"HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment", script);
             Assert.Contains("'DoNotExpandEnvironmentNames'", script);
             Assert.Contains("-Type ExpandString", script);
-            Assert.Contains("Set-MachinePath -Entries ($entries + $layout.BinaryDir)", script);
+            Assert.Contains("Set-MachinePath -Entries ($entries + $Layout.BinaryDir)", script);
+            Assert.Contains("\n    Add-BinaryToPath -Layout $layout\n", script);
             Assert.Contains("Start-Service", script);
         }
         else
@@ -408,7 +411,9 @@ public class ServiceScriptsTests
         var upgrade = Script("upgrade", os).Replace("\r", "");
         var call = os == HostOs.Windows ? "Set-NonceFolder -Layout $layout\n" : "  ensure_nonce_dir\n";
 
-        Assert.Contains(call, install);
+        // Install sets it in a step it shares with migrate.
+        Assert.Contains(call, install, os == HostOs.Windows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        Assert.Contains(os == HostOs.Windows ? "Set-ProgramAccess -Layout $layout\n" : "\n  make_folders\n", install);
         Assert.Contains(call, upgrade);
         // Upgrade puts it right before the new binary runs.
         Assert.True(upgrade.IndexOf(call, StringComparison.Ordinal) < upgrade.IndexOf(os == HostOs.Windows ? "Switch-Binary -Layout" : "switch_binary \"$layout_binary.new\"", StringComparison.Ordinal),
@@ -590,12 +595,12 @@ public class ServiceScriptsTests
         var script = Script("uninstall", os);
 
         Assert.Contains("transcripts.path", script);
-        var removeAt = script.IndexOf(os == HostOs.Windows ? "Remove-Read -Path $granted" : "remove_read \"$granted\"", StringComparison.Ordinal);
+        var removeAt = script.IndexOf(os == HostOs.Windows ? "Remove-ReadOrWarn -Path $granted" : "remove_read \"$granted\"", StringComparison.Ordinal);
         Assert.True(removeAt >= 0, $"{os}: uninstall leaves the transcripts entries");
         if (os == HostOs.Windows)
         {
             // While the service exists: its account name no longer resolves once it is deleted.
-            Assert.True(removeAt < script.IndexOf("sc.exe @('delete', 'terroir')", StringComparison.Ordinal));
+            Assert.True(removeAt < script.IndexOf("sc.exe @('delete', $Layout.Service)", StringComparison.Ordinal));
         }
         else
         {
@@ -628,7 +633,7 @@ public class ServiceScriptsTests
         Assert.Contains("--remove-project", script);
         Assert.Contains(os switch
         {
-            HostOs.Windows => "'/remove:g', $serviceAccount",
+            HostOs.Windows => "'/remove:g', $Account",
             HostOs.Linux => "setfacl -R -x",
             _ => "chmod -a",
         }, script);
@@ -729,9 +734,10 @@ public class ServiceScriptsTests
         var binaryCheck = install.IndexOf("Assert-SafeTree -Path $layout.BinaryDir", StringComparison.Ordinal);
         var locked = install.IndexOf("Lock-Folder -Path $layout.Root", StringComparison.Ordinal);
         var secondCheck = install.IndexOf("Assert-SafeTree -Path $layout.Root", locked, StringComparison.Ordinal);
-        var firstChange = install.IndexOf("New-Item -ItemType Directory -Force -Path $layout.BinaryDir", StringComparison.Ordinal);
+        var firstChange = install.IndexOf("Install-Binary -Layout $layout", StringComparison.Ordinal);
         var firstRecursive = install.IndexOf("Set-FolderAcl", StringComparison.Ordinal);
         Assert.True(binaryCheck >= 0 && firstCheck >= 0 && locked > firstCheck && secondCheck > locked, "check, lock, check again");
+        Assert.Contains("New-Item -ItemType Directory -Force -Path $Layout.BinaryDir", PsFunction(script, "Install-Binary"));
         Assert.True(secondCheck < firstChange && secondCheck < firstRecursive, "the checks come before the first change and the first recursive pass");
 
         // The check: the owner by SID (Administrators, SYSTEM, TrustedInstaller), and no folder or
@@ -772,7 +778,8 @@ public class ServiceScriptsTests
         Assert.Contains("$toDelete += $layout.Root", uninstall);
         var check = uninstall.IndexOf("Assert-SafeTree -Path $folder", StringComparison.Ordinal);
         Assert.True(check >= 0);
-        Assert.True(check < uninstall.IndexOf("sc.exe @('delete', 'terroir')", StringComparison.Ordinal));
+        Assert.True(check < uninstall.IndexOf("Unregister-Install -Layout $layout", StringComparison.Ordinal));
+        Assert.Contains("sc.exe @('delete', $Layout.Service)", PsFunction(script, "Unregister-Install"));
         Assert.True(check < uninstall.IndexOf("Remove-Tree", StringComparison.Ordinal));
         Assert.Contains("Remove-Tree -Path $layout.Root", uninstall);
         Assert.DoesNotContain("-Recurse", uninstall);
@@ -945,8 +952,8 @@ public class ServiceScriptsTests
 
         Assert.Contains(os switch
         {
-            HostOs.Windows => "sc.exe @('delete', 'terroir')",
-            HostOs.Linux => "systemctl disable --now terroir",
+            HostOs.Windows => "sc.exe @('delete', $Layout.Service)",
+            HostOs.Linux => "systemctl disable --now \"$layout_service\"",
             _ => "launchctl bootout",
         }, script);
         if (os == HostOs.Windows)
@@ -1035,7 +1042,7 @@ public class ServiceScriptsTests
         var output = new StringWriter();
         Program.Run(["help"], output, new StringWriter(), new FakeHost(HostOs.Linux, "/nowhere"));
 
-        Assert.Contains("terroir service script <install|grant|revoke|read|upgrade|rollback|uninstall> [<Project root>] [--os windows|linux|macos]", output.ToString());
+        Assert.Contains("terroir service script <install|grant|revoke|read|upgrade|rollback|uninstall|migrate> [<Project root>] [--os windows|linux|macos]", output.ToString());
     }
 
     // ---- grant and revoke with the Project root filled in --------------------------------------

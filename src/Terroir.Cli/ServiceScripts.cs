@@ -10,18 +10,27 @@ namespace Terroir.Cli;
 /// install, section 5): PowerShell on Windows, POSIX shell on Linux and macOS. The user saves one,
 /// reads it and runs it elevated; a session only prints it. Each OS has one template (an embedded
 /// resource, so it is versioned with the binary) made of sections opened by a line
-/// <c>#### &lt;name&gt;</c>: <c>header</c>, <c>common</c>, then one function per action. A script is
-/// the header, the common helpers, its own action's function and the call to it, and holds no value
-/// of the machine that printed it: every path comes from its parameters or from the OS it runs on.
+/// <c>#### &lt;name&gt;</c>: <c>header</c>, <c>common</c>, then one function per action, and the steps
+/// some actions share (<c>install-steps</c>...). A script is the header, the common helpers, the steps
+/// its action takes, its own function and the call to it, and holds no value of the machine that
+/// printed it: every path comes from its parameters or from the OS it runs on.
 /// </summary>
 public static class ServiceScripts
 {
-    public static IReadOnlyList<string> Actions { get; } = ["install", "grant", "revoke", "read", "upgrade", "rollback", "uninstall"];
+    public static IReadOnlyList<string> Actions { get; } = ["install", "grant", "revoke", "read", "upgrade", "rollback", "uninstall", "migrate"];
 
     private const string Marker = "#### ";
 
     /// <summary>The actions that take a Project root, which <see cref="For"/> can fill in.</summary>
     public static IReadOnlyList<string> ProjectActions { get; } = ["grant", "revoke"];
+
+    // The sections an action needs besides its own: migrate runs the very steps of install and uninstall.
+    private static readonly Dictionary<string, string[]> SharedSections = new(StringComparer.Ordinal)
+    {
+        ["install"] = ["install-steps"],
+        ["uninstall"] = ["uninstall-steps"],
+        ["migrate"] = ["install-steps", "uninstall-steps", "migrate-steps"],
+    };
 
     // The parameter line of -Path in the Windows grant and revoke functions.
     private const string MandatoryPath = "[Parameter(Mandatory = $true)][string]$Path";
@@ -53,6 +62,7 @@ public static class ServiceScripts
             .Replace("{{action}}", action, StringComparison.Ordinal)
             .Replace("{{usage}}\n", usage, StringComparison.Ordinal);
 
+        var common = sections["common"] + string.Concat(SharedSections.GetValueOrDefault(action, []).Select(name => sections[name]));
         var script = new StringBuilder(header);
         if (projectRoot is not null)
         {
@@ -71,7 +81,7 @@ public static class ServiceScripts
             }
 
             script.Append("[CmdletBinding()]\n").Append(parameters).Append('\n');
-            script.Append(sections["common"]).Append(function.TrimEnd('\n')).Append("\n\n");
+            script.Append(common).Append(function.TrimEnd('\n')).Append("\n\n");
             if (projectRoot is not null)
             {
                 // A default value is not in $PSBoundParameters: it is passed on by name.
@@ -82,7 +92,7 @@ public static class ServiceScripts
         }
         else
         {
-            script.Append('\n').Append(sections["common"]).Append(function.TrimEnd('\n')).Append("\n\n");
+            script.Append('\n').Append(common).Append(function.TrimEnd('\n')).Append("\n\n");
             script.Append(FunctionName(function, "", "() {", action));
             if (projectRoot is not null)
             {

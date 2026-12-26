@@ -1,3 +1,4 @@
+using Terroir.Core.Rules;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -32,6 +33,59 @@ public sealed record ServiceSettings(int Port, string Mode, string[] Packs, stri
 
         var settings = new ServiceSettings(file?.Port ?? DefaultPort, file?.Mode ?? "shadow", file?.Packs ?? [], file?.Socket, file?.Projects ?? []);
         return settings.Validated($"{path}: ");
+    }
+
+    /// <summary>
+    /// The settings of an install from before the rename, for the migrate script: read as this
+    /// program reads its own, without the socket when it is one of <paramref name="defaultSockets"/>
+    /// (the old layout's; <c>DroppedSocket</c> then names it). A missing file is an error here, and
+    /// so are settings this program does not know, all named: dropping one would change the guard
+    /// without a word.
+    /// </summary>
+    public static (ServiceSettings Settings, string? DroppedSocket) Import(string path, IReadOnlyList<string> defaultSockets)
+    {
+        if (!File.Exists(path))
+        {
+            throw new FileNotFoundException($"{path} does not exist", path);
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(path), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            if (doc.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                var unknown = doc.RootElement.EnumerateObject().Select(p => p.Name)
+                    .Where(name => name is not ("port" or "mode" or "packs" or "socket" or "projects")).Distinct().ToList();
+                if (unknown.Count > 0)
+                {
+                    throw new InvalidDataException($"{path}: terroir does not know these settings: {string.Join(", ", unknown)}");
+                }
+            }
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException($"{path}: {e.Message}", e);
+        }
+
+        var settings = Load(path);
+        if (settings.Projects.Any(p => p is null || p.Any(char.IsControl)))
+        {
+            throw new InvalidDataException($"{path}: a Project root is empty or holds a control character");
+        }
+
+        // The service refuses these at its start, which here would be after the old one stopped.
+        try
+        {
+            RemoteWritePolicy.ForPacks(settings.Packs);
+        }
+        catch (ArgumentException e)
+        {
+            throw new InvalidDataException($"{path}: {e.Message}", e);
+        }
+
+        return settings.Socket is { } socket && defaultSockets.Any(d => SamePath(d.Replace('/', '\\'), socket.Replace('/', '\\'), d.Contains('\\')))
+            ? (settings with { Socket = null }, socket)
+            : (settings, null);
     }
 
     public ServiceSettings WithEnvironment(IHostEnvironment host)
@@ -123,8 +177,11 @@ public sealed record ServiceSettings(int Port, string Mode, string[] Packs, stri
     private static bool SamePath(string a, string b)
     {
         var windows = a.Contains('\\') || (a.Length > 1 && a[1] == ':');
-        return string.Equals(a, b, windows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        return SamePath(a, b, windows);
     }
+
+    private static bool SamePath(string a, string b, bool windows) =>
+        string.Equals(a, b, windows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 }
 
 /// <summary>The file's shape; defaults fill the fields a file leaves out.</summary>

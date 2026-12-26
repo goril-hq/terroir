@@ -292,6 +292,106 @@ before the service runs. Keep `mode` at `shadow` in
 `service.json` after a switch, and read the new version's verdicts with
 `apdlc compare --since <switch date>` before enforcing (decision log, 2026-11-29).
 
+## Move from apdlc to terroir
+
+Until 0.3.1 the program and its service were named `apdlc`. `terroir service script migrate` prints a
+script that moves such a service install to `terroir`: it stops `apdlc`, copies its data root and
+checks the copy, installs `terroir` with the same settings, Projects and users, starts it, and
+removes `apdlc` once `terroir` has passed its checks. Every hook call is blocked in between.
+
+**Before you start:**
+
+- Every user removes the variables named `APDLC_*` from their own shell profile and from the `env` of
+  their Claude Code settings, then signs out and in again: programs that are open keep what was set.
+  The script refuses when it finds one, and names it without its value, but it cannot see every
+  place a user sets variables. On Linux and macOS it only warns about Claude Code settings that name
+  one, as it cannot tell their `env` from a permission rule.
+- With a custom `socket` in `service.json`, make sure its folder is not one of `apdlc`'s, which go
+  away, and that the new service account may create a file there. The script keeps the socket, and
+  each user who had `APDLC_SOCKET` sets `TERROIR_SOCKET` to the same path instead.
+- Close the Claude Code sessions, and have the new plugin at hand (the last step below).
+
+**1. Download, check, print the script.** The `terroir` binary and its `SHA256SUMS` go into one folder;
+check them as for an install (step 1 above). Save the script and read it. On Windows:
+
+```
+.\terroir-<version>-win-x64.exe service script migrate > terroir-migrate.ps1
+```
+
+On Linux and macOS, after `chmod +x` on the binary:
+
+```
+./terroir-<version>-<os>-<arch> service script migrate > terroir-migrate.sh
+```
+
+**2. Run it elevated.** The script checks the sums again. On Windows, from an elevated PowerShell in
+that folder:
+
+```
+.\terroir-migrate.ps1 -Binary .\terroir-<version>-win-x64.exe -Sums .\SHA256SUMS
+```
+
+On Linux and macOS:
+
+```
+sudo sh terroir-migrate.sh --binary <file> --sums <SHA256SUMS>
+```
+
+The macOS script has not been run on a real machine yet, only its functions in tests. Take a backup
+first there.
+
+**3. Replace the plugin right away.** The hook of the `apdlc-core` plugin still calls the old service,
+and blocks every call until `terroir-core` takes its place. From each Project root:
+
+```
+claude plugin uninstall apdlc-core --scope project
+```
+
+Then update your clone of the repository and, from the clone:
+
+```
+claude plugin marketplace remove apdlc
+claude plugin marketplace add .
+```
+
+Then, from each Project root again:
+
+```
+claude plugin install terroir-core@terroir --scope project
+```
+
+**4. Open the other folders again.** A folder that you opened with the `read` script (scratchpads,
+side-session notes) is recorded nowhere, so the migration cannot carry it over. Run the `read` script
+of `terroir` on each one (`terroir service script read`). Do the same for a folder that the migration
+warned it could not give access to.
+
+**What it refuses.** It checks everything it can before the stop, and a refusal there changes nothing:
+
+- a binary that does not match its sums, or a shell that is not elevated;
+- no installed and running `apdlc` service, or a `terroir` install that this script did not make;
+- a folder or file of either install that somebody other than an administrator could have changed: the
+  script runs elevated and must not act on what a session prepared;
+- a variable `APDLC_*` that is still set, since `terroir` would not read it and the setting would be
+  lost without a word;
+- settings that `terroir` would not start with, such as an unknown pack;
+- on Windows, a user of the service whose domain does not answer: run it again when it does.
+
+**After a failure.** The script starts `apdlc` again, with its own data, and takes `terroir` away. It
+ends with a line that begins with `state of the machine`: which service runs, and how far the
+migration got. Then:
+
+- run the script again, with the same parameters. It goes on from where it stopped, or goes back and
+  starts over. This holds after Ctrl+C, a closed window or a power cut too;
+- a Project or transcripts folder whose access list cannot be changed does not stop the migration. The
+  script names it, with the command to type;
+- if it says `NO SERVICE IS RUNNING`, every hook call is blocked. Run it again, or start `apdlc` by
+  hand with the command it prints.
+
+**Where the old data stays.** The data root of `apdlc` is renamed `apdlc.migrated-<stamp>`, next to
+where it was, and only administrators can read it. The script never deletes it; do so yourself when
+you no longer need it. When a run went back after `terroir` may have started, what `terroir`
+recorded is kept in the same way as `terroir.rolled-back-<stamp>`.
+
 ## Upgrade
 
 Download the new binary and its `SHA256SUMS` into one folder. Write the upgrade script with that new

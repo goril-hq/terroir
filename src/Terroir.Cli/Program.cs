@@ -903,7 +903,7 @@ public static class Program
     // named. Printing changes nothing; the user saves the script, reads it and runs it elevated.
     private static int ServiceScript(string[] args, TextWriter output, TextWriter error, IHostEnvironment host)
     {
-        const string actions = "install|grant|revoke|upgrade|rollback|uninstall";
+        var actions = string.Join('|', ServiceScripts.Actions);
         if (args.Length == 0)
         {
             return UsageError(error, $"service script needs an action ({actions})");
@@ -947,9 +947,12 @@ public static class Program
     }
 
     // service config --file <service.json> (--add-project <path> | --remove-project <path>)...
+    // service config --from <old service.json> [--default-socket <path>]... --file <service.json>: the
+    // migrate script's, which reads the settings it prints, one a line.
     private static int ServiceConfig(string[] args, TextWriter output, TextWriter error)
     {
-        string? file = null;
+        string? file = null, from = null;
+        var defaultSockets = new List<string>();
         var changes = new List<(bool Add, string Path)>();
         for (var i = 0; i < args.Length; i++)
         {
@@ -963,6 +966,12 @@ public static class Program
                 case "--file":
                     file = args[++i];
                     break;
+                case "--from":
+                    from = args[++i];
+                    break;
+                case "--default-socket":
+                    defaultSockets.Add(args[++i]);
+                    break;
                 case "--add-project":
                     changes.Add((true, args[++i]));
                     break;
@@ -974,13 +983,29 @@ public static class Program
             }
         }
 
-        if (file is null || changes.Count == 0)
+        if (file is null || (from is null ? changes.Count == 0 || defaultSockets.Count > 0 : changes.Count > 0))
         {
-            return UsageError(error, "service config needs --file <service.json> and --add-project or --remove-project <path>");
+            return UsageError(error, "service config needs --file <service.json> and either --add-project or --remove-project <path>, or --from <service.json> [--default-socket <path>]");
         }
 
         try
         {
+            if (from is not null)
+            {
+                var (imported, dropped) = ServiceSettings.Import(from, defaultSockets);
+                imported.Save(file);
+                output.WriteLine($"port {imported.Port}");
+                output.WriteLine($"mode {imported.Mode}");
+                output.WriteLine($"packs {string.Join(',', imported.Packs)}");
+                output.WriteLine(imported.Socket is { } kept ? $"socket {kept}" : dropped is not null ? $"dropped-socket {dropped}" : "default-socket");
+                foreach (var project in imported.Projects)
+                {
+                    output.WriteLine($"project {project}");
+                }
+
+                return Ok;
+            }
+
             var settings = ServiceSettings.Load(file);
             foreach (var (add, path) in changes)
             {
@@ -1298,8 +1323,10 @@ public static class Program
         output.WriteLine("  terroir serve                  run the service (hooks, health) on TERROIR_LISTEN, else 127.0.0.1:TERROIR_PORT");
         output.WriteLine("  terroir serve --service        run as the installed OS service: its socket, data root and service.json");
         output.WriteLine("  terroir service config --file <service.json> --add-project <path> | --remove-project <path>");
-        output.WriteLine("  terroir service script <install|grant|revoke|read|upgrade|rollback|uninstall> [<Project root>] [--os windows|linux|macos]");
-        output.WriteLine("                                 print a script to run elevated: install the service, give it a Project, ...");
+        output.WriteLine("  terroir service config --from <old service.json> [--default-socket <path>] --file <service.json>   used by the migrate script");
+        output.WriteLine($"  terroir service script <{string.Join('|', ServiceScripts.Actions)}> [<Project root>] [--os windows|linux|macos]");
+        output.WriteLine("                                 print a script to run elevated: install the service, give it a Project, ...;");
+        output.WriteLine("                                 migrate moves an installed apdlc service (the name before) and its data to terroir");
         output.WriteLine("  terroir health [--url <url>]   exit 0 when the service answers where the hooks reach it");
         output.WriteLine("  terroir backup --to <dir>      archive the data root (elevated on a service install)");
         output.WriteLine("  terroir uninstall-hint         the removal steps of the install present");

@@ -147,4 +147,63 @@ public class ServiceSettingsTests
         Assert.Equal(s.Socket, back.Socket);
         Assert.Equal(s.Projects, back.Projects);
     }
+
+    // ---- an install from before the rename (migrate) ---------------------------------------------
+
+    [Theory]
+    [InlineData("/run/apdlc/apdlc.sock", true)]
+    [InlineData("/RUN/apdlc/apdlc.sock", false)]
+    [InlineData("/srv/own.sock", false)]
+    public void Import_drops_the_default_socket_and_keeps_the_rest(string socket, bool dropped)
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("old.json", "{ // c\n \"port\": 30001, \"mode\": \"enforce\", \"packs\": [\"github\"], \"socket\": \"" + socket + "\", \"projects\": [\"/work/a b\"], }");
+
+        var (settings, was) = ServiceSettings.Import(file, ["/run/apdlc/apdlc.sock"]);
+
+        Assert.Equal((30001, "enforce"), (settings.Port, settings.Mode));
+        Assert.Equal(["github"], settings.Packs);
+        Assert.Equal(["/work/a b"], settings.Projects);
+        Assert.Equal(dropped ? null : socket, settings.Socket);
+        Assert.Equal(dropped ? socket : null, was);
+    }
+
+    [Fact]
+    public void Import_compares_a_windows_socket_as_windows_does()
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("old.json", """{ "socket": "c:/programdata/APDLC/run/apdlc.sock" }""");
+
+        Assert.Null(ServiceSettings.Import(file, [@"C:\ProgramData\apdlc\run\apdlc.sock"]).Settings.Socket);
+    }
+
+    [Fact]
+    public void Import_names_every_setting_it_does_not_know_and_a_missing_file()
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("old.json", """{ "port": 30001, "first": 1, "second": 2 }""");
+
+        var error = Assert.Throws<InvalidDataException>(() => ServiceSettings.Import(file, []));
+        Assert.Contains("first, second", error.Message);
+        var pack = Assert.Throws<InvalidDataException>(() => ServiceSettings.Import(dir.Write("k.json", """{ "packs": ["nonsense"] }"""), []));
+        Assert.Contains("unknown pack(s): nonsense", pack.Message);
+        Assert.Throws<FileNotFoundException>(() => ServiceSettings.Import(Path.Combine(dir.Path, "absent.json"), []));
+        Assert.Throws<InvalidDataException>(() => ServiceSettings.Import(dir.Write("p.json", "{ \"projects\": [\"a\\nb\"] }"), []));
+    }
+
+    [Fact]
+    public void Service_config_writes_and_prints_the_settings_of_an_old_install()
+    {
+        using var dir = new TempDir();
+        var from = dir.Write("old.json", """{ "port": 30001, "socket": "/run/apdlc/apdlc.sock", "projects": ["/work/a", "/work/b"] }""");
+        var to = Path.Combine(dir.Path, "new.json");
+        var output = new StringWriter { NewLine = "\n" };
+
+        var code = Terroir.Cli.Program.Run(["service", "config", "--from", from, "--default-socket", "/run/apdlc/apdlc.sock", "--file", to], output, new StringWriter(), new FakeHost(HostOs.Linux, "/nowhere"));
+
+        Assert.Equal(0, code);
+        Assert.Equal("port 30001\nmode shadow\npacks \ndropped-socket /run/apdlc/apdlc.sock\nproject /work/a\nproject /work/b\n", output.ToString());
+        Assert.Contains("\"socket\": null", File.ReadAllText(to));
+        Assert.Equal(["/work/a", "/work/b"], ServiceSettings.Load(to).Projects);
+    }
 }

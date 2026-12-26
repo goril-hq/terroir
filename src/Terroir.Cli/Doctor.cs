@@ -37,6 +37,9 @@ internal interface IDoctorProbes
     /// <summary>What is wrong with the nonce folder (the door's own rules, read from the OS), or null when it is right.</summary>
     string? NonceFolderProblem(string folder, string account);
 
+    /// <summary>Whether a service of the name before the rename (<see cref="LegacyNames.Service"/>) is still registered.</summary>
+    bool LegacyServiceRegistered();
+
     /// <summary>Whether doctor runs elevated (Windows: an administrator's full token; Unix: euid 0).</summary>
     bool IsElevated();
 
@@ -106,6 +109,12 @@ internal static class Doctor
         Line("install", serviceInstall
             ? $"service (config {ServiceClient.ConfigFile(host)})"
             : "no service install (no service config): the hooks use TCP, to the container or a hand-run serve");
+
+        // Hooks of the old plugin still go to it, and two guards would each hold half of the audit.
+        if (probes.LegacyServiceRegistered())
+        {
+            Error("migrate", $"the service {LegacyNames.Service} (the name before {ProductInfo.Name}) is still registered: save the script printed by {ProductInfo.Name} service script migrate and run it elevated; it moves the service and its data to {ProductInfo.Name}");
+        }
 
         try
         {
@@ -804,6 +813,25 @@ internal sealed class SystemDoctorProbes : IDoctorProbes
             && uint.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
             ? parsed
             : null;
+
+    public bool LegacyServiceRegistered()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return File.Exists(LegacyNames.Registration(OperatingSystem.IsMacOS() ? HostOs.MacOS : HostOs.Linux));
+        }
+
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(LegacyNames.Registration(HostOs.Windows));
+            return key is not null;
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or IOException or UnauthorizedAccessException)
+        {
+            // There, but closed to this account.
+            return e is not IOException;
+        }
+    }
 
     public bool IsElevated() => Environment.IsPrivilegedProcess;
 

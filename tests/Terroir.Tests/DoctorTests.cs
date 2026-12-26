@@ -594,6 +594,27 @@ public sealed class DoctorTests : IAsyncLifetime
         Assert.True(removal.Success, "the hint names no marketplace removal");
         Assert.Equal(name, removal.Groups[1].Value);
     }
+
+    [Theory]
+    [InlineData(HostOs.Windows)]
+    [InlineData(HostOs.Linux)]
+    [InlineData(HostOs.MacOS)]
+    public void A_service_of_the_old_name_is_an_error_naming_the_migrate_script(HostOs os)
+    {
+        var (code, output) = Doctor(Host(os), new FakeDoctorProbes { LegacyService = true });
+
+        Assert.Equal(1, code);
+        Assert.Contains("the service apdlc (the name before terroir) is still registered", output);
+        Assert.Contains("terroir service script migrate", output);
+        Assert.DoesNotContain("terroir service script migrate", Doctor(Host(os), new FakeDoctorProbes()).Output);
+    }
+
+    [Theory]
+    [InlineData(HostOs.Windows, @"SYSTEM\CurrentControlSet\Services\apdlc")]
+    [InlineData(HostOs.Linux, "/etc/systemd/system/apdlc.service")]
+    [InlineData(HostOs.MacOS, "/Library/LaunchDaemons/apdlc.plist")]
+    public void The_old_service_is_looked_up_where_its_install_registered_it(HostOs os, string expected) =>
+        Assert.Equal(expected, LegacyNames.Registration(os));
 }
 
 /// <summary>Sample OS state for <c>doctor</c>; by default, nothing to report.</summary>
@@ -612,6 +633,10 @@ internal sealed class FakeDoctorProbes : IDoctorProbes
     public bool Elevated { get; init; }
 
     public Func<string, string, string?> NonceProblem { get; init; } = (_, _) => null;
+
+    public bool LegacyService { get; init; }
+
+    public bool LegacyServiceRegistered() => LegacyService;
 
     public bool IsElevated() => Elevated;
 
