@@ -10,7 +10,7 @@ namespace Terroir.Tests;
 
 /// <summary>
 /// The plugin's hook script, <c>send.sh &lt;event&gt;</c>, run by bash as Claude Code runs it (Git
-/// Bash on Windows): it posts the payload over the socket when <c>APDLC_SOCKET</c> is set or the
+/// Bash on Windows): it posts the payload over the socket when <c>TERROIR_SOCKET</c> is set or the
 /// service's config file exists (a service install), else over loopback TCP, never falls back from
 /// a socket to TCP, and exits
 /// 2 on any failure (design, section 2a).
@@ -56,7 +56,7 @@ public sealed class HookScriptTests : IAsyncLifetime
     private string SocketPath()
     {
         Directory.CreateDirectory(_socketDir);
-        var path = Path.Combine(_socketDir, "apdlc.sock");
+        var path = Path.Combine(_socketDir, "terroir.sock");
         Assert.True(Service.SocketPathFits(path, Service.SocketPathLimit), $"test socket path is {path.Length} characters");
         return path;
     }
@@ -96,7 +96,7 @@ public sealed class HookScriptTests : IAsyncLifetime
                 }
             },
         })
-        { BaseAddress = new Uri("http://apdlc") };
+        { BaseAddress = new Uri("http://terroir") };
         using var response = await client.PostAsync("/hook/PreToolUse", new StringContent(Payload));
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadAsStringAsync();
@@ -121,8 +121,8 @@ public sealed class HookScriptTests : IAsyncLifetime
         };
         start.ArgumentList.Add(script);
         start.ArgumentList.Add(hookEvent);
-        start.Environment.Remove("APDLC_SOCKET");
-        start.Environment.Remove("APDLC_PORT");
+        start.Environment.Remove("TERROIR_SOCKET");
+        start.Environment.Remove("TERROIR_PORT");
         start.Environment.Remove("PROGRAMDATA");
         if (withoutProgramData)
         {
@@ -163,12 +163,12 @@ public sealed class HookScriptTests : IAsyncLifetime
     private static string Port(int port) => port.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     [BashFact]
-    public async Task Posts_over_the_socket_when_apdlc_socket_is_set()
+    public async Task Posts_over_the_socket_when_terroir_socket_is_set()
     {
         var path = SocketPath();
         await Start(new ServiceListen(path, null));
 
-        var run = Send("PreToolUse", new() { ["APDLC_SOCKET"] = path, ["APDLC_PORT"] = Port(FreePort()) });
+        var run = Send("PreToolUse", new() { ["TERROIR_SOCKET"] = path, ["TERROIR_PORT"] = Port(FreePort()) });
 
         Assert.True(run.ExitCode == 0, $"exit {run.ExitCode}: {run.Stderr}");
         Assert.Equal(await AnswerOverSocket(path), run.Stdout);
@@ -180,7 +180,7 @@ public sealed class HookScriptTests : IAsyncLifetime
         var port = FreePort();
         await Start(new ServiceListen(null, $"http://127.0.0.1:{Port(port)}"));
 
-        var run = Send("PreToolUse", new() { ["APDLC_PORT"] = Port(port) });
+        var run = Send("PreToolUse", new() { ["TERROIR_PORT"] = Port(port) });
 
         Assert.True(run.ExitCode == 0, $"exit {run.ExitCode}: {run.Stderr}");
         Assert.StartsWith("{", run.Stdout);
@@ -190,7 +190,7 @@ public sealed class HookScriptTests : IAsyncLifetime
     // a program squatting the port can never answer for a stopped service that removed its socket.
     private static void WriteServiceConfig(string programData)
     {
-        var config = Path.Combine(programData, "apdlc", "config", "service.json");
+        var config = Path.Combine(programData, "terroir", "config", "service.json");
         Directory.CreateDirectory(Path.GetDirectoryName(config)!);
         File.WriteAllText(config, "{}");
     }
@@ -202,7 +202,7 @@ public sealed class HookScriptTests : IAsyncLifetime
         WriteServiceConfig(programData);
         using var tcp = new CountingTcpService();
 
-        var run = Send("PreToolUse", new() { ["ProgramData"] = programData, ["APDLC_PORT"] = Port(tcp.Port) });
+        var run = Send("PreToolUse", new() { ["ProgramData"] = programData, ["TERROIR_PORT"] = Port(tcp.Port) });
 
         Assert.Equal(2, run.ExitCode);
         Assert.Equal(0, tcp.Connections);
@@ -215,7 +215,7 @@ public sealed class HookScriptTests : IAsyncLifetime
         // rather than take TCP, where a squatter could answer for a service install.
         using var tcp = new CountingTcpService();
 
-        var run = Send("PreToolUse", new() { ["APDLC_PORT"] = Port(tcp.Port) }, withoutProgramData: true);
+        var run = Send("PreToolUse", new() { ["TERROIR_PORT"] = Port(tcp.Port) }, withoutProgramData: true);
 
         Assert.Equal(2, run.ExitCode);
         Assert.Contains("ProgramData", run.Stderr);
@@ -227,12 +227,12 @@ public sealed class HookScriptTests : IAsyncLifetime
     {
         // Only the config marks a service install; a stray socket file alone does not.
         var programData = Path.Combine(_data.Path, "pd");
-        var sock = Path.Combine(programData, "apdlc", "run", "apdlc.sock");
+        var sock = Path.Combine(programData, "terroir", "run", "terroir.sock");
         Directory.CreateDirectory(Path.GetDirectoryName(sock)!);
         File.WriteAllText(sock, "not served");
         using var tcp = new CountingTcpService();
 
-        var run = Send("PreToolUse", new() { ["ProgramData"] = programData, ["APDLC_PORT"] = Port(tcp.Port) });
+        var run = Send("PreToolUse", new() { ["ProgramData"] = programData, ["TERROIR_PORT"] = Port(tcp.Port) });
 
         Assert.True(run.ExitCode == 0, $"exit {run.ExitCode}: {run.Stderr}");
         Assert.Equal(1, tcp.Connections);
@@ -241,9 +241,9 @@ public sealed class HookScriptTests : IAsyncLifetime
     [WindowsBashFact]
     public async Task Posts_over_the_default_socket_on_a_service_install()
     {
-        // The layout adds apdlc\run\apdlc.sock; a short folder keeps the whole within the cap.
+        // The layout adds terroir\run\terroir.sock; a short folder keeps the whole within the cap.
         var programData = Path.Combine(ServiceTestKit.SocketRoot(), "p" + Guid.NewGuid().ToString("N")[..4]);
-        var path = Path.Combine(programData, "apdlc", "run", "apdlc.sock");
+        var path = Path.Combine(programData, "terroir", "run", "terroir.sock");
         Assert.True(Service.SocketPathFits(path, Service.SocketPathLimit), $"test socket path is {path.Length} characters");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         WriteServiceConfig(programData);
@@ -252,7 +252,7 @@ public sealed class HookScriptTests : IAsyncLifetime
             var app = await Start(new ServiceListen(path, null));
             using var tcp = new CountingTcpService();
 
-            var run = Send("PreToolUse", new() { ["ProgramData"] = programData, ["APDLC_PORT"] = Port(tcp.Port) });
+            var run = Send("PreToolUse", new() { ["ProgramData"] = programData, ["TERROIR_PORT"] = Port(tcp.Port) });
 
             Assert.True(run.ExitCode == 0, $"exit {run.ExitCode}: {run.Stderr}");
             Assert.Equal(await AnswerOverSocket(path), run.Stdout);
@@ -275,7 +275,7 @@ public sealed class HookScriptTests : IAsyncLifetime
         File.WriteAllText(path, "a socket file nobody serves");
         using var tcp = new CountingTcpService();
 
-        var run = Send("PreToolUse", new() { ["APDLC_SOCKET"] = path, ["APDLC_PORT"] = Port(tcp.Port) });
+        var run = Send("PreToolUse", new() { ["TERROIR_SOCKET"] = path, ["TERROIR_PORT"] = Port(tcp.Port) });
 
         Assert.Equal(2, run.ExitCode);
         Assert.Equal(0, tcp.Connections);
@@ -288,7 +288,7 @@ public sealed class HookScriptTests : IAsyncLifetime
         var path = SocketPath();
         await Start(new ServiceListen(path, null));
 
-        var run = Send("PreToolUse", new() { ["APDLC_SOCKET"] = path }, payload: "not json");
+        var run = Send("PreToolUse", new() { ["TERROIR_SOCKET"] = path }, payload: "not json");
 
         Assert.Equal(2, run.ExitCode);
     }
@@ -296,7 +296,7 @@ public sealed class HookScriptTests : IAsyncLifetime
     [BashFact]
     public void Service_down_exits_2()
     {
-        var run = Send("PreToolUse", new() { ["APDLC_PORT"] = Port(FreePort()) });
+        var run = Send("PreToolUse", new() { ["TERROIR_PORT"] = Port(FreePort()) });
 
         Assert.Equal(2, run.ExitCode);
     }
@@ -306,7 +306,7 @@ public sealed class HookScriptTests : IAsyncLifetime
     {
         using var tcp = new CountingTcpService();
 
-        var run = Send("", new() { ["APDLC_PORT"] = Port(tcp.Port) });
+        var run = Send("", new() { ["TERROIR_PORT"] = Port(tcp.Port) });
 
         Assert.Equal(2, run.ExitCode);
         Assert.Equal(0, tcp.Connections);
@@ -319,7 +319,7 @@ public sealed class HookScriptTests : IAsyncLifetime
 
         foreach (var hookEvent in new[] { "Bogus", "../health", "PreToolUse?x=1" })
         {
-            var run = Send(hookEvent, new() { ["APDLC_PORT"] = Port(tcp.Port) });
+            var run = Send(hookEvent, new() { ["TERROIR_PORT"] = Port(tcp.Port) });
             Assert.True(run.ExitCode == 2, $"{hookEvent}: exit {run.ExitCode}");
         }
 
@@ -332,7 +332,7 @@ public sealed class HookScriptTests : IAsyncLifetime
         // The control for the zero counts above: the same listener does see the script's request.
         using var tcp = new CountingTcpService();
 
-        var run = Send("PreToolUse", new() { ["APDLC_PORT"] = Port(tcp.Port) });
+        var run = Send("PreToolUse", new() { ["TERROIR_PORT"] = Port(tcp.Port) });
 
         Assert.True(run.ExitCode == 0, $"exit {run.ExitCode}: {run.Stderr}");
         Assert.Equal(1, tcp.Connections);
@@ -472,8 +472,8 @@ public sealed class BashFactAttribute : FactAttribute
     /// </summary>
     internal static string? InstalledServiceMarker()
     {
-        string[] markers = OperatingSystem.IsLinux() ? ["/etc/apdlc/service.json", "/run/apdlc/apdlc.sock"]
-            : OperatingSystem.IsMacOS() ? ["/Library/Application Support/apdlc/config/service.json", "/var/run/apdlc/apdlc.sock"]
+        string[] markers = OperatingSystem.IsLinux() ? ["/etc/terroir/service.json", "/run/terroir/terroir.sock"]
+            : OperatingSystem.IsMacOS() ? ["/Library/Application Support/terroir/config/service.json", "/var/run/terroir/terroir.sock"]
             : [];
         return markers.FirstOrDefault(File.Exists);
     }

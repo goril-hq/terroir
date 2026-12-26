@@ -2,13 +2,13 @@ namespace Terroir.Core.Platform;
 
 /// <summary>
 /// Translates host paths, as hook payloads carry them, into the paths the container sees (ADR 0011).
-/// Rules come from <c>APDLC_PATH_MAP</c>: <c>host=container</c> pairs separated by <c>;</c>, for
+/// Rules come from <c>TERROIR_PATH_MAP</c>: <c>host=container</c> pairs separated by <c>;</c>, for
 /// example <c>D:\clients=/work/d/clients;C:\Users\someone\.claude\projects=/claude-transcripts</c>.
 /// Host paths are accepted in Windows form (<c>D:\x</c>, <c>D:/x</c>) and Git Bash form (<c>/d/x</c>).
 /// </summary>
 public sealed class PathMap
 {
-    public const string Variable = "APDLC_PATH_MAP";
+    public const string Variable = "TERROIR_PATH_MAP";
 
     private readonly (string Host, string Container)[] _rules;
 

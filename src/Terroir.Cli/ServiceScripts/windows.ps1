@@ -1,6 +1,6 @@
 #### header
-# apdlc {{version}}: service script {{action}} for Windows (PowerShell 5.1 or 7).
-# Printed by `apdlc service script {{action}}`. It holds no value of the machine that printed it:
+# terroir {{version}}: service script {{action}} for Windows (PowerShell 5.1 or 7).
+# Printed by `terroir service script {{action}}`. It holds no value of the machine that printed it:
 # every path comes from its parameters or from this machine's ProgramFiles and ProgramData.
 # Save it, read it, then run it in an elevated PowerShell (Run as administrator):
 {{usage}}
@@ -13,12 +13,12 @@ $ErrorActionPreference = 'Stop'
 $admins = '*S-1-5-32-544'
 $system = '*S-1-5-18'
 $users = '*S-1-5-32-545'
-$serviceAccount = 'NT SERVICE\apdlc'
+$serviceAccount = 'NT SERVICE\terroir'
 
 function Assert-Elevated {
     $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
     if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-        throw 'apdlc: run this script elevated (Run as administrator).'
+        throw 'terroir: run this script elevated (Run as administrator).'
     }
 }
 
@@ -26,22 +26,22 @@ function Assert-Elevated {
 function Get-TerroirLayout {
     foreach ($name in 'ProgramFiles', 'ProgramData', 'SystemRoot') {
         if (-not [Environment]::GetEnvironmentVariable($name)) {
-            throw "apdlc: the variable $name is not set"
+            throw "terroir: the variable $name is not set"
         }
     }
 
     New-Object PSObject -Property @{
-        BinaryDir = Join-Path $env:ProgramFiles 'apdlc'
-        Binary    = Join-Path $env:ProgramFiles 'apdlc\apdlc.exe'
-        Previous  = Join-Path $env:ProgramFiles 'apdlc\apdlc.previous.exe'
-        Root      = Join-Path $env:ProgramData 'apdlc'
-        ConfigDir = Join-Path $env:ProgramData 'apdlc\config'
-        NonceDir  = Join-Path $env:ProgramData 'apdlc\config\nonce'
-        Config    = Join-Path $env:ProgramData 'apdlc\config\service.json'
-        TranscriptsRecord = Join-Path $env:ProgramData 'apdlc\config\transcripts.path'
-        Data     = Join-Path $env:ProgramData 'apdlc\data'
-        RunDir    = Join-Path $env:ProgramData 'apdlc\run'
-        Socket    = Join-Path $env:ProgramData 'apdlc\run\apdlc.sock'
+        BinaryDir = Join-Path $env:ProgramFiles 'terroir'
+        Binary    = Join-Path $env:ProgramFiles 'terroir\terroir.exe'
+        Previous  = Join-Path $env:ProgramFiles 'terroir\terroir.previous.exe'
+        Root      = Join-Path $env:ProgramData 'terroir'
+        ConfigDir = Join-Path $env:ProgramData 'terroir\config'
+        NonceDir  = Join-Path $env:ProgramData 'terroir\config\nonce'
+        Config    = Join-Path $env:ProgramData 'terroir\config\service.json'
+        TranscriptsRecord = Join-Path $env:ProgramData 'terroir\config\transcripts.path'
+        Data     = Join-Path $env:ProgramData 'terroir\data'
+        RunDir    = Join-Path $env:ProgramData 'terroir\run'
+        Socket    = Join-Path $env:ProgramData 'terroir\run\terroir.sock'
     }
 }
 
@@ -55,7 +55,7 @@ function Invoke-Native {
     $ErrorActionPreference = 'Continue'
     $output = & $File @Arguments 2>&1
     if ($LASTEXITCODE -ne 0) {
-        throw "apdlc: $File $($Arguments -join ' ') failed (exit $LASTEXITCODE): $($output -join ' ')"
+        throw "terroir: $File $($Arguments -join ' ') failed (exit $LASTEXITCODE): $($output -join ' ')"
     }
 
     $output
@@ -64,15 +64,15 @@ function Invoke-Native {
 function Assert-File {
     param([Parameter(Mandatory = $true)][string]$Path, [Parameter(Mandatory = $true)][string]$What)
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
-        throw "apdlc: $What not found: $Path"
+        throw "terroir: $What not found: $Path"
     }
 
     (Resolve-Path -LiteralPath $Path).ProviderPath
 }
 
 function Assert-Installed {
-    if (-not (Get-Service -Name apdlc -ErrorAction SilentlyContinue)) {
-        throw 'apdlc: the service apdlc is not installed (run the install script first)'
+    if (-not (Get-Service -Name terroir -ErrorAction SilentlyContinue)) {
+        throw 'terroir: the service terroir is not installed (run the install script first)'
     }
 }
 
@@ -97,15 +97,15 @@ function Confirm-Sha256 {
     }
 
     if (-not $expected) {
-        throw "apdlc: no line for $Name in $Sums"
+        throw "terroir: no line for $Name in $Sums"
     }
 
     $actual = (Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($actual -ne $expected) {
-        throw "apdlc: SHA-256 mismatch for $File (expected $expected, got $actual)"
+        throw "terroir: SHA-256 mismatch for $File (expected $expected, got $actual)"
     }
 
-    Write-Host "apdlc: the SHA-256 of $Name matches $Sums"
+    Write-Host "terroir: the SHA-256 of $Name matches $Sums"
 }
 
 # A file written by an elevated user may be owned by that user, and an owner may rewrite a file's
@@ -143,9 +143,9 @@ function Set-FolderAcl {
 # Owners trusted for a folder found already there: Administrators, SYSTEM, TrustedInstaller.
 $trustedOwners = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
 
-# NT SERVICE\apdlc (S-1-5-80 and the SHA-1 of the name APDLC): it owns what the service created,
+# NT SERVICE\terroir (S-1-5-80 and the SHA-1 of the name TERROIR): it owns what the service created,
 # found inside the folders on a re-run. Written out, as the account may not exist yet.
-$serviceOwner = 'S-1-5-80-1276413062-2153669919-1856632775-1957594952-2958188325'
+$serviceOwner = 'S-1-5-80-3035041428-3774866122-2653868220-2715525614-1088668436'
 
 # Refuses a folder this script is about to change recursively (or delete) when another account may
 # have prepared it: an item anywhere in it (the folder included) owned by another account than the
@@ -164,11 +164,11 @@ function Assert-SafeTree {
 
     $top = Get-Item -LiteralPath $Path -Force
     if ($top.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-        throw "apdlc: $Path is a reparse point (junction or link); remove it, and find out who created it, before running this script"
+        throw "terroir: $Path is a reparse point (junction or link); remove it, and find out who created it, before running this script"
     }
 
     if (Test-HardLink -Item $top) {
-        throw "apdlc: $Path has more than one hard link; remove it, and find out who created it, before running this script"
+        throw "terroir: $Path has more than one hard link; remove it, and find out who created it, before running this script"
     }
 
     if (-not $AnyOwner) {
@@ -180,11 +180,11 @@ function Assert-SafeTree {
     while ($folders.Count -gt 0) {
         foreach ($item in Get-ChildItem -LiteralPath $folders.Pop() -Force) {
             if (Test-LinkOut -Item $item) {
-                throw "apdlc: $($item.FullName) is a reparse point (junction or link) inside $Path; remove it, and find out who created it, before running this script"
+                throw "terroir: $($item.FullName) is a reparse point (junction or link) inside $Path; remove it, and find out who created it, before running this script"
             }
 
             if (Test-HardLink -Item $item) {
-                throw "apdlc: $($item.FullName) has more than one hard link, inside $Path; remove it, and find out who created it, before running this script"
+                throw "terroir: $($item.FullName) has more than one hard link, inside $Path; remove it, and find out who created it, before running this script"
             }
 
             if (-not $AnyOwner) {
@@ -212,7 +212,7 @@ function Assert-TrustedOwner {
     $owner = Get-OwnerSid -Path $Path
     if (($trustedOwners + $serviceOwner) -notcontains $owner) {
         $where = if ($Path -eq $Under) { '' } else { ", inside $Under" }
-        throw "apdlc: $Path is owned by $owner, not by Administrators, SYSTEM, TrustedInstaller or the apdlc service$where; remove it, and find out who created it, before running this script"
+        throw "terroir: $Path is owned by $owner, not by Administrators, SYSTEM, TrustedInstaller or the terroir service$where; remove it, and find out who created it, before running this script"
     }
 }
 
@@ -261,7 +261,7 @@ function Remove-Tree {
 
 function Get-BinaryVersion {
     param([Parameter(Mandatory = $true)][string]$Path)
-    ((Invoke-Native $Path @('version')) -join '').Trim() -replace '^apdlc\s+', ''
+    ((Invoke-Native $Path @('version')) -join '').Trim() -replace '^terroir\s+', ''
 }
 
 # Waits for the service to answer /health on its socket; returns the version it reports.
@@ -270,7 +270,7 @@ function Wait-Health {
     $ErrorActionPreference = 'Continue'
     $curl = Join-Path $env:SystemRoot 'System32\curl.exe'
     for ($try = 0; $try -lt 30; $try++) {
-        $answer = & $curl -sSf --max-time 3 --unix-socket $Socket http://apdlc/health 2>$null
+        $answer = & $curl -sSf --max-time 3 --unix-socket $Socket http://terroir/health 2>$null
         if ($LASTEXITCODE -eq 0 -and $answer) {
             return [string](($answer -join "`n") | ConvertFrom-Json).version
         }
@@ -278,18 +278,18 @@ function Wait-Health {
         Start-Sleep -Seconds 1
     }
 
-    throw "apdlc: no answer from /health on $Socket within 30 seconds"
+    throw "terroir: no answer from /health on $Socket within 30 seconds"
 }
 
 function Stop-TerroirService {
-    $process = (Get-CimInstance -ClassName Win32_Service -Filter "Name='apdlc'").ProcessId
-    Stop-Service -Name apdlc -Force
+    $process = (Get-CimInstance -ClassName Win32_Service -Filter "Name='terroir'").ProcessId
+    Stop-Service -Name terroir -Force
     # The binary stays locked until the process is gone; a process still there after 30 seconds is
     # an error (the caller restores), not something to step over.
     if ($process) {
         $running = Get-Process -Id $process -ErrorAction SilentlyContinue
         if ($running -and -not $running.WaitForExit(30000)) {
-            throw "apdlc: the service process $process did not exit within 30 seconds"
+            throw "terroir: the service process $process did not exit within 30 seconds"
         }
     }
 }
@@ -341,7 +341,7 @@ function Test-NonceFolderRight {
 # account. Install creates it; upgrade creates or corrects it.
 # A folder that is already exactly right is left alone (a reset would hand back the Users entry the
 # configuration folder passes down, for as long as it took). Otherwise the folder is built out of
-# sight, staged under the install root (%ProgramData%\apdlc, not the data root) with a random name,
+# sight, staged under the install root (%ProgramData%\terroir, not the data root) with a random name,
 # given its final access there while still empty, and only then renamed into place: the nonce
 # folder never lists for Users. A wrong folder in place is
 # first renamed aside (a link is refused), then deleted once the new one stands; a handle a session
@@ -385,14 +385,14 @@ function Set-NonceFolder {
 }
 
 # True when the running service, as itself, can list a folder: its own /access check, asked over
-# the nonce door (apdlc door access.check, run elevated like this script). False when the service is
+# the nonce door (terroir door access.check, run elevated like this script). False when the service is
 # not running or the door does not open, so the caller then grants.
 function Test-ServiceReads {
     param(
         [Parameter(Mandatory = $true)]$Layout,
         [Parameter(Mandatory = $true)][string]$Root
     )
-    if ((Get-Service -Name apdlc).Status -ne 'Running') {
+    if ((Get-Service -Name terroir).Status -ne 'Running') {
         return $false
     }
     $ErrorActionPreference = 'Continue'
@@ -408,9 +408,9 @@ function Test-ServiceReads {
 
 function Restart-IfRunning {
     param([Parameter(Mandatory = $true)]$Layout)
-    if ((Get-Service -Name apdlc).Status -eq 'Running') {
-        Write-Host 'apdlc: restarting the service, which reads its Projects at start'
-        Restart-Service -Name apdlc -Force
+    if ((Get-Service -Name terroir).Status -eq 'Running') {
+        Write-Host 'terroir: restarting the service, which reads its Projects at start'
+        Restart-Service -Name terroir -Force
         Wait-Health -Socket $Layout.Socket | Out-Null
     }
 }
@@ -435,13 +435,13 @@ function Switch-Binary {
         $moved = 1
         Move-Item -LiteralPath $Incoming -Destination $Layout.Binary -Force
         $moved = 2
-        Start-Service -Name apdlc
+        Start-Service -Name terroir
         $version = Wait-Health -Socket $Layout.Socket
         if ($version -ne $Expected) {
-            throw "apdlc: /health reports $version, expected $Expected"
+            throw "terroir: /health reports $version, expected $Expected"
         }
 
-        Write-Host "apdlc: the service runs $version"
+        Write-Host "terroir: the service runs $version"
     }
     catch {
         $failure = $_
@@ -470,7 +470,7 @@ function Switch-Binary {
             }
         }
 
-        Start-Service -Name apdlc
+        Start-Service -Name terroir
         throw $failure
     }
 }
@@ -489,7 +489,7 @@ function Set-MachinePath {
 function Resolve-ProjectRoot {
     param([Parameter(Mandatory = $true)][string]$Path)
     if (-not (Test-Path -LiteralPath $Path -PathType Container)) {
-        throw "apdlc: $Path is not a folder"
+        throw "terroir: $Path is not a folder"
     }
 
     $root = (Resolve-Path -LiteralPath $Path).ProviderPath
@@ -515,8 +515,8 @@ function Remove-Read {
 
 #### install
 # Usage:
-#   .\apdlc-install.ps1 -Binary <apdlc-<version>-win-<arch>.exe> -Sums <SHA256SUMS> [-Import <old data root>] [-User <account>] [-Transcripts <folder>]
-# Installs apdlc as the Windows service apdlc, run by the virtual account NT SERVICE\apdlc.
+#   .\terroir-install.ps1 -Binary <terroir-<version>-win-<arch>.exe> -Sums <SHA256SUMS> [-Import <old data root>] [-User <account>] [-Transcripts <folder>]
+# Installs terroir as the Windows service terroir, run by the virtual account NT SERVICE\terroir.
 # -User names the account whose sessions may connect to the socket (by default the account running
 # this script). -Import copies audit, claims and control state from an earlier data root.
 # -Transcripts names Claude Code's transcripts folder the service may read (by default
@@ -534,17 +534,17 @@ function Install-Terroir {
     $layout = Get-TerroirLayout
     $Binary = Assert-File -Path $Binary -What 'the binary'
     $Sums = Assert-File -Path $Sums -What 'the SHA256SUMS file'
-    if (Get-Service -Name apdlc -ErrorAction SilentlyContinue) {
-        throw 'apdlc: the service apdlc exists already; run the upgrade script, or the uninstall script first'
+    if (Get-Service -Name terroir -ErrorAction SilentlyContinue) {
+        throw 'terroir: the service terroir exists already; run the upgrade script, or the uninstall script first'
     }
 
     if ($Import) {
         if (-not (Test-Path -LiteralPath $Import -PathType Container)) {
-            throw "apdlc: $Import is not a folder"
+            throw "terroir: $Import is not a folder"
         }
 
         if ((Test-Path -LiteralPath $layout.Data) -and @(Get-ChildItem -LiteralPath $layout.Data -Force).Count -gt 0) {
-            throw "apdlc: $($layout.Data) is not empty; import only into a new install"
+            throw "terroir: $($layout.Data) is not empty; import only into a new install"
         }
 
         # The copy would follow a link in the old data root and bring its target in.
@@ -559,7 +559,7 @@ function Install-Terroir {
         $sidValue = (New-Object Security.Principal.NTAccount($User)).Translate([Security.Principal.SecurityIdentifier]).Value
     }
     catch {
-        throw "apdlc: no account named $User"
+        throw "terroir: no account named $User"
     }
 
     $userSid = '*' + $sidValue
@@ -573,7 +573,7 @@ function Install-Terroir {
 
     # Before any change: a folder of the layout found already there must be the administrators' and
     # hold no link, since the passes below change whole trees as administrator. ProgramData lets
-    # every user create a folder, so its apdlc folder is then closed at once (without touching its
+    # every user create a folder, so its terroir folder is then closed at once (without touching its
     # contents) and checked again, which leaves no moment to slip a link in.
     Assert-SafeTree -Path $layout.BinaryDir
     Assert-SafeTree -Path $layout.Root
@@ -585,23 +585,23 @@ function Install-Terroir {
     # The binary: copied next to its place, checked again there (the source could change after the
     # check), given to the administrators, then put in place.
     New-Item -ItemType Directory -Force -Path $layout.BinaryDir | Out-Null
-    $staging = Join-Path $layout.BinaryDir 'apdlc.new.exe'
+    $staging = Join-Path $layout.BinaryDir 'terroir.new.exe'
     Copy-Item -LiteralPath $Binary -Destination $staging -Force
     Confirm-Sha256 -File $staging -Sums $Sums -Name (Split-Path -Leaf $Binary)
     Move-Item -LiteralPath $staging -Destination $layout.Binary -Force
 
-    # Registered first: the account NT SERVICE\apdlc exists only once the service does, and the
+    # Registered first: the account NT SERVICE\terroir exists only once the service does, and the
     # folder entries below name it.
     $command = '"{0}" serve --service' -f $layout.Binary
-    New-Service -Name apdlc -BinaryPathName $command -DisplayName 'apdlc' -Description 'apdlc policy service for Claude Code' -StartupType Automatic | Out-Null
-    Invoke-Native sc.exe @('sidtype', 'apdlc', 'unrestricted') | Out-Null
-    Invoke-Native sc.exe @('config', 'apdlc', 'obj=', $serviceAccount) | Out-Null
+    New-Service -Name terroir -BinaryPathName $command -DisplayName 'terroir' -Description 'terroir policy service for Claude Code' -StartupType Automatic | Out-Null
+    Invoke-Native sc.exe @('sidtype', 'terroir', 'unrestricted') | Out-Null
+    Invoke-Native sc.exe @('config', 'terroir', 'obj=', $serviceAccount) | Out-Null
     # Restart on failure, an error exit included.
-    Invoke-Native sc.exe @('failure', 'apdlc', 'reset=', '86400', 'actions=', 'restart/5000/restart/5000/restart/60000') | Out-Null
-    Invoke-Native sc.exe @('failureflag', 'apdlc', '1') | Out-Null
+    Invoke-Native sc.exe @('failure', 'terroir', 'reset=', '86400', 'actions=', 'restart/5000/restart/5000/restart/60000') | Out-Null
+    Invoke-Native sc.exe @('failureflag', 'terroir', '1') | Out-Null
     # The service writes its log to the Application log under this source.
-    if (-not [System.Diagnostics.EventLog]::SourceExists('apdlc')) {
-        [System.Diagnostics.EventLog]::CreateEventSource('apdlc', 'Application')
+    if (-not [System.Diagnostics.EventLog]::SourceExists('terroir')) {
+        [System.Diagnostics.EventLog]::CreateEventSource('terroir', 'Application')
     }
 
     # Access (design, section 1): binary and configuration written by administrators only, read by
@@ -617,17 +617,17 @@ function Install-Terroir {
     # Claude Code's transcripts (for usage import, a later step): read only, and nothing else of the
     # user's profile. The granted folder is recorded for uninstall.
     if (-not $Transcripts) {
-        Write-Host "apdlc: no profile folder found for $User; transcripts not granted (usage import comes in a later version)"
+        Write-Host "terroir: no profile folder found for $User; transcripts not granted (usage import comes in a later version)"
     }
     elseif (-not (Test-Path -LiteralPath $Transcripts -PathType Container)) {
-        Write-Host "apdlc: $Transcripts does not exist; transcripts not granted (usage import comes in a later version)"
+        Write-Host "terroir: $Transcripts does not exist; transcripts not granted (usage import comes in a later version)"
     }
     else {
         $Transcripts = (Resolve-Path -LiteralPath $Transcripts).ProviderPath
         Grant-Read -Path $Transcripts
         [IO.File]::WriteAllText($layout.TranscriptsRecord, $Transcripts + "`n", (New-Object Text.UTF8Encoding($false)))
         Protect-File -Path $layout.TranscriptsRecord
-        Write-Host "apdlc: the service may read the transcripts in $Transcripts (read only)"
+        Write-Host "terroir: the service may read the transcripts in $Transcripts (read only)"
     }
     if ($Import) {
         New-Item -ItemType Directory -Force -Path $layout.Data | Out-Null
@@ -635,17 +635,17 @@ function Install-Terroir {
             $source = Join-Path $Import $item
             if (Test-Path -LiteralPath $source) {
                 Copy-Item -LiteralPath $source -Destination $layout.Data -Recurse -Force
-                Write-Host "apdlc: imported $item"
+                Write-Host "terroir: imported $item"
             }
         }
     }
     else {
-        Write-Host 'apdlc: the service starts with an empty data root (no -Import)'
+        Write-Host 'terroir: the service starts with an empty data root (no -Import)'
     }
 
     Set-FolderAcl -Path $layout.Data -Grants @("${admins}:(OI)(CI)F", "${system}:(OI)(CI)F", "${serviceAccount}:(OI)(CI)M")
     Set-FolderAcl -Path $layout.RunDir -Grants @("${admins}:(OI)(CI)F", "${system}:(OI)(CI)F", "${serviceAccount}:(OI)(CI)M") -Add @("${userSid}:(OI)(IO)(R,W)")
-    Write-Host "apdlc: the socket accepts $User and administrators"
+    Write-Host "terroir: the socket accepts $User and administrators"
 
     if (-not (Test-Path -LiteralPath $layout.Config)) {
         $defaults = @'
@@ -657,7 +657,7 @@ function Install-Terroir {
 }
 '@
         [IO.File]::WriteAllText($layout.Config, ($defaults -replace "`r", '') + "`n", (New-Object Text.UTF8Encoding($false)))
-        Write-Host "apdlc: wrote $($layout.Config) (mode shadow, no Project yet)"
+        Write-Host "terroir: wrote $($layout.Config) (mode shadow, no Project yet)"
     }
 
     Protect-File -Path $layout.Config
@@ -665,19 +665,19 @@ function Install-Terroir {
     $entries = @((Get-MachinePath) -split ';' | Where-Object { $_ })
     if ($entries -notcontains $layout.BinaryDir) {
         Set-MachinePath -Entries ($entries + $layout.BinaryDir)
-        Write-Host "apdlc: added $($layout.BinaryDir) to the machine PATH (new terminals see it after you sign in again)"
+        Write-Host "terroir: added $($layout.BinaryDir) to the machine PATH (new terminals see it after you sign in again)"
     }
 
-    Start-Service -Name apdlc
+    Start-Service -Name terroir
     $version = Wait-Health -Socket $layout.Socket
-    Write-Host "apdlc: the service runs $version on $($layout.Socket)"
-    Write-Host 'apdlc: next, give it each Project with the grant script'
+    Write-Host "terroir: the service runs $version on $($layout.Socket)"
+    Write-Host 'terroir: next, give it each Project with the grant script'
     & $layout.Binary doctor
 }
 
 #### grant
 # Usage:
-#   .\apdlc-grant.ps1 -Path <Project root> [-Force]
+#   .\terroir-grant.ps1 -Path <Project root> [-Force]
 # Gives the service read access to a Project root (inherited by everything under it, worktrees and
 # new clones included), then registers the Project in service.json and restarts the service. When
 # the running service already reads the root through the folder's own permissions (on a data drive,
@@ -694,12 +694,12 @@ function Grant-TerroirAccess {
     Assert-Installed
     $root = Resolve-ProjectRoot -Path $Path
     if (-not $Force -and (Test-ServiceReads -Layout $layout -Root $root)) {
-        Write-Host "apdlc: the service already reads $root through the folder's own permissions; no entry added (-Force adds one)"
+        Write-Host "terroir: the service already reads $root through the folder's own permissions; no entry added (-Force adds one)"
     }
     else {
-        Write-Host "apdlc: giving the service read on $root and everything under it (a large tree takes minutes)"
+        Write-Host "terroir: giving the service read on $root and everything under it (a large tree takes minutes)"
         Grant-Read -Path $root
-        Write-Host "apdlc: the service may read $root"
+        Write-Host "terroir: the service may read $root"
     }
     Invoke-Native $layout.Binary @('service', 'config', '--file', $layout.Config, '--add-project', $root)
     Protect-File -Path $layout.Config
@@ -708,7 +708,7 @@ function Grant-TerroirAccess {
 
 #### revoke
 # Usage:
-#   .\apdlc-revoke.ps1 -Path <Project root>
+#   .\terroir-revoke.ps1 -Path <Project root>
 # Unregisters a Project from service.json, removes the service's access to it, and restarts the
 # service.
 function Revoke-TerroirAccess {
@@ -728,7 +728,7 @@ function Revoke-TerroirAccess {
     Protect-File -Path $layout.Config
     if (Test-Path -LiteralPath $root -PathType Container) {
         Remove-Read -Path $root
-        Write-Host "apdlc: the service may no longer read $root"
+        Write-Host "terroir: the service may no longer read $root"
     }
 
     Restart-IfRunning -Layout $layout
@@ -736,7 +736,7 @@ function Revoke-TerroirAccess {
 
 #### read
 # Usage:
-#   .\apdlc-read.ps1 -Path <folder> [-Remove]
+#   .\terroir-read.ps1 -Path <folder> [-Remove]
 # Gives the service read access to a folder that is not a Project but holds scripts that sessions
 # run: Claude Code's scratchpads (the claude folder of your temporary folder) or the desktop app's
 # side-session notes. A script a command runs is read before it runs, and one the service cannot
@@ -752,26 +752,26 @@ function Grant-TerroirRead {
     $layout = Get-TerroirLayout
     Assert-Installed
     if (-not (Test-Path -LiteralPath $Path -PathType Container)) {
-        throw "apdlc: $Path is not a folder"
+        throw "terroir: $Path is not a folder"
     }
     $folder = (Resolve-Path -LiteralPath $Path).ProviderPath
     if ($Remove) {
         Remove-Read -Path $folder
-        Write-Host "apdlc: the service may no longer read $folder"
+        Write-Host "terroir: the service may no longer read $folder"
         return
     }
     if (Test-ServiceReads -Layout $layout -Root $folder) {
-        Write-Host "apdlc: the service already reads $folder; no entry added"
+        Write-Host "terroir: the service already reads $folder; no entry added"
         return
     }
     Grant-Read -Path $folder
-    Write-Host "apdlc: the service may read $folder"
+    Write-Host "terroir: the service may read $folder"
 }
 
 #### upgrade
 # Usage:
-#   .\apdlc-upgrade.ps1 -Binary <apdlc-<version>-win-<arch>.exe> -Sums <SHA256SUMS>
-# Checks the new binary's hash, stops the service, keeps the running binary as apdlc.previous.exe,
+#   .\terroir-upgrade.ps1 -Binary <terroir-<version>-win-<arch>.exe> -Sums <SHA256SUMS>
+# Checks the new binary's hash, stops the service, keeps the running binary as terroir.previous.exe,
 # puts the new one in place, starts, and checks /health reports the new version; on failure the
 # previous binary is put back.
 function Update-Terroir {
@@ -786,7 +786,7 @@ function Update-Terroir {
     $Binary = Assert-File -Path $Binary -What 'the binary'
     $Sums = Assert-File -Path $Sums -What 'the SHA256SUMS file'
     Confirm-Sha256 -File $Binary -Sums $Sums
-    $staging = Join-Path $layout.BinaryDir 'apdlc.new.exe'
+    $staging = Join-Path $layout.BinaryDir 'terroir.new.exe'
     Copy-Item -LiteralPath $Binary -Destination $staging -Force
     Confirm-Sha256 -File $staging -Sums $Sums -Name (Split-Path -Leaf $Binary)
     Protect-File -Path $staging
@@ -798,8 +798,8 @@ function Update-Terroir {
 
 #### rollback
 # Usage:
-#   .\apdlc-rollback.ps1
-# Swaps the running binary and apdlc.previous.exe, starts, and checks /health reports the previous
+#   .\terroir-rollback.ps1
+# Swaps the running binary and terroir.previous.exe, starts, and checks /health reports the previous
 # version; on failure the binaries go back as they were.
 function Restore-TerroirPrevious {
     [CmdletBinding()]
@@ -809,10 +809,10 @@ function Restore-TerroirPrevious {
     $layout = Get-TerroirLayout
     Assert-Installed
     if (-not (Test-Path -LiteralPath $layout.Previous -PathType Leaf)) {
-        throw "apdlc: no previous binary at $($layout.Previous) (nothing to roll back to)"
+        throw "terroir: no previous binary at $($layout.Previous) (nothing to roll back to)"
     }
 
-    $staging = Join-Path $layout.BinaryDir 'apdlc.rollback.exe'
+    $staging = Join-Path $layout.BinaryDir 'terroir.rollback.exe'
     Move-Item -LiteralPath $layout.Previous -Destination $staging -Force
     $expected = Get-BinaryVersion -Path $staging
     Switch-Binary -Layout $layout -Incoming $staging -Expected $expected -KeepIncoming
@@ -820,7 +820,7 @@ function Restore-TerroirPrevious {
 
 #### uninstall
 # Usage:
-#   .\apdlc-uninstall.ps1 [-RemoveData]
+#   .\terroir-uninstall.ps1 [-RemoveData]
 # Stops and unregisters the service, removes the binary, the configuration and the socket folder,
 # and takes the binary folder off the machine PATH. The data root stays unless -RemoveData is given.
 function Uninstall-Terroir {
@@ -841,25 +841,25 @@ function Uninstall-Terroir {
         Assert-SafeTree -Path $folder
     }
 
-    $service = Get-Service -Name apdlc -ErrorAction SilentlyContinue
+    $service = Get-Service -Name terroir -ErrorAction SilentlyContinue
     # The transcripts folder the install granted (recorded there), while the service exists: its
     # account name resolves only until the service is deleted.
     if ($service -and (Test-Path -LiteralPath $layout.TranscriptsRecord -PathType Leaf)) {
         $granted = ([string](Get-Content -LiteralPath $layout.TranscriptsRecord -TotalCount 1)).Trim()
         if ($granted -and (Test-Path -LiteralPath $granted -PathType Container)) {
             Remove-Read -Path $granted
-            Write-Host "apdlc: the service may no longer read the transcripts in $granted"
+            Write-Host "terroir: the service may no longer read the transcripts in $granted"
         }
     }
 
     if ($service) {
         Stop-TerroirService
-        Invoke-Native sc.exe @('delete', 'apdlc') | Out-Null
-        Write-Host 'apdlc: the service is stopped and unregistered'
+        Invoke-Native sc.exe @('delete', 'terroir') | Out-Null
+        Write-Host 'terroir: the service is stopped and unregistered'
     }
 
-    if ([System.Diagnostics.EventLog]::SourceExists('apdlc')) {
-        [System.Diagnostics.EventLog]::DeleteEventSource('apdlc')
+    if ([System.Diagnostics.EventLog]::SourceExists('terroir')) {
+        [System.Diagnostics.EventLog]::DeleteEventSource('terroir')
     }
 
     $entries = @((Get-MachinePath) -split ';' | Where-Object { $_ })
@@ -871,14 +871,14 @@ function Uninstall-Terroir {
         Remove-Tree -Path $folder
     }
 
-    Write-Host 'apdlc: binary and configuration removed'
-    Write-Host 'apdlc: Project folders granted to the service keep an entry for NT SERVICE\apdlc; remove one with: icacls <Project root> /remove:g "NT SERVICE\apdlc"'
+    Write-Host 'terroir: binary and configuration removed'
+    Write-Host 'terroir: Project folders granted to the service keep an entry for NT SERVICE\terroir; remove one with: icacls <Project root> /remove:g "NT SERVICE\terroir"'
     if ($RemoveData) {
         Remove-Tree -Path $layout.Root
 
-        Write-Host 'apdlc: data root removed'
+        Write-Host 'terroir: data root removed'
     }
     else {
-        Write-Host "apdlc: data kept in $($layout.Data); delete it yourself when you no longer need it (run the uninstall script with -RemoveData, after a backup)"
+        Write-Host "terroir: data kept in $($layout.Data); delete it yourself when you no longer need it (run the uninstall script with -RemoveData, after a backup)"
     }
 }

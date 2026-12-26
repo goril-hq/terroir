@@ -15,7 +15,7 @@ namespace Terroir.Tests;
 /// </summary>
 public sealed class ShellNestingTests : IDisposable
 {
-    private readonly HostFixture _fixture = new("apdlc-nesting-");
+    private readonly HostFixture _fixture = new("terroir-nesting-");
     private readonly TempDir _data = new();
 
     public void Dispose()

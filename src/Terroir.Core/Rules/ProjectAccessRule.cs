@@ -21,19 +21,19 @@ public sealed class ProjectAccessRule(IReadOnlyList<string> projects, IPathResol
     public bool FailClosed => false;
 
     /// <summary>
-    /// How to grant the service a Project, as the rule and <c>apdlc doctor</c> say it: the command
+    /// How to grant the service a Project, as the rule and <c>terroir doctor</c> say it: the command
     /// that prints the grant script with the root filled in, then the elevated run of that script.
     /// </summary>
     public static string GrantHint(string root) =>
-        $"save the script printed by apdlc service script grant \"{root}\" and run it elevated";
+        $"save the script printed by terroir service script grant \"{root}\" and run it elevated";
 
     /// <summary>
     /// The deny reason: what to do, naming no root. A hook answer reaches the session and its
-    /// transcript, so it names no registered Project; <c>apdlc doctor</c> names it to the user.
+    /// transcript, so it names no registered Project; <c>terroir doctor</c> names it to the user.
     /// </summary>
     public const string Reason =
-        "apdlc cannot read this Project, so no Project rule can judge this call. Ask the user to grant the service access: " +
-        "apdlc doctor names the Project; save the script printed by apdlc service script grant \"<the Project's root>\" and run it elevated.";
+        "terroir cannot read this Project, so no Project rule can judge this call. Ask the user to grant the service access: " +
+        "terroir doctor names the Project; save the script printed by terroir service script grant \"<the Project's root>\" and run it elevated.";
 
     /// <summary>
     /// The deny reason for a Project whose R11 list cannot be judged: either file may be the cause,
@@ -42,7 +42,7 @@ public sealed class ProjectAccessRule(IReadOnlyList<string> projects, IPathResol
     /// </summary>
     public const string PolicyReason =
         "The Project's autonomy policy or client.json cannot be read (not JSON, an unknown restricted_actions name, or a list " +
-        "that is not a list of names), so no matrix row can judge this call: ask the user to run apdlc doctor.";
+        "that is not a list of names), so no matrix row can judge this call: ask the user to run terroir doctor.";
 
     /// <summary>The registered Project root holding <paramref name="cwd"/> that the service cannot read, or null.</summary>
     public string? UnreadableRoot(string? cwd)

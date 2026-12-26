@@ -47,7 +47,7 @@ internal static partial class DoorClient
 
     /// <summary>
     /// The install the elevated client writes its nonce for and sends it to: the layout's config
-    /// file, nonce folder and socket, never APDLC_SOCKET or APDLC_SERVICE_CONFIG. A session can set
+    /// file, nonce folder and socket, never TERROIR_SOCKET or TERROIR_SERVICE_CONFIG. A session can set
     /// those in the user's environment, which an elevated terminal inherits; honouring them would
     /// write a real nonce and send it to the session's own listener, which could replay it. Null when
     /// the layout cannot be told (Windows without ProgramData).
@@ -105,7 +105,7 @@ internal static partial class DoorClient
         // Before any nonce exists: a socket a session could have put in place would receive it.
         if (target.SocketProblem() is { } problem)
         {
-            error.WriteLine($"{Terroir.Core.ProductInfo.Name}: door {operation}: {problem}; no nonce was written (run apdlc doctor)");
+            error.WriteLine($"{Terroir.Core.ProductInfo.Name}: door {operation}: {problem}; no nonce was written (run terroir doctor)");
             return null;
         }
 
@@ -114,7 +114,7 @@ internal static partial class DoorClient
             var folder = target.NonceDir;
             if (!Directory.Exists(folder))
             {
-                error.WriteLine($"{Terroir.Core.ProductInfo.Name}: door {operation}: the nonce folder {folder} does not exist: run the upgrade script (apdlc service script upgrade) elevated, which creates it");
+                error.WriteLine($"{Terroir.Core.ProductInfo.Name}: door {operation}: the nonce folder {folder} does not exist: run the upgrade script (terroir service script upgrade) elevated, which creates it");
                 return null;
             }
 
@@ -125,7 +125,7 @@ internal static partial class DoorClient
             {
                 if (resolve() is not { } uid)
                 {
-                    error.WriteLine($"{Terroir.Core.ProductInfo.Name}: door {operation}: the service account is unknown, so the nonce file cannot be handed to it; no nonce was written (run apdlc doctor)");
+                    error.WriteLine($"{Terroir.Core.ProductInfo.Name}: door {operation}: the service account is unknown, so the nonce file cannot be handed to it; no nonce was written (run terroir doctor)");
                     return null;
                 }
 
@@ -218,7 +218,7 @@ internal static partial class DoorClient
     /// Windows, with <paramref name="administratorsOwn"/>: created with its security descriptor in
     /// one step, owner BUILTIN\Administrators (the owner an elevated token gives by default depends
     /// on a local policy, and may be the admin's own account, which the door refuses), access list
-    /// protected: Administrators and SYSTEM Full, NT SERVICE\apdlc Modify (read, rename, delete).
+    /// protected: Administrators and SYSTEM Full, NT SERVICE\terroir Modify (read, rename, delete).
     /// Throws on any failure; the caller deletes what may exist and refuses.
     /// </summary>
     internal static void WriteNew(string file, byte[] content, uint? owner = null, bool administratorsOwn = false)

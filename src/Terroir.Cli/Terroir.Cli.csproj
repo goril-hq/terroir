@@ -3,7 +3,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>Terroir.Cli</RootNamespace>
-    <AssemblyName>apdlc</AssemblyName>
+    <AssemblyName>terroir</AssemblyName>
     <!-- One native binary per runtime identifier (ADR 0003, 0008). -->
     <PublishAot>true</PublishAot>
     <IsAotCompatible>true</IsAotCompatible>
@@ -25,7 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The templates of `apdlc service script` (design section 5), versioned with the binary. -->
+    <!-- The templates of `terroir service script` (design section 5), versioned with the binary. -->
     <EmbeddedResource Include="ServiceScripts\*.ps1;ServiceScripts\*.sh" LogicalName="Terroir.Cli.ServiceScripts.%(Filename)%(Extension)" />
   </ItemGroup>
 

@@ -55,7 +55,7 @@ know what that script would do if it ran.
 
 Extracted on 2026-11-28 from the six guard harnesses of the first Project (551 cases: 430 here, 121
 kept in that Project). Client, customer, people and host names were replaced by neutral ones
-(`Contoso`, `Fabrikam`, `ProductA`, `project-a` and similar), and `apdlc check-names` against that
+(`Contoso`, `Fabrikam`, `ProductA`, `project-a` and similar), and `terroir check-names` against that
 Project's private names is clean. The extraction tools stay in that Project, because their mapping
 names the client. Do not edit these files by hand: regenerate them, or add new vectors in new files.
 
@@ -170,7 +170,7 @@ what only the user can judge (decision log, 2026-11-28).
 | File | Rule | What it proves |
 |---|---|---|
 | `core/self-protection.json` | `core.self-protection` | the data root refused; `.agentic/`, Claude Code settings and plugins, the service `.env`, Docker lifecycle on the service, git hooks: asked; reads pass |
-| `core/self-protection-service.json` | `core.self-protection` | the native service install: its data root refused; its binary, configuration and socket folders, service management on `apdlc`, elevation launchers, `apdlc resume`, `restore` and `service config`, a service script run from apdlc's output, the plugin's hook script: asked; reads, `doctor`, `kill`, `revoke` and a health call over the socket pass |
+| `core/self-protection-service.json` | `core.self-protection` | the native service install: its data root refused; its binary, configuration and socket folders, service management on `apdlc` and `terroir`, elevation launchers, `terroir resume`, `restore` and `service config`, a service script run from terroir's output, the plugin's hook script: asked; reads, `doctor`, `kill`, `revoke` and a health call over the socket pass |
 | `core/egress-local-socket.json` | `core.egress` | an upload over a local Unix socket (`curl --unix-socket`, `-UnixSocket`) stays on the PC; judged per call |
 | `core/approval-marker.json` | `core.remote-writes` | the legacy marker asks instead of passing, wherever it sits in the command |
 | `core/deploy.json` | `core.autonomy` | rows R9 and R10: a deploy denied with no route at FORBIDDEN (the default), gated at APPROVAL, passed at AUTONOMOUS; the stricter row holds; dry runs and reads pass |
@@ -241,10 +241,10 @@ variable is unknown (asked when marked), never R13. Fixtures: `multi` (a remote 
 
 **The native service install, added 2026-11-29.** `core/self-protection-service.json` (113) and
 `core/egress-local-socket.json` (17), kind `call`, from the design of the native service install
-(sections 1, 2a, 7 and the builder's answer 3). A service name or an apdlc verb held in a variable
+(sections 1, 2a, 7 and the builder's answer 3). A service name or a terroir verb held in a variable
 is asked (fail closed), and so is a service cmdlet fed by a pipe; elevation (`sudo`, `gsudo`,
 `runas`, `doas`, `-Verb RunAs`) is asked whatever it raises, since the OS prompt alone is not a
-wall. Known gaps, by choice: stopping the process itself (`taskkill /IM apdlc.exe`) passes, since
+wall. Known gaps, by choice: stopping the process itself (`taskkill /IM terroir.exe`) passes, since
 the service manager restarts it; a service script saved to a file and run later passes (running it
 needs elevation, which is asked); `dotnet run --project src/Terroir.Cli -- resume` passes (it reaches
 a per-user data root, not the service's); ownership and ACL tools other than `chmod`, `icacls` and
@@ -256,8 +256,8 @@ judged with every URL the command holds, as before the per-call reading. A curl 
 Programs are recognised bare, quoted or written with their path (`C:\Windows\System32\sc.exe`,
 `/usr/bin/sudo`); the service is also stopped through `net stop|pause`, `spsv` and the service
 object's `Stop()` or `Pause()`. Known gaps, found by the branch review: a unit name written as a
-glob or split into parts (`systemctl stop 'apd*'`) is not matched to `apdlc`, and neither is a
-service object held in a variable (`$s = Get-Service apdlc; $s.Stop()`).
+glob or split into parts (`systemctl stop 'terr*'`) is not matched to `terroir`, and neither is a
+service object held in a variable (`$s = Get-Service terroir; $s.Stop()`).
 
 **Unreadable scripts, added 2026-12-09.** `core/unreadable-scripts.json` (95 vectors, kind `call`),
 written after the shadow week of v0.2.1: a force push inside a script under the user's profile
@@ -300,7 +300,7 @@ before. Text a shell reads instead of a file (`-c`, `-Command`, `-s`, `-File -`)
 bash has `source`: in PowerShell `Source = ...` is a hashtable key (the release gate of v0.2.2
 found one refused as a script named `=`), and PowerShell dot-sources with `.`.
 Mentions pass: reading, searching, staging or renaming a script runs nothing. The service is given
-read on the scratch folders where sessions keep the scripts they run (`apdlc service script read`,
+read on the scratch folders where sessions keep the scripts they run (`terroir service script read`,
 `docs/installation.md`). The first replay of the slice found the rule taking `$(...)` for an empty
 value (the parser leaves a space in its place); the parser now hands the analysis each
 substitution's text on request. Three extracted vectors now deviate on purpose, since the script
@@ -491,7 +491,7 @@ added 107 vectors: `core/guard-files.json` 425 (329 ask, 96 allow), `core/git-co
 (214 ask, 85 allow, 31 deny), `core/guard-links.json` 195 (148 ask, 47 allow), `core/shell-writes.json` 49 (31 deny,
 18 allow) and `core/self-protection-service.json` 116 (was 113). What they pin:
 
-- the git variable and alias checks, and the self-protection command checks (`apdlc resume`,
+- the git variable and alias checks, and the self-protection command checks (`terroir resume`,
   `sudo`), read the command as written too when a heredoc opener may not be one (`echo '<<EOF'`,
   `: <<<EOF`), as the write readers already did (gc-303 to gc-312, sps-114 to sps-116);
 - every word of `Set-Content`, `Add-Content`, `Out-File`, `New-Item`, `Tee-Object` and their
@@ -611,7 +611,7 @@ read again as a command of its own (ip-028 shows a program word refused inside i
 it is a read (ip-037, ip-038). A text with an expansion outside single quotes is refused, since the
 shell builds it when it runs, a text built by a substitution included (`eval "$(...)"`, ip-049,
 ip-050: fail closed, by the controller's ruling of 2026-12-16). So the shipped answer for
-`eval "$(apdlc service script install)"` is deny (remote-writes, fail closed), while
+`eval "$(terroir service script install)"` is deny (remote-writes, fail closed), while
 `core/self-protection-service.json` (sps-089) pins `ask` for the self-protection rule alone.
 **Residual (ip-021):** an alias or function defined outside the command (a shell profile) is not
 visible, so `g push origin main` alone passes.
@@ -804,7 +804,7 @@ where the guarded words are visible (controller rulings D-a to D-d).
   not a known program such as `dotnet`, `npm` or `python`) is
   judged as if its program were each guarded program, with the same arguments: `git`, `gh`, `az`,
   `glab`, `tf`, `Invoke-RestMethod`, `Invoke-WebRequest`, `curl`, `wget` and `Start-Process` for
-  `core.remote-writes`; `git`, `docker`, `wsl`, `claude`, the service managers, `apdlc` and the file
+  `core.remote-writes`; `git`, `docker`, `wsl`, `claude`, the service managers, `apdlc`, `terroir` and the file
   cmdlets for `core.self-protection`. The strictest verdict applies. So `g push origin HEAD` is denied
   whatever defined `g` (ip-319, and with no definition at all), `g config core.hooksPath x` is asked,
   `mytool build` passes (ip-329). A program in a variable or an expression (`& $env:X`) and a program

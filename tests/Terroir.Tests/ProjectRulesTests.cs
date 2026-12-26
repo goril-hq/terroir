@@ -8,7 +8,7 @@ namespace Terroir.Tests;
 
 /// <summary>
 /// The project-layer rules on a neutral sample Project. A real Project proves its own rules with its
-/// own vectors (<c>apdlc vectors</c>), kept in that Project. These tests run on Windows paths.
+/// own vectors (<c>terroir vectors</c>), kept in that Project. These tests run on Windows paths.
 /// </summary>
 public sealed class ProjectRulesTests : IDisposable
 {

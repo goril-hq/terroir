@@ -40,7 +40,7 @@ public sealed class ToolsRule(RemoteWritePolicy policy) : IRule
         {
             if (!ToolTables.IsBuiltIn(name))
             {
-                return Deny($"the tool \"{AppTargets.Shown(name)}\" is not in apdlc's built-in tool table, so no rule reads it. A new Claude Code tool needs a line in that table " +
+                return Deny($"the tool \"{AppTargets.Shown(name)}\" is not in terroir's built-in tool table, so no rule reads it. A new Claude Code tool needs a line in that table " +
                     "(ToolTables) and its vectors before it runs. Do not retry it under another name; tell the user.");
             }
 
@@ -65,7 +65,7 @@ public sealed class ToolsRule(RemoteWritePolicy policy) : IRule
         {
             return ToolTables.App(server, tool) is { } app
                 ? JudgeApp(app, payload, mode)
-                : Deny($"the app server \"{AppTargets.Shown(server)}\" has no tool {AppTargets.Shown(tool)} in apdlc's app table, so no rule reads it; it is refused in every mode. " +
+                : Deny($"the app server \"{AppTargets.Shown(server)}\" has no tool {AppTargets.Shown(tool)} in terroir's app table, so no rule reads it; it is refused in every mode. " +
                     "A new app tool needs a line in that table (ToolTables) and its vectors before it runs. Do not retry it under another name; tell the user.");
         }
 
@@ -103,7 +103,7 @@ public sealed class ToolsRule(RemoteWritePolicy policy) : IRule
 
         // (e) Any other server: nobody mapped it.
         return Deny($"the MCP server \"{AppTargets.Shown(server)}\" (tool {AppTargets.Shown(tool)}) is not covered by any pack, not mapped in \"mcp_servers\" of .agentic/project.json, " +
-            "and not an app server apdlc knows, so no rule reads it. " +
+            "and not an app server terroir knows, so no rule reads it. " +
             string.Format(System.Globalization.CultureInfo.InvariantCulture, MappingFix, string.Join(", ", RemoteWritePolicy.KnownPacks.Keys)));
     }
 
@@ -260,7 +260,7 @@ public sealed class ToolsRule(RemoteWritePolicy policy) : IRule
             }
             else if (!HarmlessKeys.Any(k => Ps.Eq(k, p.Name)))
             {
-                return $"the key {AppTargets.Shown(p.Name)}, which apdlc does not know";
+                return $"the key {AppTargets.Shown(p.Name)}, which terroir does not know";
             }
         }
 
@@ -409,7 +409,7 @@ public sealed class ToolsRule(RemoteWritePolicy policy) : IRule
 
         if (ToolTables.App(app.Server, name.GetString()!) is not { } tool)
         {
-            return (Decision.Deny, $"browser_batch item {index} names \"{AppTargets.Shown(name.GetString()!)}\", not a tool of \"{app.Server}\" in apdlc's app table, so it is refused. " +
+            return (Decision.Deny, $"browser_batch item {index} names \"{AppTargets.Shown(name.GetString()!)}\", not a tool of \"{app.Server}\" in terroir's app table, so it is refused. " +
                 "Name only this browser's own tools, by their short names.");
         }
 

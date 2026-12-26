@@ -9,7 +9,7 @@ namespace Terroir.Core.Platform;
 /// the service. Regex reads the default once, at its first use, so <see cref="Ensure"/> runs from
 /// this assembly's module initializer and again first thing in the CLI's entry point. The
 /// initializer has no effect when the host already used Regex before this assembly loaded (the test
-/// host does); <c>apdlc doctor</c> reports the limit a process really got.
+/// host does); <c>terroir doctor</c> reports the limit a process really got.
 /// </summary>
 public static class RegexTimeout
 {

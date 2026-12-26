@@ -37,24 +37,24 @@ public sealed record ServiceSettings(int Port, string Mode, string[] Packs, stri
     public ServiceSettings WithEnvironment(IHostEnvironment host)
     {
         var result = this;
-        if (Value(host, "APDLC_PORT") is { } port)
+        if (Value(host, "TERROIR_PORT") is { } port)
         {
             result = int.TryParse(port, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number)
                 ? result with { Port = number }
-                : throw new InvalidDataException($"APDLC_PORT must be a port number, not '{port}'");
+                : throw new InvalidDataException($"TERROIR_PORT must be a port number, not '{port}'");
         }
 
-        if (Value(host, "APDLC_MODE") is { } mode)
+        if (Value(host, "TERROIR_MODE") is { } mode)
         {
             result = result with { Mode = ServiceMode.Parse(mode).ToString().ToLowerInvariant() };
         }
 
-        if (Value(host, "APDLC_PACKS") is { } packs)
+        if (Value(host, "TERROIR_PACKS") is { } packs)
         {
             result = result with { Packs = packs.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) };
         }
 
-        if (Value(host, "APDLC_SOCKET") is { } socket)
+        if (Value(host, "TERROIR_SOCKET") is { } socket)
         {
             result = result with { Socket = socket };
         }

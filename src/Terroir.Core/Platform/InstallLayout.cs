@@ -31,29 +31,29 @@ public sealed record InstallLayout(string Account, string BinaryPath, string Con
                 var programFiles = Require(host, "ProgramFiles");
                 var programData = Require(host, "ProgramData");
                 return new InstallLayout(
-                    @"NT SERVICE\apdlc",
-                    Root.Join(os, programFiles, "apdlc", "apdlc.exe"),
-                    Root.Join(os, programData, "apdlc", "config", "service.json"),
-                    Root.Join(os, programData, "apdlc", "data"),
-                    Root.Join(os, programData, "apdlc", "run", "apdlc.sock"),
+                    @"NT SERVICE\terroir",
+                    Root.Join(os, programFiles, "terroir", "terroir.exe"),
+                    Root.Join(os, programData, "terroir", "config", "service.json"),
+                    Root.Join(os, programData, "terroir", "data"),
+                    Root.Join(os, programData, "terroir", "run", "terroir.sock"),
                     null);
             case HostOs.MacOS:
-                const string support = "/Library/Application Support/apdlc";
+                const string support = "/Library/Application Support/terroir";
                 return new InstallLayout(
-                    "_apdlc",
-                    "/usr/local/libexec/apdlc/apdlc",
+                    "_terroir",
+                    "/usr/local/libexec/terroir/terroir",
                     Root.Join(os, support, "config", "service.json"),
                     Root.Join(os, support, "data"),
-                    "/var/run/apdlc/apdlc.sock",
-                    "_apdlc-clients");
+                    "/var/run/terroir/terroir.sock",
+                    "_terroir-clients");
             default:
                 return new InstallLayout(
-                    "apdlc",
-                    "/opt/apdlc/apdlc",
-                    "/etc/apdlc/service.json",
-                    "/var/lib/apdlc",
-                    "/run/apdlc/apdlc.sock",
-                    "apdlc-clients");
+                    "terroir",
+                    "/opt/terroir/terroir",
+                    "/etc/terroir/service.json",
+                    "/var/lib/terroir",
+                    "/run/terroir/terroir.sock",
+                    "terroir-clients");
         }
     }
 
@@ -76,9 +76,9 @@ public sealed record InstallLayout(string Account, string BinaryPath, string Con
         }
 
         return (
-            Root.Join(HostOs.Windows, programData, "apdlc", "config", "service.json"),
-            Root.Join(HostOs.Windows, programData, "apdlc", "run", "apdlc.sock"),
-            Root.Join(HostOs.Windows, programData, "apdlc", "data"));
+            Root.Join(HostOs.Windows, programData, "terroir", "config", "service.json"),
+            Root.Join(HostOs.Windows, programData, "terroir", "run", "terroir.sock"),
+            Root.Join(HostOs.Windows, programData, "terroir", "data"));
     }
 
     private static string Require(IHostEnvironment host, string name) =>

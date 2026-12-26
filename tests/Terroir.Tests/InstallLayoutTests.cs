@@ -10,11 +10,11 @@ public class InstallLayoutTests
         var l = InstallLayout.For(new FakeHost(HostOs.Windows, @"C:\Users\someone",
             new() { ["ProgramFiles"] = @"C:\Program Files", ["ProgramData"] = @"C:\ProgramData" }));
 
-        Assert.Equal(@"NT SERVICE\apdlc", l.Account);
-        Assert.Equal(@"C:\Program Files\apdlc\apdlc.exe", l.BinaryPath);
-        Assert.Equal(@"C:\ProgramData\apdlc\config\service.json", l.ConfigFile);
-        Assert.Equal(@"C:\ProgramData\apdlc\data", l.DataRoot);
-        Assert.Equal(@"C:\ProgramData\apdlc\run\apdlc.sock", l.SocketPath);
+        Assert.Equal(@"NT SERVICE\terroir", l.Account);
+        Assert.Equal(@"C:\Program Files\terroir\terroir.exe", l.BinaryPath);
+        Assert.Equal(@"C:\ProgramData\terroir\config\service.json", l.ConfigFile);
+        Assert.Equal(@"C:\ProgramData\terroir\data", l.DataRoot);
+        Assert.Equal(@"C:\ProgramData\terroir\run\terroir.sock", l.SocketPath);
         Assert.Null(l.ClientsGroup);
     }
 
@@ -23,12 +23,12 @@ public class InstallLayoutTests
     {
         var l = InstallLayout.For(new FakeHost(HostOs.Linux, "/home/someone"));
 
-        Assert.Equal("apdlc", l.Account);
-        Assert.Equal("/opt/apdlc/apdlc", l.BinaryPath);
-        Assert.Equal("/etc/apdlc/service.json", l.ConfigFile);
-        Assert.Equal("/var/lib/apdlc", l.DataRoot);
-        Assert.Equal("/run/apdlc/apdlc.sock", l.SocketPath);
-        Assert.Equal("apdlc-clients", l.ClientsGroup);
+        Assert.Equal("terroir", l.Account);
+        Assert.Equal("/opt/terroir/terroir", l.BinaryPath);
+        Assert.Equal("/etc/terroir/service.json", l.ConfigFile);
+        Assert.Equal("/var/lib/terroir", l.DataRoot);
+        Assert.Equal("/run/terroir/terroir.sock", l.SocketPath);
+        Assert.Equal("terroir-clients", l.ClientsGroup);
     }
 
     [Fact]
@@ -36,12 +36,12 @@ public class InstallLayoutTests
     {
         var l = InstallLayout.For(new FakeHost(HostOs.MacOS, "/Users/someone"));
 
-        Assert.Equal("_apdlc", l.Account);
-        Assert.Equal("/usr/local/libexec/apdlc/apdlc", l.BinaryPath);
-        Assert.Equal("/Library/Application Support/apdlc/config/service.json", l.ConfigFile);
-        Assert.Equal("/Library/Application Support/apdlc/data", l.DataRoot);
-        Assert.Equal("/var/run/apdlc/apdlc.sock", l.SocketPath);
-        Assert.Equal("_apdlc-clients", l.ClientsGroup);
+        Assert.Equal("_terroir", l.Account);
+        Assert.Equal("/usr/local/libexec/terroir/terroir", l.BinaryPath);
+        Assert.Equal("/Library/Application Support/terroir/config/service.json", l.ConfigFile);
+        Assert.Equal("/Library/Application Support/terroir/data", l.DataRoot);
+        Assert.Equal("/var/run/terroir/terroir.sock", l.SocketPath);
+        Assert.Equal("_terroir-clients", l.ClientsGroup);
     }
 
     [Theory]

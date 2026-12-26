@@ -245,7 +245,7 @@ public sealed class SecretStore(string dataRoot) : ISecretSource
     private static SortedDictionary<string, Entry> Parse(string json)
     {
         static InvalidDataException Bad(string why) =>
-            new($"secrets.json cannot be read ({why}): register the secrets again with apdlc secret set after removing the file");
+            new($"secrets.json cannot be read ({why}): register the secrets again with terroir secret set after removing the file");
 
         var entries = new SortedDictionary<string, Entry>(StringComparer.Ordinal);
         try

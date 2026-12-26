@@ -1,9 +1,9 @@
 #### header
 #!/bin/sh
-# apdlc {{version}}: service script {{action}} for macOS (launchd, POSIX sh).
+# terroir {{version}}: service script {{action}} for macOS (launchd, POSIX sh).
 # macOS is untested: written to the same plan as the Linux script, never run on a Mac (no Mac or
 # hosted macOS job yet).
-# Printed by `apdlc service script {{action}} --os macos`. It holds no value of the machine that
+# Printed by `terroir service script {{action}} --os macos`. It holds no value of the machine that
 # printed it: every machine value comes from its options.
 # Save it, read it, then run it as root:
 {{usage}}
@@ -12,31 +12,31 @@ set -eu
 umask 022
 
 # The install layout (design, section 1 and 2a).
-layout_account=_apdlc
-layout_clients=_apdlc-clients
-layout_binary_dir=/usr/local/libexec/apdlc
-layout_binary=/usr/local/libexec/apdlc/apdlc
-layout_previous=/usr/local/libexec/apdlc/apdlc.previous
-layout_root="/Library/Application Support/apdlc"
-layout_config_dir="/Library/Application Support/apdlc/config"
-layout_nonce_dir="/Library/Application Support/apdlc/config/nonce"
-layout_config="/Library/Application Support/apdlc/config/service.json"
-layout_transcripts_record="/Library/Application Support/apdlc/config/transcripts.path"
-layout_data="/Library/Application Support/apdlc/data"
-layout_run=/var/run/apdlc
-layout_socket=/var/run/apdlc/apdlc.sock
-layout_logs=/Library/Logs/apdlc
-layout_plist=/Library/LaunchDaemons/apdlc.plist
-layout_rundir_plist=/Library/LaunchDaemons/apdlc.rundir.plist
-layout_link=/usr/local/bin/apdlc
+layout_account=_terroir
+layout_clients=_terroir-clients
+layout_binary_dir=/usr/local/libexec/terroir
+layout_binary=/usr/local/libexec/terroir/terroir
+layout_previous=/usr/local/libexec/terroir/terroir.previous
+layout_root="/Library/Application Support/terroir"
+layout_config_dir="/Library/Application Support/terroir/config"
+layout_nonce_dir="/Library/Application Support/terroir/config/nonce"
+layout_config="/Library/Application Support/terroir/config/service.json"
+layout_transcripts_record="/Library/Application Support/terroir/config/transcripts.path"
+layout_data="/Library/Application Support/terroir/data"
+layout_run=/var/run/terroir
+layout_socket=/var/run/terroir/terroir.sock
+layout_logs=/Library/Logs/terroir
+layout_plist=/Library/LaunchDaemons/terroir.plist
+layout_rundir_plist=/Library/LaunchDaemons/terroir.rundir.plist
+layout_link=/usr/local/bin/terroir
 
 die() {
-  echo "apdlc: $*" >&2
+  echo "terroir: $*" >&2
   exit 1
 }
 
 say() {
-  echo "apdlc: $*"
+  echo "terroir: $*"
 }
 
 require_root() {
@@ -44,7 +44,7 @@ require_root() {
 }
 
 require_installed() {
-  [ -f "$layout_plist" ] && [ -x "$layout_binary" ] || die "apdlc is not installed (run the install script first)"
+  [ -f "$layout_plist" ] && [ -x "$layout_binary" ] || die "terroir is not installed (run the install script first)"
 }
 
 require_file() {
@@ -73,14 +73,14 @@ protect_config() {
 }
 
 binary_version() {
-  "$1" version | sed -n 's/^apdlc //p'
+  "$1" version | sed -n 's/^terroir //p'
 }
 
 # Waits for the service to answer /health on its socket; prints the version it reports.
 wait_health() {
   wh_try=0
   while [ "$wh_try" -lt 30 ]; do
-    if wh_answer=$(curl -sSf --max-time 3 --unix-socket "$layout_socket" http://apdlc/health 2>/dev/null); then
+    if wh_answer=$(curl -sSf --max-time 3 --unix-socket "$layout_socket" http://terroir/health 2>/dev/null); then
       printf '%s\n' "$wh_answer" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'
       return 0
     fi
@@ -95,13 +95,13 @@ service_start() {
 }
 
 service_stop() {
-  launchctl bootout system/apdlc 2>/dev/null || true
+  launchctl bootout system/terroir 2>/dev/null || true
 }
 
 restart_if_running() {
   # The service reads its Projects at start.
-  if launchctl print system/apdlc >/dev/null 2>&1; then
-    launchctl kickstart -k system/apdlc
+  if launchctl print system/terroir >/dev/null 2>&1; then
+    launchctl kickstart -k system/terroir
     wait_health >/dev/null || die "no answer from /health on $layout_socket after the restart"
   fi
 }
@@ -138,10 +138,10 @@ ensure_nonce_dir() {
 }
 
 # Succeeds when the running service, as itself, can list folder $1: its own /access check, asked over
-# the nonce door (apdlc door access.check, run elevated like this script). Fails when the service is
+# the nonce door (terroir door access.check, run elevated like this script). Fails when the service is
 # not running or the door does not open, so the caller then grants.
 service_reads() {
-  launchctl print system/apdlc >/dev/null 2>&1 || return 1
+  launchctl print system/terroir >/dev/null 2>&1 || return 1
   sr_answer=$("$layout_binary" door access.check --path "$1" 2>/dev/null) || return 1
   # Only an answer about this folder counts: a service older than ?path= answers with its
   # registered Projects instead, and the caller then grants.
@@ -164,7 +164,7 @@ switch_binary() {
     say "the service runs $sb_version"
     return 0
   fi
-  echo "apdlc: the switch failed (/health: '${sb_version:-no answer}', expected $sb_expected); putting the previous binary back" >&2
+  echo "terroir: the switch failed (/health: '${sb_version:-no answer}', expected $sb_expected); putting the previous binary back" >&2
   service_stop
   if [ "$sb_moved" -ge 2 ]; then
     mv -f "$layout_binary" "$sb_incoming" || true
@@ -180,7 +180,7 @@ switch_binary() {
     fi
   fi
   service_start || true
-  die "the switch failed; the binary that ran before is back (see: $layout_logs/apdlc.log)"
+  die "the switch failed; the binary that ran before is back (see: $layout_logs/terroir.log)"
 }
 
 project_root() {
@@ -235,13 +235,13 @@ ensure_group() {
 
 #### install
 # Usage:
-#   sudo sh apdlc-install.sh --binary <apdlc-<version>-osx-<arch>> --sums <SHA256SUMS> [--import <old data root>] [--user <account>] [--transcripts <folder>]
-# Installs apdlc as the launchd daemon apdlc, run by the system user _apdlc. --user names the
-# account whose sessions may connect to the socket, by joining the group _apdlc-clients (by default
+#   sudo sh terroir-install.sh --binary <terroir-<version>-osx-<arch>> --sums <SHA256SUMS> [--import <old data root>] [--user <account>] [--transcripts <folder>]
+# Installs terroir as the launchd daemon terroir, run by the system user _terroir. --user names the
+# account whose sessions may connect to the socket, by joining the group _terroir-clients (by default
 # the account that ran sudo). --import copies audit, claims and control state from an earlier data
 # root. --transcripts names Claude Code's transcripts folder the service may read (by default
 # .claude/projects in that account's home folder).
-apdlc_install() {
+terroir_install() {
   binary=
   sums=
   import=
@@ -261,7 +261,7 @@ apdlc_install() {
   require_root
   require_file "$binary" "the binary"
   require_file "$sums" "the SHA256SUMS file"
-  [ ! -e "$layout_plist" ] || die "apdlc is installed already; run the upgrade script, or the uninstall script first"
+  [ ! -e "$layout_plist" ] || die "terroir is installed already; run the upgrade script, or the uninstall script first"
   [ -n "$user" ] || die "name the account whose sessions may connect with --user <account>"
   id "$user" >/dev/null 2>&1 || die "no account named $user"
   if [ -z "$transcripts" ]; then
@@ -281,8 +281,8 @@ apdlc_install() {
 
   # The account (hidden, no shell) with its own group, and the group whose members may connect to
   # the socket.
-  ensure_group "$layout_account" "apdlc service"
-  ensure_group "$layout_clients" "apdlc clients"
+  ensure_group "$layout_account" "terroir service"
+  ensure_group "$layout_clients" "terroir clients"
   if ! dscl . -read "/Users/$layout_account" >/dev/null 2>&1; then
     account_id=$(free_id /Users UniqueID)
     [ -n "$account_id" ] || die "no free user id below 500"
@@ -291,7 +291,7 @@ apdlc_install() {
     dscl . -create "/Users/$layout_account" PrimaryGroupID "$(dscl . -read "/Groups/$layout_account" PrimaryGroupID | awk '{ print $2 }')"
     dscl . -create "/Users/$layout_account" UserShell /usr/bin/false
     dscl . -create "/Users/$layout_account" NFSHomeDirectory /var/empty
-    dscl . -create "/Users/$layout_account" RealName "apdlc service"
+    dscl . -create "/Users/$layout_account" RealName "terroir service"
     dscl . -create "/Users/$layout_account" IsHidden 1
   fi
   dseditgroup -o edit -a "$user" -t user "$layout_clients"
@@ -356,7 +356,7 @@ EOF
   install -d -o "$layout_account" -g "$layout_clients" -m 0750 "$layout_run"
 
   # /var/run is emptied at each boot: a small daemon run as root makes the socket folder again
-  # (owner _apdlc, group _apdlc-clients, mode 0750) before the service needs it; until it exists
+  # (owner _terroir, group _terroir-clients, mode 0750) before the service needs it; until it exists
   # the service fails to start and launchd tries again.
   cat > "$layout_rundir_plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -364,18 +364,18 @@ EOF
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>apdlc.rundir</string>
+  <string>terroir.rundir</string>
   <key>ProgramArguments</key>
   <array>
     <string>/usr/bin/install</string>
     <string>-d</string>
     <string>-o</string>
-    <string>_apdlc</string>
+    <string>_terroir</string>
     <string>-g</string>
-    <string>_apdlc-clients</string>
+    <string>_terroir-clients</string>
     <string>-m</string>
     <string>0750</string>
-    <string>/var/run/apdlc</string>
+    <string>/var/run/terroir</string>
   </array>
   <key>RunAtLoad</key>
   <true/>
@@ -383,25 +383,25 @@ EOF
 </plist>
 EOF
 
-  # Group _apdlc-clients and umask 007 (Umask is a decimal integer: 7) make the socket group
-  # _apdlc-clients, mode 0660 in effect; the logs go to a file, not the unified log.
+  # Group _terroir-clients and umask 007 (Umask is a decimal integer: 7) make the socket group
+  # _terroir-clients, mode 0660 in effect; the logs go to a file, not the unified log.
   cat > "$layout_plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>apdlc</string>
+  <string>terroir</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/usr/local/libexec/apdlc/apdlc</string>
+    <string>/usr/local/libexec/terroir/terroir</string>
     <string>serve</string>
     <string>--service</string>
   </array>
   <key>UserName</key>
-  <string>_apdlc</string>
+  <string>_terroir</string>
   <key>GroupName</key>
-  <string>_apdlc-clients</string>
+  <string>_terroir-clients</string>
   <key>Umask</key>
   <integer>7</integer>
   <key>RunAtLoad</key>
@@ -414,9 +414,9 @@ EOF
   <key>ThrottleInterval</key>
   <integer>10</integer>
   <key>StandardOutPath</key>
-  <string>/Library/Logs/apdlc/apdlc.log</string>
+  <string>/Library/Logs/terroir/terroir.log</string>
   <key>StandardErrorPath</key>
-  <string>/Library/Logs/apdlc/apdlc.log</string>
+  <string>/Library/Logs/terroir/terroir.log</string>
 </dict>
 </plist>
 EOF
@@ -429,7 +429,7 @@ EOF
 
   launchctl bootstrap system "$layout_rundir_plist"
   service_start
-  version=$(wait_health) || die "no answer from /health on $layout_socket (see: $layout_logs/apdlc.log)"
+  version=$(wait_health) || die "no answer from /health on $layout_socket (see: $layout_logs/terroir.log)"
   say "the service runs $version on $layout_socket"
   say "next, give it each Project with the grant script"
   "$layout_binary" doctor || say "doctor found something to look at (above)"
@@ -437,14 +437,14 @@ EOF
 
 #### grant
 # Usage:
-#   sudo sh apdlc-grant.sh --path <Project root> [--force]
+#   sudo sh terroir-grant.sh --path <Project root> [--force]
 # Gives the service search (traverse, not list) on each folder above a Project root and read on the
 # root, with entries its folders pass down so files created later stay readable; then registers the
 # Project in service.json and restarts the service. A Project under Documents, Desktop or Downloads
 # also needs Full Disk Access for the service (System Settings, Privacy and Security). When the
 # running service already reads the root through the folder's own permissions, no entry is added:
 # the walk takes minutes on a large tree. --force adds them anyway.
-apdlc_grant() {
+terroir_grant() {
   path=
   force=
   while [ "$#" -gt 0 ]; do
@@ -473,10 +473,10 @@ apdlc_grant() {
 
 #### revoke
 # Usage:
-#   sudo sh apdlc-revoke.sh --path <Project root>
+#   sudo sh terroir-revoke.sh --path <Project root>
 # Unregisters a Project from service.json, removes the service's entries on it, and restarts the
 # service. Search entries on the folders above stay (another Project may need them).
-apdlc_revoke() {
+terroir_revoke() {
   path=
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -502,12 +502,12 @@ apdlc_revoke() {
 
 #### read
 # Usage:
-#   sudo sh apdlc-read.sh --path <folder> [--remove]
+#   sudo sh terroir-read.sh --path <folder> [--remove]
 # Gives the service read access to a folder that is not a Project but holds scripts that sessions
 # run: Claude Code's scratchpads or the desktop app's side-session notes. A script a command runs is
 # read before it runs, and one the service cannot read is refused. Nothing is registered and the
 # service keeps running. --remove takes the access away.
-apdlc_read() {
+terroir_read() {
   path=
   remove=
   while [ "$#" -gt 0 ]; do
@@ -537,11 +537,11 @@ apdlc_read() {
 
 #### upgrade
 # Usage:
-#   sudo sh apdlc-upgrade.sh --binary <apdlc-<version>-osx-<arch>> --sums <SHA256SUMS>
-# Checks the new binary's hash, stops the service, keeps the running binary as apdlc.previous,
+#   sudo sh terroir-upgrade.sh --binary <terroir-<version>-osx-<arch>> --sums <SHA256SUMS>
+# Checks the new binary's hash, stops the service, keeps the running binary as terroir.previous,
 # puts the new one in place, starts, and checks /health reports the new version; on failure the
 # previous binary is put back.
-apdlc_upgrade() {
+terroir_upgrade() {
   binary=
   sums=
   while [ "$#" -gt 0 ]; do
@@ -569,10 +569,10 @@ apdlc_upgrade() {
 
 #### rollback
 # Usage:
-#   sudo sh apdlc-rollback.sh
-# Swaps the running binary and apdlc.previous, starts, and checks /health reports the previous
+#   sudo sh terroir-rollback.sh
+# Swaps the running binary and terroir.previous, starts, and checks /health reports the previous
 # version; on failure the binaries go back as they were.
-apdlc_rollback() {
+terroir_rollback() {
   [ "$#" -eq 0 ] || die "rollback takes no argument"
   require_root
   require_installed
@@ -584,10 +584,10 @@ apdlc_rollback() {
 
 #### uninstall
 # Usage:
-#   sudo sh apdlc-uninstall.sh [--remove-data]
+#   sudo sh terroir-uninstall.sh [--remove-data]
 # Stops and removes the daemon, the binary and the configuration. The data root, and the account
 # and groups that own it, stay unless --remove-data is given.
-apdlc_uninstall() {
+terroir_uninstall() {
   remove_data=no
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -596,8 +596,8 @@ apdlc_uninstall() {
     esac
   done
   require_root
-  launchctl bootout system/apdlc 2>/dev/null || true
-  launchctl bootout system/apdlc.rundir 2>/dev/null || true
+  launchctl bootout system/terroir 2>/dev/null || true
+  launchctl bootout system/terroir.rundir 2>/dev/null || true
   rm -f "$layout_plist" "$layout_rundir_plist"
   say "the daemon is stopped and removed"
   if [ -L "$layout_link" ] && [ "$(readlink "$layout_link")" = "$layout_binary" ]; then

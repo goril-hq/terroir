@@ -53,7 +53,7 @@ public sealed class KillSwitchRule(Func<ControlState> control) : IRule, IEnforce
             (payload.ToolName is "Edit" or "Write" or "MultiEdit" && Ps.Match(payload.Input("file_path"), ControlFile)))
         {
             return new RuleVerdict(Id, Decision.Deny,
-                "Lifting the kill switch or restoring an integration is the user's own act: they run apdlc resume or apdlc restore themselves, or use the tower. A session never does, and never edits the control files.");
+                "Lifting the kill switch or restoring an integration is the user's own act: they run terroir resume or terroir restore themselves, or use the tower. A session never does, and never edits the control files.");
         }
 
         var state = control();

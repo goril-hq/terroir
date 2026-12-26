@@ -5,8 +5,8 @@ using Terroir.Core.Platform;
 namespace Terroir.Tests;
 
 /// <summary>
-/// <c>apdlc doctor</c> checks the install (design 6 and 2a): which install answers and over what,
-/// that it really is apdlc, one install only, browser requests refused on TCP, the port outside
+/// <c>terroir doctor</c> checks the install (design 6 and 2a): which install answers and over what,
+/// that it really is terroir, one install only, browser requests refused on TCP, the port outside
 /// Windows' excluded ranges, the socket's permissions, the service's read access, the install's
 /// folders out of the user's reach, and UAC or sudo settings that make elevation no gesture. What
 /// needs real OS state comes through <see cref="IDoctorProbes"/>, faked here with sample text.
@@ -54,7 +54,7 @@ public sealed class DoctorTests : IAsyncLifetime
     private string SocketPath()
     {
         Directory.CreateDirectory(_socketDir);
-        var path = Path.Combine(_socketDir, "apdlc.sock");
+        var path = Path.Combine(_socketDir, "terroir.sock");
         Assert.True(Service.SocketPathFits(path, Service.SocketPathLimit), $"test socket path is {path.Length} characters");
         return path;
     }
@@ -77,7 +77,7 @@ public sealed class DoctorTests : IAsyncLifetime
         var vars = new Dictionary<string, string>
         {
             [DataRoot.OverrideVariable] = Path.Combine(_dir.Path, "user-data"),
-            ["APDLC_PORT"] = Port(ServiceTestKit.FreePort()),
+            ["TERROIR_PORT"] = Port(ServiceTestKit.FreePort()),
         };
         if (serviceInstall)
         {
@@ -106,22 +106,22 @@ public sealed class DoctorTests : IAsyncLifetime
         var socket = SocketPath();
         await Start(new ServiceListen(socket, null), ServiceInstall.Service);
 
-        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true));
+        var (code, output) = Doctor(Host(extra: new() { ["TERROIR_SOCKET"] = socket }, serviceInstall: true));
 
         Assert.True(code == Program.Ok, output);
         Assert.Contains($"hooks      socket {socket}", output);
-        Assert.Contains($"apdlc {Terroir.Core.ProductInfo.Version} answers (install service, transport socket", output);
+        Assert.Contains($"terroir {Terroir.Core.ProductInfo.Version} answers (install service, transport socket", output);
     }
 
     [Fact]
-    public void Doctor_names_a_program_that_is_not_apdlc()
+    public void Doctor_names_a_program_that_is_not_terroir()
     {
         using var other = new FakeHttpService("hello");
 
-        var (code, output) = Doctor(Host(extra: new() { ["APDLC_PORT"] = Port(other.Port) }));
+        var (code, output) = Doctor(Host(extra: new() { ["TERROIR_PORT"] = Port(other.Port) }));
 
         Assert.Equal(Program.Found, code);
-        Assert.Contains("not apdlc", output);
+        Assert.Contains("not terroir", output);
         Assert.Contains("hello", output);
     }
 
@@ -130,10 +130,10 @@ public sealed class DoctorTests : IAsyncLifetime
     {
         using var other = new FakeHttpService("SSH-2.0-something\r\n", raw: true);
 
-        var (code, output) = Doctor(Host(extra: new() { ["APDLC_PORT"] = Port(other.Port) }));
+        var (code, output) = Doctor(Host(extra: new() { ["TERROIR_PORT"] = Port(other.Port) }));
 
         Assert.Equal(Program.Found, code);
-        Assert.Contains("not apdlc", output);
+        Assert.Contains("not terroir", output);
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public sealed class DoctorTests : IAsyncLifetime
         await Start(new ServiceListen(socket, null), ServiceInstall.Service);
         await Start(new ServiceListen(null, $"http://127.0.0.1:{Port(port)}"), ServiceInstall.Container);
 
-        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket, ["APDLC_PORT"] = Port(port) }, serviceInstall: true));
+        var (code, output) = Doctor(Host(extra: new() { ["TERROIR_SOCKET"] = socket, ["TERROIR_PORT"] = Port(port) }, serviceInstall: true));
 
         Assert.Equal(Program.Found, code);
         Assert.Contains("two installs answer", output);
@@ -166,7 +166,7 @@ public sealed class DoctorTests : IAsyncLifetime
         await Start(new ServiceListen(null, $"http://127.0.0.1:{Port(port)}"), ServiceInstall.Container);
         var netsh = $"Start Port    End Port\n----------    --------\n     {port - 1}       {port + 1}\n";
 
-        var (code, output) = Doctor(Host(HostOs.Windows, new() { ["APDLC_PORT"] = Port(port), ["ProgramData"] = _dir.Path, ["ProgramFiles"] = _dir.Path }), new FakeDoctorProbes { Netsh = netsh });
+        var (code, output) = Doctor(Host(HostOs.Windows, new() { ["TERROIR_PORT"] = Port(port), ["ProgramData"] = _dir.Path, ["ProgramFiles"] = _dir.Path }), new FakeDoctorProbes { Netsh = netsh });
 
         Assert.Equal(Program.Found, code);
         Assert.Contains($"inside Windows' excluded range {port - 1}-{port + 1}", output);
@@ -178,7 +178,7 @@ public sealed class DoctorTests : IAsyncLifetime
         var port = ServiceTestKit.FreePort();
         await Start(new ServiceListen(null, $"http://127.0.0.1:{Port(port)}"), ServiceInstall.Container);
 
-        var (code, output) = Doctor(Host(extra: new() { ["APDLC_PORT"] = Port(port) }));
+        var (code, output) = Doctor(Host(extra: new() { ["TERROIR_PORT"] = Port(port) }));
 
         Assert.True(code == Program.Ok, output);
         Assert.Contains("origin     ok", output);
@@ -187,10 +187,10 @@ public sealed class DoctorTests : IAsyncLifetime
     [Fact]
     public void Doctor_flags_a_tcp_endpoint_that_answers_a_browser()
     {
-        // An apdlc-like answer to every request, Origin header or not.
-        using var open = new FakeHttpService("""{"status":"ok","product":"apdlc","version":"0.0.9","install":"container","transport":"tcp"}""");
+        // A terroir-like answer to every request, Origin header or not.
+        using var open = new FakeHttpService("""{"status":"ok","product":"terroir","version":"0.0.9","install":"container","transport":"tcp"}""");
 
-        var (code, output) = Doctor(Host(extra: new() { ["APDLC_PORT"] = Port(open.Port) }));
+        var (code, output) = Doctor(Host(extra: new() { ["TERROIR_PORT"] = Port(open.Port) }));
 
         Assert.Equal(Program.Found, code);
         Assert.Contains("answers a request with an Origin header", output);
@@ -220,7 +220,7 @@ public sealed class DoctorTests : IAsyncLifetime
         var socket = SocketPath();
         await Start(new ServiceListen(socket, null), ServiceInstall.Service);
 
-        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true),
+        var (code, output) = Doctor(Host(extra: new() { ["TERROIR_SOCKET"] = socket }, serviceInstall: true),
             new FakeDoctorProbes { Socket = new SocketAccess(null, ["BUILTIN\\Users"]) });
 
         Assert.Equal(Program.Found, code);
@@ -237,10 +237,10 @@ public sealed class DoctorTests : IAsyncLifetime
         await Start(new ServiceListen(socket, null), ServiceInstall.Service, [missing, readable], transcripts: readable, door: Door());
 
         // Elevated: the paths come through the door (access.check).
-        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true), new FakeDoctorProbes { Elevated = true });
+        var (code, output) = Doctor(Host(extra: new() { ["TERROIR_SOCKET"] = socket }, serviceInstall: true), new FakeDoctorProbes { Elevated = true });
 
         Assert.Equal(Program.Found, code);
-        Assert.Contains($"save the script printed by apdlc service script grant \"{missing}\" and run it elevated", output);
+        Assert.Contains($"save the script printed by terroir service script grant \"{missing}\" and run it elevated", output);
         Assert.Contains($"access     ok project {readable}", output);
         Assert.Contains($"access     ok transcripts {readable}", output);
     }
@@ -252,7 +252,7 @@ public sealed class DoctorTests : IAsyncLifetime
         var named = _dir.Write("other/.agentic/project.json", "{ \"project\": { \"id\": \"other\" } }");
         var broken = _dir.Write("broken/.agentic/project.json", "{ not json");
         var config = _dir.Write("config/service.json", $"{{ \"projects\": [{Json(Path.GetDirectoryName(Path.GetDirectoryName(noId))!)}, {Json(Path.GetDirectoryName(Path.GetDirectoryName(named))!)}, {Json(Path.GetDirectoryName(Path.GetDirectoryName(broken))!)}] }}");
-        var host = Host(extra: new() { [Program.ServiceConfigVariable] = config, ["APDLC_SOCKET"] = Path.Combine(_socketDir, "none.sock") });
+        var host = Host(extra: new() { [Program.ServiceConfigVariable] = config, ["TERROIR_SOCKET"] = Path.Combine(_socketDir, "none.sock") });
 
         var (code, output) = Doctor(host);
 
@@ -329,7 +329,7 @@ public sealed class DoctorTests : IAsyncLifetime
         _dir.Write("two/.agentic/project.json", "{ \"project\": { \"id\": \"two\" } }");
         _dir.Write("two/.agentic/client.json", ClientB);
         var config = _dir.Write("config/service.json", $"{{ \"projects\": [{Json(Path.Combine(_dir.Path, "one"))}, {Json(Path.Combine(_dir.Path, "two"))}] }}");
-        var host = Host(extra: new() { [Program.ServiceConfigVariable] = config, ["APDLC_SOCKET"] = Path.Combine(_socketDir, "none.sock") });
+        var host = Host(extra: new() { [Program.ServiceConfigVariable] = config, ["TERROIR_SOCKET"] = Path.Combine(_socketDir, "none.sock") });
 
         var (code, output) = Doctor(host);
 
@@ -348,7 +348,7 @@ public sealed class DoctorTests : IAsyncLifetime
         var socket = Path.Combine(_socketDir, "none.sock");
         var probes = new FakeDoctorProbes { SocketConnects = _ => false };
 
-        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }), probes);
+        var (code, output) = Doctor(Host(extra: new() { ["TERROIR_SOCKET"] = socket }), probes);
 
         Assert.Equal(Program.Found, code);
         Assert.Contains($"ERROR a socket in {_socketDir} binds, but no client can connect to it", output);
@@ -363,7 +363,7 @@ public sealed class DoctorTests : IAsyncLifetime
     {
         var socket = Path.Combine(_socketDir, "none.sock");
 
-        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }), new FakeDoctorProbes { SocketConnects = _ => connects });
+        var (code, output) = Doctor(Host(extra: new() { ["TERROIR_SOCKET"] = socket }), new FakeDoctorProbes { SocketConnects = _ => connects });
 
         Assert.Equal(Program.Found, code);
         Assert.Contains("no answer on", output);
@@ -390,7 +390,7 @@ public sealed class DoctorTests : IAsyncLifetime
     [Fact]
     public void On_macos_an_unreadable_project_under_documents_needs_full_disk_access()
     {
-        var findings = Terroir.Cli.Doctor.AccessFindings(HostOs.MacOS, "/Users/someone", "/usr/local/libexec/apdlc/apdlc",
+        var findings = Terroir.Cli.Doctor.AccessFindings(HostOs.MacOS, "/Users/someone", "/usr/local/libexec/terroir/terroir",
             [new AccessEntry("project", "/Users/someone/Documents/example", false), new AccessEntry("project", "/Users/someone/src/example", false)]);
 
         Assert.Contains(findings, f => f.Contains("Full Disk Access", StringComparison.Ordinal) && f.Contains("Documents/example", StringComparison.Ordinal));
@@ -404,7 +404,7 @@ public sealed class DoctorTests : IAsyncLifetime
         var missing = Path.Combine(_dir.Path, "no-such-project");
         await Start(new ServiceListen(socket, null), ServiceInstall.Service, [missing], door: Door());
 
-        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true), new FakeDoctorProbes { Elevated = false });
+        var (code, output) = Doctor(Host(extra: new() { ["TERROIR_SOCKET"] = socket }, serviceInstall: true), new FakeDoctorProbes { Elevated = false });
 
         Assert.True(code == Program.Ok, output);
         Assert.Contains("access     not checked (run elevated)", output);
@@ -419,7 +419,7 @@ public sealed class DoctorTests : IAsyncLifetime
         var socket = SocketPath();
         await Start(new ServiceListen(socket, null), ServiceInstall.Service);
 
-        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true), new FakeDoctorProbes { Elevated = true });
+        var (code, output) = Doctor(Host(extra: new() { ["TERROIR_SOCKET"] = socket }, serviceInstall: true), new FakeDoctorProbes { Elevated = true });
 
         Assert.Equal(Program.Found, code);
         Assert.Contains("access     ERROR", output);
@@ -433,11 +433,11 @@ public sealed class DoctorTests : IAsyncLifetime
         await Start(new ServiceListen(socket, null), ServiceInstall.Service, door: Door());
         var asked = new List<string>();
 
-        var (okCode, ok) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true),
+        var (okCode, ok) = Doctor(Host(extra: new() { ["TERROIR_SOCKET"] = socket }, serviceInstall: true),
             new FakeDoctorProbes { Elevated = true, NonceProblem = (folder, account) => { asked.Add(folder + "|" + account); return null; } });
-        var (badCode, bad) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true),
+        var (badCode, bad) = Doctor(Host(extra: new() { ["TERROIR_SOCKET"] = socket }, serviceInstall: true),
             new FakeDoctorProbes { Elevated = true, NonceProblem = (_, _) => "a user can list it" });
-        Assert.EndsWith("nonce|apdlc", Assert.Single(asked.Distinct()));
+        Assert.EndsWith("nonce|terroir", Assert.Single(asked.Distinct()));
         Assert.Contains("nonce      ok", ok);
         Assert.Equal(Program.Found, badCode);
         Assert.Contains("nonce      ERROR", bad);
@@ -452,7 +452,7 @@ public sealed class DoctorTests : IAsyncLifetime
         var socket = SocketPath();
         await Start(new ServiceListen(socket, null), ServiceInstall.Service);
 
-        var (_, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true),
+        var (_, output) = Doctor(Host(extra: new() { ["TERROIR_SOCKET"] = socket }, serviceInstall: true),
             new FakeDoctorProbes { Elevated = false, NonceProblem = (_, _) => throw new InvalidOperationException("must not be asked") });
 
         Assert.Contains("nonce      not checked (run elevated)", output);
@@ -463,12 +463,12 @@ public sealed class DoctorTests : IAsyncLifetime
     {
         var socket = SocketPath();
         await Start(new ServiceListen(socket, null), ServiceInstall.Service);
-        var probes = new FakeDoctorProbes { CanWrite = folder => folder == "/etc/apdlc" };
+        var probes = new FakeDoctorProbes { CanWrite = folder => folder == "/etc/terroir" };
 
-        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true), probes);
+        var (code, output) = Doctor(Host(extra: new() { ["TERROIR_SOCKET"] = socket }, serviceInstall: true), probes);
 
         Assert.Equal(Program.Found, code);
-        Assert.Contains("your account can write /etc/apdlc", output);
+        Assert.Contains("your account can write /etc/terroir", output);
     }
 
     [Fact]
@@ -479,7 +479,7 @@ public sealed class DoctorTests : IAsyncLifetime
         await Start(new ServiceListen(socket, null), ServiceInstall.Service, door: Door());
         var probes = new FakeDoctorProbes { CanWrite = _ => true, Elevated = true };
 
-        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true), probes);
+        var (code, output) = Doctor(Host(extra: new() { ["TERROIR_SOCKET"] = socket }, serviceInstall: true), probes);
 
         Assert.True(code == Program.Ok, output);
         Assert.Contains("run it unelevated", output);
@@ -531,7 +531,7 @@ public sealed class DoctorTests : IAsyncLifetime
         var unreadable = Terroir.Cli.Doctor.SecretFindings(-1);
 
         Assert.StartsWith("WARN the leak detector watches nothing", Assert.Single(none));
-        Assert.Contains("apdlc secret set", none[0]);
+        Assert.Contains("terroir secret set", none[0]);
         Assert.StartsWith("ERROR ", Assert.Single(unreadable));
         Assert.Contains("remove secrets.json", unreadable[0]);
         Assert.Empty(Terroir.Cli.Doctor.SecretFindings(1));
@@ -544,7 +544,7 @@ public sealed class DoctorTests : IAsyncLifetime
         var socket = SocketPath();
         await Start(new ServiceListen(socket, null), ServiceInstall.Service);
 
-        var (code, output) = Doctor(Host(extra: new() { ["APDLC_SOCKET"] = socket }, serviceInstall: true));
+        var (code, output) = Doctor(Host(extra: new() { ["TERROIR_SOCKET"] = socket }, serviceInstall: true));
 
         Assert.True(code == Program.Ok, output);
         Assert.Contains("WARN the leak detector watches nothing", output);
@@ -557,7 +557,7 @@ public sealed class DoctorTests : IAsyncLifetime
 
         Program.Run(["uninstall-hint"], output, new StringWriter(), Host(serviceInstall: true));
 
-        Assert.Contains("apdlc service script uninstall", output.ToString());
+        Assert.Contains("terroir service script uninstall", output.ToString());
         Assert.DoesNotContain("docker compose down", output.ToString());
     }
 

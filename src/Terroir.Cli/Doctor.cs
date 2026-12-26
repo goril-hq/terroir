@@ -63,7 +63,7 @@ internal sealed record SocketAccess(UnixFileMode? Mode, IReadOnlyList<string> Op
 internal sealed record RegisteredProject(string Root, string? ClientJson, string? AutonomyJson);
 
 /// <summary>
-/// <c>apdlc doctor</c> (design 6 and 2a): which install answers and over what, that it is apdlc, one
+/// <c>terroir doctor</c> (design 6 and 2a): which install answers and over what, that it is terroir, one
 /// install only, browser requests refused on TCP, the port outside Windows' excluded ranges, and on
 /// a service install the socket's permissions, the service's read access, the install's folders out
 /// of the user's reach. UAC "never notify" or a NOPASSWD sudo rule are warnings: elevation is then
@@ -156,7 +156,7 @@ internal static class Doctor
         try
         {
             // Elevated, the answers are trusted (the door's lines follow them): the installed
-            // service's own socket, never one APDLC_SOCKET names (a session can set it).
+            // service's own socket, never one TERROIR_SOCKET names (a session can set it).
             string? ignored = null;
             client = (probes.IsElevated() ? ServiceClient.ForInstalled(host, out ignored) : null) ?? ServiceClient.Connect(host);
             if (ignored is not null)
@@ -177,7 +177,7 @@ internal static class Doctor
             switch (main)
             {
                 case Answer.Terroir a:
-                    Line("service", $"apdlc {a.Version} answers (install {a.Install}, transport {a.Transport}, mode {a.Mode})");
+                    Line("service", $"terroir {a.Version} answers (install {a.Install}, transport {a.Transport}, mode {a.Mode})");
                     if (a.Secrets is not { } secretCount)
                     {
                         Line("secrets", "not reported: the service is older than this client");
@@ -203,7 +203,7 @@ internal static class Doctor
 
                     break;
                 case Answer.Other o:
-                    Error("service", $"not apdlc: {o.What} answers on {client.Where}; the hooks would send it every call");
+                    Error("service", $"not terroir: {o.What} answers on {client.Where}; the hooks would send it every call");
                     break;
                 case Answer.Nothing n:
                     Error("service", $"no answer on {client.Where} ({n.Reason}): the hooks fail closed, every call blocked, until the service runs");
@@ -213,7 +213,7 @@ internal static class Doctor
                     if (client.SocketPath is { } unanswered && Path.GetDirectoryName(unanswered) is { Length: > 0 } folder
                         && probes.SocketFolderConnects(folder) is false)
                     {
-                        Error("socket", $"a socket in {folder} binds, but no client can connect to it (on Windows, folders under the profile's AppData do this on some machines): put the socket outside AppData (service.json socket, or APDLC_SOCKET)");
+                        Error("socket", $"a socket in {folder} binds, but no client can connect to it (on Windows, folders under the profile's AppData do this on some machines): put the socket outside AppData (service.json socket, or TERROIR_SOCKET)");
                     }
 
                     break;
@@ -235,7 +235,7 @@ internal static class Doctor
                     }
                     else if (client.SocketPath is not null && second is Answer.Other)
                     {
-                        Line("port", $"{Port(client.Port)} is taken by another program (not apdlc); the hooks use the socket, so only the control tower would need another APDLC_PORT");
+                        Line("port", $"{Port(client.Port)} is taken by another program (not terroir); the hooks use the socket, so only the control tower would need another TERROIR_PORT");
                     }
                 }
             }
@@ -269,7 +269,7 @@ internal static class Doctor
             {
                 if (ExcludedRange(netsh, client.Port) is var (start, end))
                 {
-                    var text = $"port {Port(client.Port)} is inside Windows' excluded range {Port(start)}-{Port(end)} (reserved by Hyper-V or WSL); set APDLC_PORT to a port outside it";
+                    var text = $"port {Port(client.Port)} is inside Windows' excluded range {Port(start)}-{Port(end)} (reserved by Hyper-V or WSL); set TERROIR_PORT to a port outside it";
                     if (client.SocketPath is null)
                     {
                         Error("port", text);
@@ -309,7 +309,7 @@ internal static class Doctor
                 }
                 else if (probes.NonceFolderProblem(layout.NonceDir, layout.Account) is { } nonceProblem)
                 {
-                    Error("nonce", $"{nonceProblem}: run the upgrade script (apdlc service script upgrade) elevated, which sets it right");
+                    Error("nonce", $"{nonceProblem}: run the upgrade script (terroir service script upgrade) elevated, which sets it right");
                 }
                 else
                 {
@@ -507,8 +507,8 @@ internal static class Doctor
     /// </summary>
     internal static IReadOnlyList<string> SecretFindings(int count) => count switch
     {
-        0 => ["WARN the leak detector watches nothing: register each secret with apdlc secret set <NAME>, the value on stdin (elevated on a service install)"],
-        < 0 => ["ERROR the service cannot read its secret store (secrets.json in its data root): remove secrets.json from the service's data root first (the store refuses to overwrite a file it cannot read), then register the secrets again with apdlc secret set, elevated"],
+        0 => ["WARN the leak detector watches nothing: register each secret with terroir secret set <NAME>, the value on stdin (elevated on a service install)"],
+        < 0 => ["ERROR the service cannot read its secret store (secrets.json in its data root): remove secrets.json from the service's data root first (the store refuses to overwrite a file it cannot read), then register the secrets again with terroir secret set, elevated"],
         _ => [],
     };
 
@@ -582,7 +582,7 @@ internal static class Doctor
 
     private abstract record Answer
     {
-        /// <summary>An apdlc service; <c>Secrets</c> is null when it does not report the count (an older version).</summary>
+        /// <summary>A terroir service; <c>Secrets</c> is null when it does not report the count (an older version).</summary>
         public sealed record Terroir(string Version, string Install, string Transport, string Mode, int? Secrets) : Answer;
 
         public sealed record Other(string What) : Answer;
@@ -590,7 +590,7 @@ internal static class Doctor
         public sealed record Nothing(string Reason) : Answer;
     }
 
-    /// <summary>Asks <c>/health</c> and tells apdlc from another program from nothing at all.</summary>
+    /// <summary>Asks <c>/health</c> and tells terroir from another program from nothing at all.</summary>
     private static Answer Probe(ServiceClient client)
     {
         ServiceAnswer answer;
@@ -785,7 +785,7 @@ internal sealed class SystemDoctorProbes : IDoctorProbes
 
         try
         {
-            using var probe = new FileStream(Path.Combine(folder, $".apdlc-doctor-{Guid.NewGuid():N}"), FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+            using var probe = new FileStream(Path.Combine(folder, $".terroir-doctor-{Guid.NewGuid():N}"), FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
             return true;
         }
         catch (Exception e) when (e is UnauthorizedAccessException or IOException)

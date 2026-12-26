@@ -46,7 +46,7 @@ design, and record a new decision in the decision log rather than editing an acc
 - **Worktrees** made by hand live in the user's temp folder, `%TEMP%\wt\<repo>\<name>`, never
   beside or inside the repository. The suite passes there: test sockets stay out of the
   profile's `AppData`, where a socket binds but cannot be connected to
-  (`ServiceTestKit.SocketRoot`, override `APDLC_TEST_SOCKET_ROOT`). Commit from the worktree, or
+  (`ServiceTestKit.SocketRoot`, override `TERROIR_TEST_SOCKET_ROOT`). Commit from the worktree, or
   name it literally (`cd '<path>' && git commit`, `git -C <path> commit`): the pre-commit hook
   checks that tree and refuses a path the shell expands (`"$W"`). For the manual name check in a
   worktree, give compose the main clone's `.env` (`docker compose --env-file <main clone>/.env

@@ -13,7 +13,7 @@ namespace Terroir.Tests;
 /// </summary>
 public sealed class RemoteWritesVectorTests : IDisposable
 {
-    private readonly HostFixture _fixture = new("apdlc-rw-");
+    private readonly HostFixture _fixture = new("terroir-rw-");
 
     private string Root => _fixture.HostRoot;
 

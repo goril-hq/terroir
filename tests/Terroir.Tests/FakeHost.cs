@@ -16,7 +16,7 @@ internal sealed class FakeHost(HostOs os, string home, Dictionary<string, string
 /// <summary>A temporary directory deleted after the test.</summary>
 internal sealed class TempDir : IDisposable
 {
-    public string Path { get; } = Directory.CreateTempSubdirectory("apdlc-test-").FullName;
+    public string Path { get; } = Directory.CreateTempSubdirectory("terroir-test-").FullName;
 
     public string Write(string relative, string content)
     {

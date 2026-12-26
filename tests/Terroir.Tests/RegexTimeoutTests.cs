@@ -38,7 +38,7 @@ public class RegexTimeoutTests
     [Fact]
     public async Task A_fresh_cli_process_reports_the_200_ms_time_limit()
     {
-        var dll = Path.Combine(AppContext.BaseDirectory, "apdlc.dll");
+        var dll = Path.Combine(AppContext.BaseDirectory, "terroir.dll");
         var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
         start.ArgumentList.Add(dll);
         start.ArgumentList.Add("doctor");
@@ -48,7 +48,7 @@ public class RegexTimeoutTests
         if (!process.WaitForExit(TimeSpan.FromSeconds(60)))
         {
             process.Kill(entireProcessTree: true);
-            Assert.Fail("apdlc doctor did not finish in 60 s");
+            Assert.Fail("terroir doctor did not finish in 60 s");
         }
 
         var line = (await stdout).Split('\n').FirstOrDefault(l => l.StartsWith("pattern", StringComparison.Ordinal));

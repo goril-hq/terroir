@@ -182,7 +182,7 @@ public sealed class LocalAnswerTests : IAsyncLifetime
         var (status, body) = await Get("/control");
 
         Assert.Equal(HttpStatusCode.Forbidden, status);
-        Assert.Contains("apdlc status", body);
+        Assert.Contains("terroir status", body);
         Assert.DoesNotContain(Id, body);
     }
 
@@ -242,7 +242,7 @@ public sealed class LocalAnswerTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
         Assert.Contains("no registered Project has this id.", body);
-        Assert.Contains("apdlc kill with no --project always works", body);
+        Assert.Contains("terroir kill with no --project always works", body);
         Assert.DoesNotContain("fresh-id", body);
         Assert.DoesNotContain(Id, body);
         Assert.DoesNotContain(Other, body);
@@ -286,7 +286,7 @@ public sealed class LocalAnswerTests : IAsyncLifetime
         var (status, body) = await Access(path);
 
         Assert.Equal(HttpStatusCode.Forbidden, status);
-        Assert.Contains("apdlc door access.check", body);
+        Assert.Contains("terroir door access.check", body);
     }
 
     [Fact]
@@ -297,7 +297,7 @@ public sealed class LocalAnswerTests : IAsyncLifetime
             var (status, body) = await Access(path);
 
             Assert.Equal(HttpStatusCode.Forbidden, status);
-            Assert.Contains("apdlc door access.check", body);
+            Assert.Contains("terroir door access.check", body);
         }
     }
 
@@ -340,7 +340,7 @@ public sealed class LocalAnswerTests : IAsyncLifetime
         var (belowStatus, _) = await Access(Path.Combine(link, "x"));
 
         Assert.Equal(HttpStatusCode.Forbidden, status);
-        Assert.Contains("apdlc door access.check", body);
+        Assert.Contains("terroir door access.check", body);
         Assert.Equal(HttpStatusCode.Forbidden, belowStatus);
         Assert.True(Service.HasLinkInPath(link));
         Assert.False(Service.HasLinkInPath(Path.Combine(_root, "sub")));

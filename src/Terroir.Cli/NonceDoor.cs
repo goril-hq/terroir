@@ -43,7 +43,7 @@ public interface INonceFileFacts
 
 /// <summary>
 /// The tier-3 door (design, slice (c) 2; wall design, section 1). Only an elevated process can write
-/// in the nonce folder, so a nonce file proves the caller is elevated. <c>apdlc door</c> writes
+/// in the nonce folder, so a nonce file proves the caller is elevated. <c>terroir door</c> writes
 /// <c>&lt;nonce&gt;.json</c> (<c>{ "operation", "args", "bodySha256", "expires" }</c>) and sends the
 /// call with <see cref="Header"/>. The door claims the file (an atomic rename, so two calls cannot
 /// both use it), checks the OS facts, reads and deletes it, and only then compares operation,
@@ -51,7 +51,7 @@ public interface INonceFileFacts
 /// </summary>
 public sealed class NonceDoor(string nonceDir, INonceFileFacts facts, TimeProvider clock)
 {
-    public const string Header = "X-Apdlc-Nonce";
+    public const string Header = "X-Terroir-Nonce";
 
     /// <summary>The fixed list of operations the door serves; anything else is refused unread.</summary>
     public static readonly string[] Operations = ["audit.read", "access.check", "control.read", "secret.set", "secret.remove", "secret.list"];
@@ -421,8 +421,8 @@ public sealed partial class SystemNonceFileFacts : INonceFileFacts
     private const string Administrators = "S-1-5-32-544";
     private const string LocalSystem = "S-1-5-18";
 
-    // NT SERVICE\apdlc (S-1-5-80 and the SHA-1 of the name APDLC): the account the service runs as, for a caller (doctor) that is not it, and for the access list the elevated door client gives a nonce file.
-    internal const string ServiceAccount = "S-1-5-80-1276413062-2153669919-1856632775-1957594952-2958188325";
+    // NT SERVICE\terroir (S-1-5-80 and the SHA-1 of the name TERROIR): the account the service runs as, for a caller (doctor) that is not it, and for the access list the elevated door client gives a nonce file.
+    internal const string ServiceAccount = "S-1-5-80-3035041428-3774866122-2653868220-2715525614-1088668436";
 
     private const UnixFileMode GroupOrOther = UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute
         | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
@@ -562,7 +562,7 @@ public sealed partial class SystemNonceFileFacts : INonceFileFacts
     /// <summary>
     /// What is wrong with the nonce folder itself, by the same rules the door applies to it, or null:
     /// missing, a link, owned by someone it should not be, listable or readable by a user, or
-    /// writable by one. Windows: owner Administrators or SYSTEM, and only they and NT SERVICE\apdlc (not the caller) may have access.
+    /// writable by one. Windows: owner Administrators or SYSTEM, and only they and NT SERVICE\terroir (not the caller) may have access.
     /// POSIX: owner exactly <paramref name="serviceUid"/> (the service account's uid; root does not do, the service could not
     /// use the folder), no group or other bit. Anything that cannot be read counts as a problem (fail closed).
     /// </summary>
@@ -682,9 +682,9 @@ public sealed partial class SystemNonceFileFacts : INonceFileFacts
 
     /// <summary>
     /// The access list of the nonce folder against the door's rule: no allow entry that grants list, read,
-    /// write, delete or re-permission to anyone but Administrators, SYSTEM and NT SERVICE\apdlc. The
+    /// write, delete or re-permission to anyone but Administrators, SYSTEM and NT SERVICE\terroir. The
     /// caller's own account is not exempt here (the door runs as the service, not as the caller).
-    /// And NT SERVICE\apdlc must hold Modify on the folder and the files in it, with nothing denied:
+    /// And NT SERVICE\terroir must hold Modify on the folder and the files in it, with nothing denied:
     /// the door claims a nonce by renaming it and then deletes it, so without that entry every nonce
     /// is refused while the folder would look right.
     /// </summary>
@@ -703,10 +703,10 @@ public sealed partial class SystemNonceFileFacts : INonceFileFacts
 
         return ServiceCanModify(security)
             ? null
-            : $"{folder} does not give the service (NT SERVICE\\apdlc) Modify on itself and its files, so the door cannot claim or delete a nonce";
+            : $"{folder} does not give the service (NT SERVICE\\terroir) Modify on itself and its files, so the door cannot claim or delete a nonce";
     }
 
-    // An allow entry for NT SERVICE\apdlc with every Modify bit (or GENERIC_ALL) that applies to the
+    // An allow entry for NT SERVICE\terroir with every Modify bit (or GENERIC_ALL) that applies to the
     // folder itself and is inherited by its files, and no deny entry for it that takes any of them back.
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static bool ServiceCanModify(FileSystemSecurity security)
@@ -786,7 +786,7 @@ public sealed partial class SystemNonceFileFacts : INonceFileFacts
     }
 
     // Any allow entry that grants one of <paramref name="rights"/> to someone other than
-    // Administrators, SYSTEM or the service itself (NT SERVICE\apdlc always, and this process's own
+    // Administrators, SYSTEM or the service itself (NT SERVICE\terroir always, and this process's own
     // account unless asService, so the door trusts the service whichever SID its token carries).
     // The interactive user's SID cannot be known here,
     // so every other account counts as a user (fail closed). Inherit-only entries apply to children,

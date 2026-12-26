@@ -12,7 +12,7 @@ namespace Terroir.Tests;
 /// </summary>
 public sealed class ProjectResolverTests : IDisposable
 {
-    private readonly HostFixture _root = new("apdlc-resolver-");
+    private readonly HostFixture _root = new("terroir-resolver-");
 
     public ProjectResolverTests()
     {

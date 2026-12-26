@@ -79,7 +79,7 @@ public sealed class RemoteWritePolicy
     public static RemoteWritePolicy ForPacks(IReadOnlyList<string> packs) =>
         ByList.GetOrAdd(string.Join(",", packs), FromList);
 
-    /// <summary>A policy from a comma-separated pack list (APDLC_PACKS until Project configuration loads, I1).</summary>
+    /// <summary>A policy from a comma-separated pack list (TERROIR_PACKS until Project configuration loads, I1).</summary>
     public static RemoteWritePolicy FromList(string? list)
     {
         var names = (list ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

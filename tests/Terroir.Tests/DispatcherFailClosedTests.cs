@@ -87,7 +87,7 @@ public class DispatcherFailClosedTests
         }
     }
 
-    // apdlc compare and GET /audit read the day's file while hooks append to it: neither side may
+    // terroir compare and GET /audit read the day's file while hooks append to it: neither side may
     // lock the other out (on Windows, File.ReadLines denies writers).
     [Fact]
     public void The_audit_is_written_while_a_reader_holds_the_file()

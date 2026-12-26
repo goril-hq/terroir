@@ -13,7 +13,7 @@ namespace Terroir.Tests;
 /// </summary>
 public sealed class GuardVectorTests : IDisposable
 {
-    private readonly HostFixture _fixture = new("apdlc-guard-");
+    private readonly HostFixture _fixture = new("terroir-guard-");
 
     public void Dispose() => _fixture.Dispose();
 

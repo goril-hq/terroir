@@ -7,15 +7,15 @@ using Terroir.Core.Platform;
 namespace Terroir.Cli;
 
 /// <summary>
-/// How the CLI reaches the service, by the hook's rule (design 2a): the socket when APDLC_SOCKET is
-/// set or this is a service install (the service's config file exists), APDLC_SOCKET else the
+/// How the CLI reaches the service, by the hook's rule (design 2a): the socket when TERROIR_SOCKET is
+/// set or this is a service install (the service's config file exists), TERROIR_SOCKET else the
 /// layout's socket, and then never TCP, so a program squatting the port cannot answer for a stopped
-/// service; loopback TCP on APDLC_PORT (default 27613) when neither applies, or inside the
-/// container on the port of APDLC_LISTEN, where the service itself listens.
+/// service; loopback TCP on TERROIR_PORT (default 27613) when neither applies, or inside the
+/// container on the port of TERROIR_LISTEN, where the service itself listens.
 /// </summary>
 public sealed class ServiceClient : IDisposable
 {
-    public const string SocketVariable = "APDLC_SOCKET";
+    public const string SocketVariable = "TERROIR_SOCKET";
 
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(5);
@@ -47,7 +47,7 @@ public sealed class ServiceClient : IDisposable
 
         _http = new HttpClient(handler)
         {
-            BaseAddress = new Uri(socketPath is null ? $"http://127.0.0.1:{port.ToString(CultureInfo.InvariantCulture)}" : "http://apdlc"),
+            BaseAddress = new Uri(socketPath is null ? $"http://127.0.0.1:{port.ToString(CultureInfo.InvariantCulture)}" : "http://terroir"),
             Timeout = RequestTimeout,
         };
     }
@@ -55,7 +55,7 @@ public sealed class ServiceClient : IDisposable
     /// <summary>The socket the client uses, or null for TCP.</summary>
     public string? SocketPath { get; }
 
-    /// <summary>The TCP port (APDLC_PORT, else 27613); used only when <see cref="SocketPath"/> is null.</summary>
+    /// <summary>The TCP port (TERROIR_PORT, else 27613); used only when <see cref="SocketPath"/> is null.</summary>
     public int Port { get; }
 
     /// <summary>True when the service's config file exists: the reading and tightening commands go through the service.</summary>
@@ -66,8 +66,8 @@ public sealed class ServiceClient : IDisposable
 
     /// <summary>
     /// The client by the hook's rule. Throws <see cref="InvalidDataException"/> when
-    /// APDLC_SERVICE_CONFIG names a missing file, and <see cref="ServiceUnavailableException"/> on a
-    /// service install whose socket cannot be told (no APDLC_SOCKET, no ProgramData): never TCP then.
+    /// TERROIR_SERVICE_CONFIG names a missing file, and <see cref="ServiceUnavailableException"/> on a
+    /// service install whose socket cannot be told (no TERROIR_SOCKET, no ProgramData): never TCP then.
     /// </summary>
     public static ServiceClient Connect(IHostEnvironment host)
     {
@@ -87,19 +87,19 @@ public sealed class ServiceClient : IDisposable
         return InstallLayout.ServicePaths(host) is { } paths
             ? new ServiceClient(paths.SocketPath, port, true)
             : throw new ServiceUnavailableException(
-                $"a service install was found ({config}), but its socket cannot be told: ProgramData is not set; set APDLC_SOCKET (a service install is never reached over TCP)", answered: false)
+                $"a service install was found ({config}), but its socket cannot be told: ProgramData is not set; set TERROIR_SOCKET (a service install is never reached over TCP)", answered: false)
             { Reason = "no socket path" };
     }
 
     /// <summary>
     /// The client of the kill switch (kill, revoke), of the control view, and of an elevated doctor:
     /// on a service install found by its layout, that install's own socket, the one the elevated door
-    /// client uses (<see cref="DoorClient.Target"/>), never APDLC_SOCKET or APDLC_SERVICE_CONFIG. A
+    /// client uses (<see cref="DoorClient.Target"/>), never TERROIR_SOCKET or TERROIR_SERVICE_CONFIG. A
     /// session can set those in the user's environment; honouring them would let it take a kill (or
     /// answer "kill switch: off") on a listener of its own. Null when the layout has no install here
     /// (a container, a hand-run serve, tests): the caller then goes by <see cref="Connect"/>, and
     /// there is no service a diverted call would miss. <paramref name="ignored"/> names a set
-    /// APDLC_SOCKET that differs from the installed socket, for a note.
+    /// TERROIR_SOCKET that differs from the installed socket, for a note.
     /// </summary>
     internal static ServiceClient? ForInstalled(IHostEnvironment host, out string? ignored)
     {
@@ -131,14 +131,14 @@ public sealed class ServiceClient : IDisposable
     internal static ServiceClient Socket(string path) => new(path, ServiceSettings.DefaultPort, false);
 
     /// <summary>
-    /// The service's config file: APDLC_SERVICE_CONFIG when set (tests and CI only; an installed
+    /// The service's config file: TERROIR_SERVICE_CONFIG when set (tests and CI only; an installed
     /// service never sets it), else the layout's. Null when the layout cannot be told (Windows
     /// without ProgramData).
     /// </summary>
     public static string? ConfigFile(IHostEnvironment host) =>
         Value(host, Program.ServiceConfigVariable) ?? InstallLayout.ServicePaths(host)?.ConfigFile;
 
-    /// <summary>The error for an APDLC_SERVICE_CONFIG that names a missing file, shared by the CLI and <c>serve --service</c>.</summary>
+    /// <summary>The error for a TERROIR_SERVICE_CONFIG that names a missing file, shared by the CLI and <c>serve --service</c>.</summary>
     public static string MissingConfigMessage(string path) =>
         $"{Program.ServiceConfigVariable} names {path}, which does not exist";
 
@@ -161,10 +161,10 @@ public sealed class ServiceClient : IDisposable
     public static bool IsServiceInstall(IHostEnvironment host) => InstallConfig(host) is not null;
 
     /// <summary>
-    /// The service's data root: the layout's. The caller's APDLC_DATA belongs to the user's
+    /// The service's data root: the layout's. The caller's TERROIR_DATA belongs to the user's
     /// environment, not the service's, so it is ignored and named in <c>Note</c> when it differs.
-    /// Only with APDLC_SERVICE_CONFIG (tests and CI, where the service is started with the same
-    /// variables) does APDLC_DATA stand for the service's data root.
+    /// Only with TERROIR_SERVICE_CONFIG (tests and CI, where the service is started with the same
+    /// variables) does TERROIR_DATA stand for the service's data root.
     /// </summary>
     public static (string Root, string? Note) ServiceDataRoot(IHostEnvironment host)
     {
@@ -177,7 +177,7 @@ public sealed class ServiceClient : IDisposable
         var root = InstallLayout.ServicePaths(host)?.DataRoot
             ?? throw new InvalidOperationException("ProgramData is not set; the service's data root cannot be told");
         var differs = data is not null && !string.Equals(data.TrimEnd('\\', '/'), root, host.Os == HostOs.Windows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
-        return (root, differs ? $"APDLC_DATA ({data}) is ignored: on a service install the data root is the service's, {root}" : null);
+        return (root, differs ? $"TERROIR_DATA ({data}) is ignored: on a service install the data root is the service's, {root}" : null);
     }
 
     internal static InstallLayout? Layout(IHostEnvironment host)
@@ -255,11 +255,11 @@ public sealed class ServiceClient : IDisposable
         answer.Status is >= 200 and < 300
             ? answer.Body
             : throw new ServiceUnavailableException(
-                $"the apdlc service on {Where} answered HTTP {answer.Status.ToString(CultureInfo.InvariantCulture)} to {path}: {Short(answer.Body)}", answered: true);
+                $"the terroir service on {Where} answered HTTP {answer.Status.ToString(CultureInfo.InvariantCulture)} to {path}: {Short(answer.Body)}", answered: true);
 
     private string Unreachable(string reason) =>
-        $"the apdlc service does not answer on {Where} ({reason})" +
-        (SocketPath is not null && ServiceInstall ? "; a service install uses its socket only, never TCP: start the service, or run apdlc doctor" : "");
+        $"the terroir service does not answer on {Where} ({reason})" +
+        (SocketPath is not null && ServiceInstall ? "; a service install uses its socket only, never TCP: start the service, or run terroir doctor" : "");
 
     private static string Reason(Exception e)
     {
@@ -286,8 +286,8 @@ public sealed class ServiceClient : IDisposable
         return printable.Length <= max ? printable : printable[..max] + "...";
     }
 
-    // APDLC_LISTEN is set only where the service itself runs (the container sets it): there the
-    // service listens on its port, while APDLC_PORT is the host side compose publishes.
+    // TERROIR_LISTEN is set only where the service itself runs (the container sets it): there the
+    // service listens on its port, while TERROIR_PORT is the host side compose publishes.
     private static int PortOf(IHostEnvironment host)
     {
         if (Value(host, Service.ListenVariable) is { } listen
@@ -304,7 +304,7 @@ public sealed class ServiceClient : IDisposable
 
         return int.TryParse(port, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number is >= 1 and <= 65535
             ? number
-            : throw new ArgumentException($"APDLC_PORT must be a port number between 1 and 65535, not '{port}'");
+            : throw new ArgumentException($"TERROIR_PORT must be a port number between 1 and 65535, not '{port}'");
     }
 
     private static string? Value(IHostEnvironment host, string name) =>

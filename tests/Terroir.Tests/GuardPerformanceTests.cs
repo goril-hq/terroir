@@ -291,7 +291,7 @@ public class GuardPerformanceTests
     [Fact]
     public void Many_product_names_after_iex_are_read_well_under_the_regex_timeout()
     {
-        var command = "iex " + string.Concat(Enumerable.Repeat("a/apdlc x ", 100 * 1024 / 10));
+        var command = "iex " + string.Concat(Enumerable.Repeat("a/apdlc x a/terroir x ", 100 * 1024 / 22));
         var dispatcher = new Dispatcher([new SelfProtectionRule()], new NullAuditSink()) { Budget = VerdictBudget };
         dispatcher.Evaluate(Context("cd src && cp a b"));
         var median = Timing.Median(() => Context(command), context => Assert.Equal(Decision.None, dispatcher.Evaluate(context).Decision));
@@ -482,7 +482,7 @@ public class GuardPerformanceTests
     [Fact]
     public void A_replace_all_edit_of_a_large_git_configuration_is_judged_well_under_a_second()
     {
-        using var fixture = new HostFixture("apdlc-perf-");
+        using var fixture = new HostFixture("terroir-perf-");
         var sections = string.Concat(Enumerable.Range(0, 30000).Select(i => $"[s{i}]\n\tk = v\n"));
         var config = fixture.Write(".git/config", sections + "[alias]\n\tst = status\n");
         var json = "{\"session_id\":\"perf\",\"tool_name\":\"Edit\",\"cwd\":\"" + JsonEncodedText.Encode(fixture.HostRoot) +

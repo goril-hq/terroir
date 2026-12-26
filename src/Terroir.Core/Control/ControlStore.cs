@@ -23,16 +23,16 @@ public sealed record ControlState(
     public static ControlState Empty { get; } = new(null, new Dictionary<string, ControlEntry>(), new Dictionary<string, IReadOnlyDictionary<string, ControlEntry>>());
 
     /// <summary>The kill entry of a state that could not be read: it acts as the switch on, never as nothing switched off.</summary>
-    public static ControlEntry Unreadable { get; } = new("apdlc", DateTimeOffset.MinValue,
-        "the control state could not be read: changes are stopped until it can be read. Run apdlc kill to rewrite it.");
+    public static ControlEntry Unreadable { get; } = new("terroir", DateTimeOffset.MinValue,
+        "the control state could not be read: changes are stopped until it can be read. Run terroir kill to rewrite it.");
 
     /// <summary>The state file is gone though it existed (or a kill marker or the log shows it did).</summary>
-    public static ControlEntry UnreadableMissing { get; } = new("apdlc", DateTimeOffset.MinValue,
-        "the control state file is missing though changes were made: changes are stopped until it is written again. Run apdlc kill or apdlc resume to write it.");
+    public static ControlEntry UnreadableMissing { get; } = new("terroir", DateTimeOffset.MinValue,
+        "the control state file is missing though changes were made: changes are stopped until it is written again. Run terroir kill or terroir resume to write it.");
 
     /// <summary>A folder sits where the state file should be.</summary>
-    public static ControlEntry UnreadableFolder { get; } = new("apdlc", DateTimeOffset.MinValue,
-        "a folder sits where the control state file should be: changes are stopped until the user removes it. Then run apdlc kill or apdlc resume.");
+    public static ControlEntry UnreadableFolder { get; } = new("terroir", DateTimeOffset.MinValue,
+        "a folder sits where the control state file should be: changes are stopped until the user removes it. Then run terroir kill or terroir resume.");
 
     /// <summary>The kill entry that applies to a Project (global first), or null.</summary>
     public ControlEntry? KillFor(string? projectId) =>
@@ -523,7 +523,7 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
         }
         catch (JsonException e)
         {
-            throw new ControlStateException($"the control state is corrupt, {action} stopped: run apdlc kill to rewrite it, then {action}.", e);
+            throw new ControlStateException($"the control state is corrupt, {action} stopped: run terroir kill to rewrite it, then {action}.", e);
         }
 
         // Kill markers are folded into the state written and then removed: only the ones read here.
@@ -551,7 +551,7 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
         beforeReplace?.Invoke();
         if (!Replace(next, () => ReadRaw(StatePath) == text && Markers().SequenceEqual(markers), ReplaceWaitLift))
         {
-            throw new ControlStateException($"the control state changed while {action} was prepared, {action} stopped: look at apdlc control and run it again.");
+            throw new ControlStateException($"the control state changed while {action} was prepared, {action} stopped: look at terroir control and run it again.");
         }
 
         Volatile.Write(ref _seen, true);

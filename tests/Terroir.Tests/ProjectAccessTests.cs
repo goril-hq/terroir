@@ -95,7 +95,7 @@ public sealed class ProjectAccessTests : IAsyncLifetime
         // A folder outside every registered root is not answered to a local caller (tier 1).
         var refused = await Assert.ThrowsAsync<HttpRequestException>(() => GetAccess(Path.Combine(_dir.Path, "absent")));
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
-        Assert.Contains("apdlc door access.check", refused.Message);
+        Assert.Contains("terroir door access.check", refused.Message);
 
         // Without a path, the registered Projects by position, no path.
         Assert.Equal("[{\"kind\":\"project\",\"position\":0,\"canList\":true}]", await GetAccess(null));
@@ -122,8 +122,8 @@ public sealed class ProjectAccessTests : IAsyncLifetime
         var read = await Post("enforce", Payload("Bash", Sub, "{\"command\":\"git status\"}"));
 
         Assert.Contains("\"permissionDecision\":\"deny\"", change);
-        Assert.Contains("whose configuration apdlc cannot find (.agentic/project.json)", change);
-        Assert.DoesNotContain("apdlc cannot read this Project", change);
+        Assert.Contains("whose configuration terroir cannot find (.agentic/project.json)", change);
+        Assert.DoesNotContain("terroir cannot read this Project", change);
         Assert.Equal("{}", read);
     }
 
@@ -148,7 +148,7 @@ public sealed class ProjectAccessTests : IAsyncLifetime
         var body = await Post("enforce", Payload("Bash", Sub, Touch));
 
         Assert.Contains("\"permissionDecision\":\"deny\"", body);
-        Assert.Contains("apdlc cannot read this Project, so no Project rule can judge this call", body);
+        Assert.Contains("terroir cannot read this Project, so no Project rule can judge this call", body);
     }
 
     [Fact]
@@ -158,10 +158,10 @@ public sealed class ProjectAccessTests : IAsyncLifetime
         var reason = JsonDocument.Parse(body).RootElement.GetProperty("hookSpecificOutput").GetProperty("permissionDecisionReason").GetString()!;
 
         // A hook answer reaches the session and its transcript: the hint names the command with a
-        // placeholder, never the registered root (apdlc doctor names it to the user).
+        // placeholder, never the registered root (terroir doctor names it to the user).
         Assert.DoesNotContain(Project, reason);
-        Assert.Contains("apdlc service script grant \"<the Project's root>\" and run it elevated", reason);
-        Assert.Contains("apdlc doctor names the Project", reason);
+        Assert.Contains("terroir service script grant \"<the Project's root>\" and run it elevated", reason);
+        Assert.Contains("terroir doctor names the Project", reason);
         var output = new StringWriter();
         var error = new StringWriter();
         var os = OperatingSystem.IsWindows() ? HostOs.Windows : HostOs.Linux;
@@ -207,7 +207,7 @@ public sealed class ProjectAccessTests : IAsyncLifetime
         var body = await Post("enforce", Payload("Bash", Sub, Touch));
 
         Assert.Contains("\"permissionDecision\":\"deny\"", body);
-        Assert.Contains("apdlc cannot read this Project, so no Project rule can judge this call", body);
+        Assert.Contains("terroir cannot read this Project, so no Project rule can judge this call", body);
     }
 
     // The rule alone, on host paths as text: a resolver that maps every host path to one local

@@ -2371,7 +2371,7 @@ public sealed partial class RemoteWriteAnalyzer(Func<string, string?> resolve)
     private const string AssignmentsOnly = @"^(?:[A-Za-z_]\w*=(?:""(?:[^""\\]|\\.)*""|'[^']*'|[^\s'""]*)\s*)+$";
 
     // The same, each value being one substitution (as ShellParser names it) and nothing else.
-    private const string SubstitutionsOnly = @"^(?:[A-Za-z_]\w*=""?\$__apdlc_sub\d+__""?\s*)+$";
+    private const string SubstitutionsOnly = @"^(?:[A-Za-z_]\w*=""?\$__terroir_sub\d+__""?\s*)+$";
 
     /// <summary>
     /// For a POSIX shell command: the shell scripts it runs (by path, through <c>sh</c>, <c>bash</c>,
@@ -2625,7 +2625,7 @@ public sealed partial class RemoteWriteAnalyzer(Func<string, string?> resolve)
             var fromOutput = formText != stage && Ps.CMatch(form, SubstitutionsOnly)
                 ? Ps.RxMatches(form, @"(?<![\w$])([A-Za-z_]\w*)=").Select(a => a.Groups[1].Value).ToHashSet(StringComparer.Ordinal)
                 : null;
-            if (formText != stage && form.Contains("__apdlc_sub", StringComparison.Ordinal) &&
+            if (formText != stage && form.Contains("__terroir_sub", StringComparison.Ordinal) &&
                 Ps.CMatch(form, AssignmentsOnly) && !Ps.CMatch(form, SubstitutionsOnly))
             {
                 foreach (Match a in Ps.RxMatches(form, @"(?<![\w$])([A-Za-z_]\w*)="))
@@ -2688,12 +2688,12 @@ public sealed partial class RemoteWriteAnalyzer(Func<string, string?> resolve)
             }
 
             // The stage as written: the stage text has its substitutions removed, this form keeps
-            // each as $__apdlc_subN__, so the raw-word checks below see them. A program word that
+            // each as $__terroir_subN__, so the raw-word checks below see them. A program word that
             // holds one (g$(printf it) push) is built at run time.
             var written = formText;
             // A subshell opening on an assignment ((f=$(grep -l x .); echo $f)) assigns: no program word.
             if (written != stage && Unwrapped(StageRunWords(Unkeyworded(written, bash: true))).Words is [var first, ..] &&
-                first.Contains("__apdlc_sub", StringComparison.Ordinal) && !Ps.CMatch(first, @"^\(+[A-Za-z_]\w*="))
+                first.Contains("__terroir_sub", StringComparison.Ordinal) && !Ps.CMatch(first, @"^\(+[A-Za-z_]\w*="))
             {
                 return (scripts, resolved, "a program whose name is built at run time: it cannot be read before it runs.");
             }
@@ -2974,7 +2974,7 @@ public sealed partial class RemoteWriteAnalyzer(Func<string, string?> resolve)
     /// (<see cref="PsIndirection.AutonomyPrograms"/>) that hold a word known only when they run or
     /// that xargs feeds (task 4c), each as its words: the program name, then each argument with the
     /// value the command sets it to, a word the guard cannot read kept as written (it holds a $: a
-    /// variable, or $__apdlc_subN__ for a command substitution), and what xargs adds as $xargs (at the
+    /// variable, or $__terroir_subN__ for a command substitution), and what xargs adds as $xargs (at the
     /// end, or in place of its replace word). Its program word may be a variable too.
     /// </summary>
     public List<IReadOnlyList<string>> ProgramCallWords { get; } = [];
@@ -3120,14 +3120,14 @@ public sealed partial class RemoteWriteAnalyzer(Func<string, string?> resolve)
         // A file's text read by cat (kubectl -n $(cat ns.txt) get pods): one word the guard cannot
         // read but no verb it can see built (task 4f; a crafted file is a known gap), as an
         // environment value is.
-        if (raw is not null && Ps.CMatches(raw, @"^\$__apdlc_sub(\d+)__$") is { Success: true } sub &&
+        if (raw is not null && Ps.CMatches(raw, @"^\$__terroir_sub(\d+)__$") is { Success: true } sub &&
             int.TryParse(sub.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture, out var index) &&
             _substitutions is { } subs && index < subs.Count && Ps.CMatch(subs[index], @"^\s*cat\s+[^\s$`'""|;&<>()\\]+\s*$"))
         {
             return [word];
         }
 
-        if (text.Contains("$(", StringComparison.Ordinal) || text.Contains('`') || word.Contains("__apdlc_sub", StringComparison.Ordinal))
+        if (text.Contains("$(", StringComparison.Ordinal) || text.Contains('`') || word.Contains("__terroir_sub", StringComparison.Ordinal))
         {
             return [UnreadWord];
         }
@@ -3145,7 +3145,7 @@ public sealed partial class RemoteWriteAnalyzer(Func<string, string?> resolve)
 
     private HashSet<string>? _mentioned;
 
-    // The texts of the command's substitutions, by the index their placeholder ($__apdlc_subN__) names.
+    // The texts of the command's substitutions, by the index their placeholder ($__terroir_subN__) names.
     private List<string>? _substitutions;
 
     // The whole command an eval or sh -c text belongs to: a name it assigns outside that text is assigned.
@@ -3498,7 +3498,7 @@ public sealed partial class RemoteWriteAnalyzer(Func<string, string?> resolve)
             return false;
         }
 
-        var m = Ps.CMatches(text[0], @"^(""?)\$__apdlc_sub(\d+)__\1$");
+        var m = Ps.CMatches(text[0], @"^(""?)\$__terroir_sub(\d+)__\1$");
         return m.Success && int.TryParse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture, out var index) &&
             index < subs.Count && Ps.CMatch(subs[index], @"^\s*ssh-agent(?:\s+-s)?\s*$");
     }
@@ -3772,7 +3772,7 @@ public sealed partial class RemoteWriteAnalyzer(Func<string, string?> resolve)
         var changesFolder = Ps.Rx(CdWord, true).IsMatch(command);
         var vars = new Dictionary<string, string>(bash ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
         // A command that names the substitution variables itself could pass one off: none is put in.
-        if (!command.Contains("__apdlc_sub", StringComparison.OrdinalIgnoreCase))
+        if (!command.Contains("__terroir_sub", StringComparison.OrdinalIgnoreCase))
         {
             for (var i = 0; i < subs.Count; i++)
             {

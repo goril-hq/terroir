@@ -97,7 +97,7 @@ public sealed class CommitMessageRule : IRule
         {
             return new RuleVerdict(Id, Decision.Deny,
                 "This commit reads its message from a file on a network or device path (UNC, WebDAV, \\\\?\\, \\\\.\\). " +
-                "apdlc never opens one, so it cannot check the message. Write the message to a local file, or pass it with -m.");
+                "terroir never opens one, so it cannot check the message. Write the message to a local file, or pass it with -m.");
         }
 
         var requireCard = context.Options.RequireCardReference ||
@@ -297,7 +297,7 @@ public sealed class EmDashRule : IRule
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout.Value);
 
     // What a search group stands as once judged: a variable no command sets.
-    private const string SearchedMarker = "$__apdlc_searched__";
+    private const string SearchedMarker = "$__terroir_searched__";
 
     private static bool OnlySearched(string command, bool bash)
     {
@@ -392,7 +392,7 @@ public sealed class EmDashRule : IRule
 /// A watched secret found in a tool's input or output is reported at once, as the first Project's
 /// client AI policy requires (ported from its leak detector). Exact values only: raw, base64 of
 /// ":" + value (the Basic credential), base64 of the value (UTF-8, as the store hashes them), with
-/// JSON-escaped slashes too. The secrets are the ones registered with apdlc secret set, read from
+/// JSON-escaped slashes too. The secrets are the ones registered with terroir secret set, read from
 /// the store in the data root (audit CTRL-01): the rule sees names, never a value. Two views are
 /// scanned: the raw payload (JSON, as sent) and its decoded strings, where a value holding a quote,
 /// a backslash or a tab, or written with \u escapes, appears as it was.
@@ -427,7 +427,7 @@ public sealed class SecretLeakRule : IRule
             // The tool has already run: this only tells the session the detector is blind. No path,
             // no message of the exception (it names the store's path).
             return new RuleVerdict(Id, Decision.Deny,
-                "the leak detector cannot read its secret store, so this call was not checked for a leak. The call itself ran: keep working, and tell the user once that the detector is blind until they run apdlc doctor.");
+                "the leak detector cannot read its secret store, so this call was not checked for a leak. The call itself ran: keep working, and tell the user once that the detector is blind until they run terroir doctor.");
         }
 
         return names.Count == 0

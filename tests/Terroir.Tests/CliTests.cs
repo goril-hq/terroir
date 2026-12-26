@@ -22,7 +22,7 @@ public class CliTests
         var (code, output, _) = Run("version");
 
         Assert.Equal(Program.Ok, code);
-        Assert.StartsWith($"apdlc {Terroir.Core.ProductInfo.Version}", output);
+        Assert.StartsWith($"terroir {Terroir.Core.ProductInfo.Version}", output);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public class CliTests
     {
         var (_, output, _) = Run();
 
-        Assert.Contains($"apdlc {command}", output);
+        Assert.Contains($"terroir {command}", output);
     }
 
     [Fact]
@@ -175,13 +175,13 @@ public class CliTests
         // Nothing answers on this port: doctor also says the hooks will fail closed (exit 1).
         var host = new FakeHost(HostOs.Linux, "/home/someone", new()
         {
-            ["APDLC_DATA"] = "/nonexistent/apdlc-data",
-            ["APDLC_PORT"] = ServiceTestKit.FreePort().ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["TERROIR_DATA"] = "/nonexistent/terroir-data",
+            ["TERROIR_PORT"] = ServiceTestKit.FreePort().ToString(System.Globalization.CultureInfo.InvariantCulture),
         });
 
         var (_, output, _) = Run(host, "doctor");
 
-        Assert.Contains("data root  /nonexistent/apdlc-data (not created yet)", output);
+        Assert.Contains("data root  /nonexistent/terroir-data (not created yet)", output);
     }
 
     private const string NoRegistryNote = "note: no Project registry here, the Project id was not checked";
@@ -190,7 +190,7 @@ public class CliTests
     public void A_revoke_of_a_mistyped_pack_is_refused_and_changes_nothing()
     {
         using var data = new TempDir();
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_DATA"] = data.Path });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["TERROIR_DATA"] = data.Path });
 
         var (code, output, error) = Run(host, "revoke", "githb", "--project", "example");
 
@@ -204,7 +204,7 @@ public class CliTests
     public void A_restore_of_dotnet_is_refused()
     {
         using var data = new TempDir();
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_DATA"] = data.Path });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["TERROIR_DATA"] = data.Path });
 
         var (code, _, error) = Run(host, "restore", "dotnet", "--project", "example");
 
@@ -216,7 +216,7 @@ public class CliTests
     public void Without_a_Project_registry_the_id_is_not_checked_and_the_command_says_so()
     {
         using var data = new TempDir();
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_DATA"] = data.Path });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["TERROIR_DATA"] = data.Path });
 
         var (code, output, error) = Run(host, "revoke", "GitHub", "--project", "example");
 
@@ -232,7 +232,7 @@ public class CliTests
     public void A_kill_of_everything_needs_no_registry_and_prints_no_note()
     {
         using var data = new TempDir();
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_DATA"] = data.Path });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["TERROIR_DATA"] = data.Path });
 
         var (code, output, _) = Run(host, "kill");
 

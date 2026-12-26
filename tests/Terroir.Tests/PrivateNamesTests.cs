@@ -40,7 +40,7 @@ public class PrivateNamesTests
         dir.Write("docs/b.md", "nothing\n");
         dir.Write("src/bin/Debug/c.txt", "Contoso in a build folder\n");
         File.WriteAllBytes(Path.Combine(dir.Path, "image.bin"), [0x43, 0x6F, 0x00, 0x6E, 0x74, 0x6F, 0x73, 0x6F]);
-        dir.Write(".env", "APDLC_PROJECTS_HOST=D:\\contoso\n");   // local-only, git-ignored
+        dir.Write(".env", "TERROIR_PROJECTS_HOST=D:\\contoso\n");   // local-only, git-ignored
 
         var findings = PrivateNameScanner.Scan(dir.Path, ["Contoso"]);
 

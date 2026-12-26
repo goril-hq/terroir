@@ -14,7 +14,7 @@ namespace Terroir.Tests;
 /// </summary>
 public sealed class GuardPathsTests : IDisposable
 {
-    private readonly HostFixture _fixture = new("apdlc-links-");
+    private readonly HostFixture _fixture = new("terroir-links-");
     private readonly List<string> _links = [];
 
     public void Dispose()
@@ -481,8 +481,10 @@ public sealed class GuardPathsTests : IDisposable
     {
         var data = Folder("apdlc/data");
         DirLink("x", data);
+        DirLink("y", Folder(".local/share/terroir/data"));
 
         Assert.Equal(Decision.Deny, Write("x/audit.jsonl"));
+        Assert.Equal(Decision.Deny, Write("y/audit.jsonl"));
     }
 
     [Fact]
@@ -640,7 +642,7 @@ public sealed class SymlinkFactAttribute : FactAttribute
 {
     public SymlinkFactAttribute()
     {
-        var dir = Directory.CreateTempSubdirectory("apdlc-symlink-probe-").FullName;
+        var dir = Directory.CreateTempSubdirectory("terroir-symlink-probe-").FullName;
         try
         {
             File.CreateSymbolicLink(Path.Combine(dir, "probe"), Path.Combine(dir, "target"));
@@ -674,7 +676,7 @@ public sealed class ShortNameFactAttribute : FactAttribute
             return;
         }
 
-        var dir = Directory.CreateTempSubdirectory("apdlc-shortname-probe-").FullName;
+        var dir = Directory.CreateTempSubdirectory("terroir-shortname-probe-").FullName;
         try
         {
             Directory.CreateDirectory(Path.Combine(dir, "longfoldername"));

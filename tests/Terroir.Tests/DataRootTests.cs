@@ -9,7 +9,7 @@ public class DataRootTests
     {
         var host = new FakeHost(HostOs.Windows, @"C:\Users\someone", new() { ["LOCALAPPDATA"] = @"C:\Users\someone\AppData\Local" });
 
-        Assert.Equal(@"C:\Users\someone\AppData\Local\apdlc\data", DataRoot.Resolve(host));
+        Assert.Equal(@"C:\Users\someone\AppData\Local\terroir\data", DataRoot.Resolve(host));
     }
 
     [Fact]
@@ -26,7 +26,7 @@ public class DataRootTests
     {
         var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["XDG_DATA_HOME"] = "/srv/xdg/" });
 
-        Assert.Equal("/srv/xdg/apdlc/data", DataRoot.Resolve(host));
+        Assert.Equal("/srv/xdg/terroir/data", DataRoot.Resolve(host));
     }
 
     [Fact]
@@ -34,7 +34,7 @@ public class DataRootTests
     {
         var host = new FakeHost(HostOs.Linux, "/home/someone");
 
-        Assert.Equal("/home/someone/.local/share/apdlc/data", DataRoot.Resolve(host));
+        Assert.Equal("/home/someone/.local/share/terroir/data", DataRoot.Resolve(host));
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public class DataRootTests
     {
         var host = new FakeHost(HostOs.MacOS, "/Users/someone");
 
-        Assert.Equal("/Users/someone/Library/Application Support/apdlc/data", DataRoot.Resolve(host));
+        Assert.Equal("/Users/someone/Library/Application Support/terroir/data", DataRoot.Resolve(host));
     }
 
     [Theory]

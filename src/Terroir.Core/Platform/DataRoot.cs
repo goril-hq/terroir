@@ -3,11 +3,11 @@ namespace Terroir.Core.Platform;
 /// <summary>
 /// Where the system keeps its data (ADR 0004, 0008): outside every repository and every
 /// <c>.agentic/</c> folder, never touched by a reinstall. Inside the container it is the
-/// bind-mounted <c>/data</c>, passed through <c>APDLC_DATA</c>.
+/// bind-mounted <c>/data</c>, passed through <c>TERROIR_DATA</c>.
 /// </summary>
 public static class DataRoot
 {
-    public const string OverrideVariable = "APDLC_DATA";
+    public const string OverrideVariable = "TERROIR_DATA";
 
     public static string Resolve(IHostEnvironment host)
     {
@@ -19,9 +19,9 @@ public static class DataRoot
 
         return host.Os switch
         {
-            HostOs.Windows => Join(host.Os, Require(host, "LOCALAPPDATA"), "apdlc", "data"),
-            HostOs.MacOS => Join(host.Os, host.HomeDirectory, "Library", "Application Support", "apdlc", "data"),
-            _ => Join(host.Os, XdgDataHome(host), "apdlc", "data"),
+            HostOs.Windows => Join(host.Os, Require(host, "LOCALAPPDATA"), "terroir", "data"),
+            HostOs.MacOS => Join(host.Os, host.HomeDirectory, "Library", "Application Support", "terroir", "data"),
+            _ => Join(host.Os, XdgDataHome(host), "terroir", "data"),
         };
     }
 

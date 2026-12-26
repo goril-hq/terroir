@@ -6,7 +6,7 @@ using Terroir.Core.Platform;
 namespace Terroir.Cli;
 
 /// <summary>
-/// The scripts <c>apdlc service script &lt;action&gt;</c> prints (design of the native service
+/// The scripts <c>terroir service script &lt;action&gt;</c> prints (design of the native service
 /// install, section 5): PowerShell on Windows, POSIX shell on Linux and macOS. The user saves one,
 /// reads it and runs it elevated; a session only prints it. Each OS has one template (an embedded
 /// resource, so it is versioned with the binary) made of sections opened by a line

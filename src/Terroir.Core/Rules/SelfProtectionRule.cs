@@ -269,12 +269,12 @@ public sealed class SelfProtectionRule : IRule
         }
         if (Holds(DockerWords, DockerLifecycle) && service)
         {
-            return Ask("a Docker command that stops, replaces or enters the apdlc service");
+            return Ask("a Docker command that stops, replaces or enters the terroir service");
         }
 
         if (Holds(EngineStopWords, EngineStop))
         {
-            return Ask("a command that stops Docker or its VM, and the apdlc service with it");
+            return Ask("a command that stops Docker or its VM, and the terroir service with it");
         }
 
         if (Holds(HookSwitchWords, HookSwitch))
@@ -381,12 +381,12 @@ public sealed class SelfProtectionRule : IRule
         bool InDataRoot(string? p) => Ps.Match(p, DataRoot) || Ps.Match(p, ServiceDataRoot);
         if (seen.Concat(configSeen).Any(t => InDataRoot(t)) || (touched.Count > 0 && InDataRoot(payload.Cwd)))
         {
-            return Deny("a command that writes in the apdlc data root");
+            return Deny("a command that writes in the terroir data root");
         }
 
         if (seen.Any(t => Ps.Match(t, ServiceInstall)) || (touched.Count > 0 && Ps.Match(payload.Cwd, ServiceInstall)))
         {
-            return Ask("a command that writes the apdlc service's binary, configuration or socket");
+            return Ask("a command that writes the terroir service's binary, configuration or socket");
         }
 
         if (seen.Any(t => Ps.Match(t, PluginHooks)))
@@ -399,13 +399,13 @@ public sealed class SelfProtectionRule : IRule
         if (Names(lower, "sc", "service", "systemctl", "launchctl", "net", "spsv", ".stop(", ".pause(") && Ps.Match(command, ServiceWords) &&
             Commands(command, ServiceManagement))
         {
-            return Ask("a command that stops, removes or reconfigures the apdlc service");
+            return Ask("a command that stops, removes or reconfigures the terroir service");
         }
 
         var namesTerroir = Names(lower, "apdlc", "terroir");
         if (namesTerroir && Commands(command, ScriptRun))
         {
-            return Ask("a command that runs an apdlc service script straight from its output");
+            return Ask("a command that runs a terroir service script straight from its output");
         }
 
         if (namesTerroir && Commands(command, Loosening))
@@ -500,7 +500,7 @@ public sealed class SelfProtectionRule : IRule
         var payload = context.Payload;
         return Ps.Match(full, DataRoot) || Ps.Match(full, ServiceDataRoot) ? Deny(full)
             : Ps.Match(full, Settings) || Ps.Match(full, Agentic) || IsServiceEnv(context, full) ? Ask($"{tool} of {full}")
-            : Ps.Match(full, ServiceInstall) ? Ask($"{tool} of {full}, in the apdlc service install")
+            : Ps.Match(full, ServiceInstall) ? Ask($"{tool} of {full}, in the terroir service install")
             : Ps.Match(full, PluginHooks) ? Ask($"{tool} of {full}, the plugin's hook script")
             : Ps.Match(full, GitHooks) ? Ask($"{tool} of a git hook, {full}: it runs on a later commit or checkout")
             : IsGuardFile(full) ? Ask($"{tool} of {full}, a file that runs programs or decides what runs beside the guard (hooks, agents, skills, commands, launch, MCP servers, plugin manifests)")
@@ -538,8 +538,8 @@ public sealed class SelfProtectionRule : IRule
     private static bool Names(string lower, params string[] words) => words.Any(w => lower.Contains(w, StringComparison.Ordinal));
 
     private RuleVerdict Deny(string what) => new(Id, Decision.Deny,
-        $"{what}: the apdlc data root holds the audit, the kill switch and the claims, and only the service writes there. " +
-        "No session changes it; the user uses apdlc commands in their own terminal.");
+        $"{what}: the terroir data root holds the audit, the kill switch and the claims, and only the service writes there. " +
+        "No session changes it; the user uses terroir commands in their own terminal.");
 
     private RuleVerdict Ask(string what) => new(Id, Decision.Ask,
         $"{what}. This changes what the guard decides or whether it runs. Only the user approves it, here, in this prompt.");

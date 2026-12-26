@@ -212,7 +212,7 @@ public sealed class Dispatcher(IReadOnlyList<IRule> rules, IAuditSink audit)
             if (mode == DispatchMode.Enforce && context.Payload.HookEvent == "PreToolUse" && CanChange(context))
             {
                 result = new DispatchResult(Decision.Deny,
-                    [.. result.Verdicts, new RuleVerdict("core.audit", Decision.Deny, $"the audit could not record this call ({e.GetType().Name}); a call that can change something is not run unaudited. Try again; if it persists, the user runs apdlc doctor.")]);
+                    [.. result.Verdicts, new RuleVerdict("core.audit", Decision.Deny, $"the audit could not record this call ({e.GetType().Name}); a call that can change something is not run unaudited. Try again; if it persists, the user runs terroir doctor.")]);
                 return HookOutput(context.Payload.HookEvent, result);
             }
         }
@@ -343,7 +343,7 @@ public sealed class JsonLinesAuditSink(string directory) : IAuditSink
         var bytes = new UTF8Encoding(false).GetBytes(line);
         lock (Gate)
         {
-            // Readers (GET /audit, apdlc compare) open the file at the same time: share it both ways.
+            // Readers (GET /audit, terroir compare) open the file at the same time: share it both ways.
             using var file = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
             file.Write(bytes);
         }

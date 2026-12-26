@@ -7,9 +7,9 @@ using Terroir.Core.Platform;
 namespace Terroir.Tests;
 
 /// <summary>
-/// <c>apdlc serve --service</c>: the installed service takes its socket, data root and settings from
-/// the per-OS layout and service.json (a set variable winning), and a hand-run <c>apdlc serve</c>
-/// binds APDLC_PORT when APDLC_LISTEN is not set. The service manager itself cannot be driven from
+/// <c>terroir serve --service</c>: the installed service takes its socket, data root and settings from
+/// the per-OS layout and service.json (a set variable winning), and a hand-run <c>terroir serve</c>
+/// binds TERROIR_PORT when TERROIR_LISTEN is not set. The service manager itself cannot be driven from
 /// a test; its wiring is checked by building the service the way <c>--service</c> does.
 /// </summary>
 public sealed class ServeServiceTests : IAsyncLifetime
@@ -54,9 +54,9 @@ public sealed class ServeServiceTests : IAsyncLifetime
     {
         var (listen, dataRoot, settings) = Program.ServiceStartup(LinuxWithConfig("""{ "port": 30001, "mode": "enforce" }"""));
 
-        Assert.Equal("/run/apdlc/apdlc.sock", listen.SocketPath);
+        Assert.Equal("/run/terroir/terroir.sock", listen.SocketPath);
         Assert.Null(listen.TcpUrl);
-        Assert.Equal("/var/lib/apdlc", dataRoot);
+        Assert.Equal("/var/lib/terroir", dataRoot);
         Assert.Equal("enforce", settings.Mode);
         Assert.Equal(30001, settings.Port);
     }
@@ -64,17 +64,17 @@ public sealed class ServeServiceTests : IAsyncLifetime
     [Fact]
     public void Socket_in_the_file_wins_over_the_layout()
     {
-        var (listen, _, _) = Program.ServiceStartup(LinuxWithConfig("""{ "socket": "/srv/apdlc/apdlc.sock" }"""));
+        var (listen, _, _) = Program.ServiceStartup(LinuxWithConfig("""{ "socket": "/srv/terroir/terroir.sock" }"""));
 
-        Assert.Equal("/srv/apdlc/apdlc.sock", listen.SocketPath);
+        Assert.Equal("/srv/terroir/terroir.sock", listen.SocketPath);
     }
 
     [Fact]
     public void Variables_win_over_the_file()
     {
         var host = LinuxWithConfig(
-            """{ "mode": "shadow", "packs": ["github"], "socket": "/srv/apdlc/apdlc.sock" }""",
-            new() { ["APDLC_MODE"] = "enforce", ["APDLC_SOCKET"] = "/tmp/a.sock", [DataRoot.OverrideVariable] = "/srv/data" });
+            """{ "mode": "shadow", "packs": ["github"], "socket": "/srv/terroir/terroir.sock" }""",
+            new() { ["TERROIR_MODE"] = "enforce", ["TERROIR_SOCKET"] = "/tmp/a.sock", [DataRoot.OverrideVariable] = "/srv/data" });
 
         var (listen, dataRoot, settings) = Program.ServiceStartup(host);
 
@@ -92,7 +92,7 @@ public sealed class ServeServiceTests : IAsyncLifetime
 
         var (listen, _, settings) = Program.ServiceStartup(host);
 
-        Assert.EndsWith(@"apdlc\run\apdlc.sock", listen.SocketPath);
+        Assert.EndsWith(@"terroir\run\terroir.sock", listen.SocketPath);
         Assert.Equal("shadow", settings.Mode);
     }
 
@@ -108,9 +108,9 @@ public sealed class ServeServiceTests : IAsyncLifetime
 
         var (listen, dataRoot, _) = Program.ServiceStartup(host);
 
-        Assert.Equal(@"C:\ProgramData\apdlc\run\apdlc.sock", listen.SocketPath);
+        Assert.Equal(@"C:\ProgramData\terroir\run\terroir.sock", listen.SocketPath);
         Assert.Null(listen.TcpUrl);
-        Assert.Equal(@"C:\ProgramData\apdlc\data", dataRoot);
+        Assert.Equal(@"C:\ProgramData\terroir\data", dataRoot);
     }
 
     [Fact]
@@ -138,12 +138,12 @@ public sealed class ServeServiceTests : IAsyncLifetime
     public void A_hand_run_serve_refuses_every_interface_outside_the_container()
     {
         var error = new StringWriter();
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_LISTEN"] = "http://0.0.0.0:27613", [DataRoot.OverrideVariable] = "/nowhere" });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["TERROIR_LISTEN"] = "http://0.0.0.0:27613", [DataRoot.OverrideVariable] = "/nowhere" });
 
         var code = Program.Run(["serve"], new StringWriter(), error, host);
 
         Assert.Equal(Program.Found, code);
-        Assert.Contains("APDLC_LISTEN", error.ToString());
+        Assert.Contains("TERROIR_LISTEN", error.ToString());
         Assert.Single(error.ToString().Trim().Split('\n'));
     }
 
@@ -172,22 +172,22 @@ public sealed class ServeServiceTests : IAsyncLifetime
     [Fact]
     public void The_settings_reach_the_service_as_its_variables()
     {
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_PATH_MAP"] = "kept" });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["TERROIR_PATH_MAP"] = "kept" });
         var settings = ServiceSettings.Default with { Mode = "enforce", Packs = ["github", "tfvc"] };
 
-        var service = Program.ServiceEnvironment(host, settings, "/var/lib/apdlc");
+        var service = Program.ServiceEnvironment(host, settings, "/var/lib/terroir");
 
         Assert.Equal(HostOs.Linux, service.Os);
         Assert.Equal("enforce", service.GetVariable(Service.ModeVariable));
         Assert.Equal("github,tfvc", service.GetVariable(Service.PacksVariable));
-        Assert.Equal("/var/lib/apdlc", service.GetVariable(DataRoot.OverrideVariable));
-        Assert.Equal("kept", service.GetVariable("APDLC_PATH_MAP"));
+        Assert.Equal("/var/lib/terroir", service.GetVariable(DataRoot.OverrideVariable));
+        Assert.Equal("kept", service.GetVariable("TERROIR_PATH_MAP"));
     }
 
     [Fact]
     public async Task The_service_build_answers_on_its_socket_with_the_file_mode()
     {
-        var socket = Path.Combine(_socketDir, "apdlc.sock");
+        var socket = Path.Combine(_socketDir, "terroir.sock");
         Assert.True(Service.SocketPathFits(socket, Service.SocketPathLimit), $"test socket path is {socket.Length} characters");
         var settings = ServiceSettings.Default with { Mode = "enforce", Packs = ["github"] };
         var host = Program.ServiceEnvironment(new FakeHost(HostOs.Linux, "/home/someone"), settings, Path.Combine(_dir.Path, "data"));
@@ -205,7 +205,7 @@ public sealed class ServeServiceTests : IAsyncLifetime
                 return new NetworkStream(s, ownsSocket: true);
             },
         })
-        { BaseAddress = new Uri("http://apdlc") };
+        { BaseAddress = new Uri("http://terroir") };
         var body = await client.GetStringAsync("/health");
 
         Assert.Contains("\"install\":\"service\"", body);
@@ -217,8 +217,8 @@ public sealed class ServeServiceTests : IAsyncLifetime
     [Theory]
     [InlineData(null, null, "http://127.0.0.1:27613")]
     [InlineData(null, "30123", "http://127.0.0.1:30123")]
-    [InlineData("http://0.0.0.0:27613", "30123", "http://0.0.0.0:27613")] // the container: APDLC_LISTEN wins
-    public void A_hand_run_serve_binds_apdlc_port_unless_apdlc_listen_is_set(string? listen, string? port, string expected)
+    [InlineData("http://0.0.0.0:27613", "30123", "http://0.0.0.0:27613")] // the container: TERROIR_LISTEN wins
+    public void A_hand_run_serve_binds_terroir_port_unless_terroir_listen_is_set(string? listen, string? port, string expected)
     {
         var vars = new Dictionary<string, string>();
         if (listen is not null)
@@ -235,17 +235,17 @@ public sealed class ServeServiceTests : IAsyncLifetime
     }
 
     [Fact]
-    public void A_bad_apdlc_port_is_a_clear_error()
+    public void A_bad_terroir_port_is_a_clear_error()
     {
         var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Service.PortVariable] = "seventy" });
 
         var e = Assert.Throws<ArgumentException>(() => Service.ManualListen(host));
 
-        Assert.Contains("APDLC_PORT", e.Message);
+        Assert.Contains("TERROIR_PORT", e.Message);
     }
 
     [Fact]
-    public async Task A_hand_run_serve_answers_on_apdlc_port()
+    public async Task A_hand_run_serve_answers_on_terroir_port()
     {
         int port;
         using (var probe = new TcpListener(System.Net.IPAddress.Loopback, 0))

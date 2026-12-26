@@ -44,7 +44,7 @@ public sealed class ServiceTransportTests : IAsyncLifetime
 
     private string SocketPath()
     {
-        var path = Path.Combine(_socketDir, "apdlc.sock");
+        var path = Path.Combine(_socketDir, "terroir.sock");
         Assert.True(Service.SocketPathFits(path, Service.SocketPathLimit), $"test socket path is {path.Length} characters");
         return path;
     }
@@ -86,7 +86,7 @@ public sealed class ServiceTransportTests : IAsyncLifetime
                 }
             },
         })
-        { BaseAddress = new Uri("http://apdlc") };
+        { BaseAddress = new Uri("http://terroir") };
 
     private static int FreePort()
     {
@@ -134,7 +134,7 @@ public sealed class ServiceTransportTests : IAsyncLifetime
         var body = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("\"product\":\"apdlc\"", body);
+        Assert.Contains("\"product\":\"terroir\"", body);
         Assert.Contains("\"transport\":\"socket\"", body);
         Assert.Contains("\"install\":\"manual\"", body);
     }
@@ -172,7 +172,7 @@ public sealed class ServiceTransportTests : IAsyncLifetime
         await Start(new ServiceListen(path, null));
 
         var e = Assert.Throws<IOException>(() => Service.PrepareSocket(path));
-        Assert.Contains("another apdlc", e.Message);
+        Assert.Contains("another terroir", e.Message);
         Assert.Contains(path, e.Message);
     }
 
@@ -244,7 +244,7 @@ public sealed class ServiceTransportTests : IAsyncLifetime
     [Fact]
     public void A_socket_path_over_the_limit_is_refused()
     {
-        var path = Path.Combine(_socketDir, new string('a', 120), "apdlc.sock");
+        var path = Path.Combine(_socketDir, new string('a', 120), "terroir.sock");
 
         var e = Assert.Throws<IOException>(() => Service.Build(Host(), new ServiceListen(path, null), ServiceInstall.Manual));
         Assert.Contains(Service.SocketPathLimit.ToString(System.Globalization.CultureInfo.InvariantCulture), e.Message);
@@ -274,9 +274,9 @@ public sealed class ServiceTransportTests : IAsyncLifetime
     public void A_socket_path_of_few_characters_but_too_many_bytes_is_refused()
     {
         // Each of these characters is three bytes in UTF-8: well under the limit in characters, over it in bytes.
-        var room = Service.SocketPathLimit - 1 - Path.Combine(_socketDir, "", "apdlc.sock").Length - 1;
+        var room = Service.SocketPathLimit - 1 - Path.Combine(_socketDir, "", "terroir.sock").Length - 1;
         Assert.True(room >= 1, $"the test socket folder leaves no room ({_socketDir.Length} characters)");
-        var path = Path.Combine(_socketDir, new string((char)0x20AC, room), "apdlc.sock");
+        var path = Path.Combine(_socketDir, new string((char)0x20AC, room), "terroir.sock");
         Assert.True(path.Length < Service.SocketPathLimit, $"the path must fit in characters ({path.Length})");
 
         var e = Assert.Throws<IOException>(() => Service.PrepareSocket(path, _ => new SocketProbe(SocketProbeOutcome.Stale, "unused")));
@@ -296,7 +296,7 @@ public sealed class ServiceTransportTests : IAsyncLifetime
         var url = string.Format(System.Globalization.CultureInfo.InvariantCulture, address, FreePort());
 
         var e = Assert.Throws<ArgumentException>(() => Service.Build(Host(), new ServiceListen(null, url), ServiceInstall.Manual));
-        Assert.Contains("APDLC_LISTEN", e.Message);
+        Assert.Contains("TERROIR_LISTEN", e.Message);
         Assert.DoesNotContain('\n', e.Message);
         Assert.DoesNotContain("(Parameter", e.Message);
         Assert.Throws<ArgumentException>(() => Service.Build(Host(), new ServiceListen(null, url), ServiceInstall.Service));
@@ -352,12 +352,12 @@ public sealed class ServiceTransportTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Tcp_accepts_the_published_port_named_by_apdlc_port()
+    public async Task Tcp_accepts_the_published_port_named_by_terroir_port()
     {
-        // The container binds one port inside and compose publishes APDLC_PORT on the host's loopback.
+        // The container binds one port inside and compose publishes TERROIR_PORT on the host's loopback.
         var port = FreePort();
         var published = port == 65535 ? port - 1 : port + 1;
-        var host = Host(new() { ["APDLC_PORT"] = published.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+        var host = Host(new() { ["TERROIR_PORT"] = published.ToString(System.Globalization.CultureInfo.InvariantCulture) });
         await Start(new ServiceListen(null, $"http://127.0.0.1:{port}"), ServiceInstall.Container, host);
 
         Assert.Equal(HttpStatusCode.OK, await Send(port, HttpMethod.Get, "/health", $"127.0.0.1:{published}"));
@@ -367,7 +367,7 @@ public sealed class ServiceTransportTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_taken_port_fails_with_a_message_naming_apdlc_port()
+    public async Task A_taken_port_fails_with_a_message_naming_terroir_port()
     {
         using var squatter = new TcpListener(IPAddress.Loopback, 0);
         squatter.Start();
@@ -378,7 +378,7 @@ public sealed class ServiceTransportTests : IAsyncLifetime
 
         var e = await Assert.ThrowsAsync<IOException>(() => app.StartAsync());
         Assert.Contains(port.ToString(System.Globalization.CultureInfo.InvariantCulture), e.Message);
-        Assert.Contains("APDLC_PORT", e.Message);
+        Assert.Contains("TERROIR_PORT", e.Message);
         _apps.Remove(app);
         await app.DisposeAsync();
     }

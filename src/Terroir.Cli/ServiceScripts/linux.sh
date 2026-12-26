@@ -1,7 +1,7 @@
 #### header
 #!/bin/sh
-# apdlc {{version}}: service script {{action}} for Linux (systemd, POSIX sh).
-# Printed by `apdlc service script {{action}} --os linux`. It holds no value of the machine that
+# terroir {{version}}: service script {{action}} for Linux (systemd, POSIX sh).
+# Printed by `terroir service script {{action}} --os linux`. It holds no value of the machine that
 # printed it: every machine value comes from its options.
 # Save it, read it, then run it as root:
 {{usage}}
@@ -10,27 +10,27 @@ set -eu
 umask 022
 
 # The install layout (design, section 1 and 2a).
-layout_account=apdlc
-layout_clients=apdlc-clients
-layout_binary_dir=/opt/apdlc
-layout_binary=/opt/apdlc/apdlc
-layout_previous=/opt/apdlc/apdlc.previous
-layout_config_dir=/etc/apdlc
-layout_nonce_dir=/etc/apdlc/nonce
-layout_config=/etc/apdlc/service.json
-layout_transcripts_record=/etc/apdlc/transcripts.path
-layout_data=/var/lib/apdlc
-layout_socket=/run/apdlc/apdlc.sock
-layout_unit=/etc/systemd/system/apdlc.service
-layout_link=/usr/local/bin/apdlc
+layout_account=terroir
+layout_clients=terroir-clients
+layout_binary_dir=/opt/terroir
+layout_binary=/opt/terroir/terroir
+layout_previous=/opt/terroir/terroir.previous
+layout_config_dir=/etc/terroir
+layout_nonce_dir=/etc/terroir/nonce
+layout_config=/etc/terroir/service.json
+layout_transcripts_record=/etc/terroir/transcripts.path
+layout_data=/var/lib/terroir
+layout_socket=/run/terroir/terroir.sock
+layout_unit=/etc/systemd/system/terroir.service
+layout_link=/usr/local/bin/terroir
 
 die() {
-  echo "apdlc: $*" >&2
+  echo "terroir: $*" >&2
   exit 1
 }
 
 say() {
-  echo "apdlc: $*"
+  echo "terroir: $*"
 }
 
 require_root() {
@@ -38,7 +38,7 @@ require_root() {
 }
 
 require_installed() {
-  [ -f "$layout_unit" ] && [ -x "$layout_binary" ] || die "apdlc is not installed (run the install script first)"
+  [ -f "$layout_unit" ] && [ -x "$layout_binary" ] || die "terroir is not installed (run the install script first)"
 }
 
 require_file() {
@@ -67,14 +67,14 @@ protect_config() {
 }
 
 binary_version() {
-  "$1" version | sed -n 's/^apdlc //p'
+  "$1" version | sed -n 's/^terroir //p'
 }
 
 # Waits for the service to answer /health on its socket; prints the version it reports.
 wait_health() {
   wh_try=0
   while [ "$wh_try" -lt 30 ]; do
-    if wh_answer=$(curl -sSf --max-time 3 --unix-socket "$layout_socket" http://apdlc/health 2>/dev/null); then
+    if wh_answer=$(curl -sSf --max-time 3 --unix-socket "$layout_socket" http://terroir/health 2>/dev/null); then
       printf '%s\n' "$wh_answer" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'
       return 0
     fi
@@ -88,14 +88,14 @@ wait_health() {
 # several Projects in a row, then upgrading, restarts it more often than the default limit (5 starts
 # in 10 s) allows, and a refused start leaves every hook failing closed.
 clear_start_limit() {
-  systemctl reset-failed apdlc 2>/dev/null || true
+  systemctl reset-failed terroir 2>/dev/null || true
 }
 
 restart_if_running() {
   # The service reads its Projects at start.
   clear_start_limit
-  systemctl try-restart apdlc
-  if systemctl is-active --quiet apdlc; then
+  systemctl try-restart terroir
+  if systemctl is-active --quiet terroir; then
     wait_health >/dev/null || die "no answer from /health on $layout_socket after the restart"
   fi
 }
@@ -132,10 +132,10 @@ ensure_nonce_dir() {
 }
 
 # Succeeds when the running service, as itself, can list folder $1: its own /access check, asked over
-# the nonce door (apdlc door access.check, run elevated like this script). Fails when the service is
+# the nonce door (terroir door access.check, run elevated like this script). Fails when the service is
 # not running or the door does not open, so the caller then grants.
 service_reads() {
-  systemctl is-active --quiet apdlc || return 1
+  systemctl is-active --quiet terroir || return 1
   sr_answer=$("$layout_binary" door access.check --path "$1" 2>/dev/null) || return 1
   # Only an answer about this folder counts: a service older than ?path= answers with its
   # registered Projects instead, and the caller then grants.
@@ -154,12 +154,12 @@ switch_binary() {
   # Every step, the stop and both moves included, is in the guarded chain: whatever fails, the
   # restore below puts back what was moved and starts the service again (a stopped service blocks
   # every hook).
-  if systemctl stop apdlc && mv -f "$layout_binary" "$layout_previous" && sb_moved=1 && mv -f "$sb_incoming" "$layout_binary" && sb_moved=2 && clear_start_limit && systemctl start apdlc && sb_version=$(wait_health) && [ "$sb_version" = "$sb_expected" ]; then
+  if systemctl stop terroir && mv -f "$layout_binary" "$layout_previous" && sb_moved=1 && mv -f "$sb_incoming" "$layout_binary" && sb_moved=2 && clear_start_limit && systemctl start terroir && sb_version=$(wait_health) && [ "$sb_version" = "$sb_expected" ]; then
     say "the service runs $sb_version"
     return 0
   fi
-  echo "apdlc: the switch failed (/health: '${sb_version:-no answer}', expected $sb_expected); putting the previous binary back" >&2
-  systemctl stop apdlc || true
+  echo "terroir: the switch failed (/health: '${sb_version:-no answer}', expected $sb_expected); putting the previous binary back" >&2
+  systemctl stop terroir || true
   if [ "$sb_moved" -ge 2 ]; then
     mv -f "$layout_binary" "$sb_incoming" || true
   fi
@@ -174,8 +174,8 @@ switch_binary() {
     fi
   fi
   clear_start_limit
-  systemctl start apdlc || true
-  die "the switch failed; the binary that ran before is back (see: journalctl -u apdlc)"
+  systemctl start terroir || true
+  die "the switch failed; the binary that ran before is back (see: journalctl -u terroir)"
 }
 
 project_root() {
@@ -204,31 +204,31 @@ remove_read() {
 }
 
 # The systemd unit. Install writes it and upgrade rewrites it (then systemctl daemon-reload), so an
-# install made by an older script gets the current one. Group apdlc-clients and umask 0007 make the
-# socket group apdlc-clients, mode 0660 in effect (a socket's execute bits mean nothing); systemd
-# makes /run/apdlc for the service at each start. ProtectSystem=strict makes the whole file system
+# install made by an older script gets the current one. Group terroir-clients and umask 0007 make the
+# socket group terroir-clients, mode 0660 in effect (a socket's execute bits mean nothing); systemd
+# makes /run/terroir for the service at each start. ProtectSystem=strict makes the whole file system
 # read-only for the service except ReadWritePaths: the data root, the socket's folder, and the nonce
 # door's folder, where the service deletes each nonce it uses (without it, every door call fails).
 write_unit() {
   cat > "$layout_unit.new" <<'EOF_UNIT'
 [Unit]
-Description=apdlc policy service for Claude Code
+Description=terroir policy service for Claude Code
 After=local-fs.target
 
 [Service]
 Type=notify
-ExecStart=/opt/apdlc/apdlc serve --service
-User=apdlc
-Group=apdlc-clients
+ExecStart=/opt/terroir/terroir serve --service
+User=terroir
+Group=terroir-clients
 UMask=0007
-RuntimeDirectory=apdlc
+RuntimeDirectory=terroir
 RuntimeDirectoryMode=0750
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/var/lib/apdlc /run/apdlc /etc/apdlc/nonce
+ReadWritePaths=/var/lib/terroir /run/terroir /etc/terroir/nonce
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectKernelTunables=yes
@@ -250,13 +250,13 @@ EOF_UNIT
 
 #### install
 # Usage:
-#   sudo sh apdlc-install.sh --binary <apdlc-<version>-linux-<arch>> --sums <SHA256SUMS> [--import <old data root>] [--user <account>] [--transcripts <folder>]
-# Installs apdlc as the systemd service apdlc, run by the system user apdlc. --user names the
-# account whose sessions may connect to the socket, by joining the group apdlc-clients (by default
+#   sudo sh terroir-install.sh --binary <terroir-<version>-linux-<arch>> --sums <SHA256SUMS> [--import <old data root>] [--user <account>] [--transcripts <folder>]
+# Installs terroir as the systemd service terroir, run by the system user terroir. --user names the
+# account whose sessions may connect to the socket, by joining the group terroir-clients (by default
 # the account that ran sudo). --import copies audit, claims and control state from an earlier data
 # root. --transcripts names Claude Code's transcripts folder the service may read (by default
 # .claude/projects in that account's home folder).
-apdlc_install() {
+terroir_install() {
   binary=
   sums=
   import=
@@ -278,7 +278,7 @@ apdlc_install() {
   require_file "$sums" "the SHA256SUMS file"
   command -v systemctl >/dev/null || die "systemctl not found: this script is for a systemd system"
   command -v curl >/dev/null || die "curl not found: the script checks the service over its socket with it"
-  [ ! -e "$layout_unit" ] || die "apdlc is installed already; run the upgrade script, or the uninstall script first"
+  [ ! -e "$layout_unit" ] || die "terroir is installed already; run the upgrade script, or the uninstall script first"
   [ -n "$user" ] || die "name the account whose sessions may connect with --user <account>"
   id "$user" >/dev/null 2>&1 || die "no account named $user"
   if [ -z "$transcripts" ]; then
@@ -368,8 +368,8 @@ EOF
   say "linked $layout_link to $layout_binary"
 
   systemctl daemon-reload
-  systemctl enable --now apdlc
-  version=$(wait_health) || die "no answer from /health on $layout_socket (see: journalctl -u apdlc)"
+  systemctl enable --now terroir
+  version=$(wait_health) || die "no answer from /health on $layout_socket (see: journalctl -u terroir)"
   say "the service runs $version on $layout_socket"
   say "next, give it each Project with the grant script"
   "$layout_binary" doctor || say "doctor found something to look at (above)"
@@ -377,13 +377,13 @@ EOF
 
 #### grant
 # Usage:
-#   sudo sh apdlc-grant.sh --path <Project root> [--force]
+#   sudo sh terroir-grant.sh --path <Project root> [--force]
 # Gives the service traverse (x, not read) on each folder above a Project root and read on the
 # root, with default entries so files created later stay readable; then registers the Project in
 # service.json and restarts the service. Needs setfacl (package acl). When the running service
 # already reads the root through the folder's own permissions, no entry is added: the walk takes
 # minutes on a large tree. --force adds them anyway, for a subfolder with its own restrictions.
-apdlc_grant() {
+terroir_grant() {
   path=
   force=
   while [ "$#" -gt 0 ]; do
@@ -412,10 +412,10 @@ apdlc_grant() {
 
 #### revoke
 # Usage:
-#   sudo sh apdlc-revoke.sh --path <Project root>
+#   sudo sh terroir-revoke.sh --path <Project root>
 # Unregisters a Project from service.json, removes the service's entries on it, and restarts the
 # service. Traverse entries on the folders above stay (another Project may need them).
-apdlc_revoke() {
+terroir_revoke() {
   path=
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -441,12 +441,12 @@ apdlc_revoke() {
 
 #### read
 # Usage:
-#   sudo sh apdlc-read.sh --path <folder> [--remove]
+#   sudo sh terroir-read.sh --path <folder> [--remove]
 # Gives the service read access to a folder that is not a Project but holds scripts that sessions
 # run: Claude Code's scratchpads or the desktop app's side-session notes. A script a command runs is
 # read before it runs, and one the service cannot read is refused. Nothing is registered and the
 # service keeps running. --remove takes the access away. Needs setfacl (package acl).
-apdlc_read() {
+terroir_read() {
   path=
   remove=
   while [ "$#" -gt 0 ]; do
@@ -477,11 +477,11 @@ apdlc_read() {
 
 #### upgrade
 # Usage:
-#   sudo sh apdlc-upgrade.sh --binary <apdlc-<version>-linux-<arch>> --sums <SHA256SUMS>
+#   sudo sh terroir-upgrade.sh --binary <terroir-<version>-linux-<arch>> --sums <SHA256SUMS>
 # Checks the new binary's hash, creates or corrects the nonce folder, rewrites the systemd unit,
-# stops the service, keeps the running binary as apdlc.previous, puts the new one in place, starts,
+# stops the service, keeps the running binary as terroir.previous, puts the new one in place, starts,
 # and checks /health reports the new version; on failure the previous binary is put back.
-apdlc_upgrade() {
+terroir_upgrade() {
   binary=
   sums=
   while [ "$#" -gt 0 ]; do
@@ -514,10 +514,10 @@ apdlc_upgrade() {
 
 #### rollback
 # Usage:
-#   sudo sh apdlc-rollback.sh
-# Swaps the running binary and apdlc.previous, starts, and checks /health reports the previous
+#   sudo sh terroir-rollback.sh
+# Swaps the running binary and terroir.previous, starts, and checks /health reports the previous
 # version; on failure the binaries go back as they were.
-apdlc_rollback() {
+terroir_rollback() {
   [ "$#" -eq 0 ] || die "rollback takes no argument"
   require_root
   require_installed
@@ -529,10 +529,10 @@ apdlc_rollback() {
 
 #### uninstall
 # Usage:
-#   sudo sh apdlc-uninstall.sh [--remove-data]
+#   sudo sh terroir-uninstall.sh [--remove-data]
 # Stops, disables and removes the service, the binary and the configuration. The data root, and the
 # account and group that own it, stay unless --remove-data is given.
-apdlc_uninstall() {
+terroir_uninstall() {
   remove_data=no
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -542,7 +542,7 @@ apdlc_uninstall() {
   done
   require_root
   if [ -f "$layout_unit" ]; then
-    systemctl disable --now apdlc || true
+    systemctl disable --now terroir || true
     rm -f "$layout_unit"
     systemctl daemon-reload
     say "the service is stopped and removed"

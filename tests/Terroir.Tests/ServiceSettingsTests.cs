@@ -71,17 +71,17 @@ public class ServiceSettingsTests
     public void ServiceMode_refuses_anything_else(string value)
     {
         var error = Assert.Throws<InvalidDataException>(() => ServiceMode.Parse(value));
-        Assert.Equal($"APDLC_MODE must be 'shadow' or 'enforce', not '{value}'", error.Message);
+        Assert.Equal($"TERROIR_MODE must be 'shadow' or 'enforce', not '{value}'", error.Message);
     }
 
     [Fact]
     public void Build_refuses_an_unknown_mode_before_listening()
     {
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_MODE"] = "enforced" });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["TERROIR_MODE"] = "enforced" });
 
         var error = Assert.Throws<InvalidDataException>(() =>
             Terroir.Cli.Service.Build(host, new Terroir.Cli.ServiceListen(null, "http://127.0.0.1:1"), Terroir.Cli.ServiceInstall.Manual));
-        Assert.Contains("APDLC_MODE", error.Message);
+        Assert.Contains("TERROIR_MODE", error.Message);
     }
 
     [Fact]
@@ -90,10 +90,10 @@ public class ServiceSettingsTests
         var s = LoadText("{ \"port\": 30001, \"mode\": \"shadow\" }");
         var host = new FakeHost(HostOs.Linux, "/home/someone", new()
         {
-            ["APDLC_PORT"] = "30002",
-            ["APDLC_SOCKET"] = "/tmp/x.sock",
-            ["APDLC_MODE"] = "enforce",
-            ["APDLC_PACKS"] = "github, tfvc",
+            ["TERROIR_PORT"] = "30002",
+            ["TERROIR_SOCKET"] = "/tmp/x.sock",
+            ["TERROIR_MODE"] = "enforce",
+            ["TERROIR_PACKS"] = "github, tfvc",
         });
 
         var merged = s.WithEnvironment(host);
@@ -116,10 +116,10 @@ public class ServiceSettingsTests
     [Fact]
     public void Invalid_environment_port_is_an_error()
     {
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_PORT"] = "abc" });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["TERROIR_PORT"] = "abc" });
 
         var error = Assert.Throws<InvalidDataException>(() => ServiceSettings.Default.WithEnvironment(host));
-        Assert.Contains("APDLC_PORT", error.Message);
+        Assert.Contains("TERROIR_PORT", error.Message);
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public class ServiceSettingsTests
     {
         using var dir = new TempDir();
         var path = Path.Combine(dir.Path, "config", "service.json");
-        var s = new ServiceSettings(30003, "enforce", ["github"], "/run/apdlc/apdlc.sock", ["/work/example"]);
+        var s = new ServiceSettings(30003, "enforce", ["github"], "/run/terroir/terroir.sock", ["/work/example"]);
 
         s.Save(path);
         var back = ServiceSettings.Load(path);

@@ -662,7 +662,7 @@ public static class ShellParser
     private const string JoinHeredocOpener = @"\G<<(-?)[ \t]*((?:'[^'\n]*'|""[^""\n]*""|\\[^\n]|[^\s;&|<>()'""\\])+)";
 
     /// <summary>The name of the variable that stands for substitution <paramref name="index"/>.</summary>
-    public static string SubstitutionVariable(int index) => "__apdlc_sub" + index + "__";
+    public static string SubstitutionVariable(int index) => "__terroir_sub" + index + "__";
 
     private sealed class State(string s, bool bash)
     {

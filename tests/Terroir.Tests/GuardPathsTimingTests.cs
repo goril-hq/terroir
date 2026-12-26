@@ -12,7 +12,7 @@ namespace Terroir.Tests;
 [Trait("Category", "Timing")]
 public sealed class GuardPathsTimingTests : IDisposable
 {
-    private readonly HostFixture _fixture = new("apdlc-linktime-");
+    private readonly HostFixture _fixture = new("terroir-linktime-");
     private readonly List<string> _links = [];
 
     public void Dispose()

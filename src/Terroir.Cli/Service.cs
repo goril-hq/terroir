@@ -27,18 +27,18 @@ namespace Terroir.Cli;
 /// <summary>
 /// The long-running service (ADR 0011): hook endpoints, health, and in I0 a path-map probe for the
 /// spike. Listens on a Unix domain socket, on loopback TCP, or both (design 2a). TCP comes from
-/// APDLC_LISTEN, default http://127.0.0.1:27613 (the container sets 0.0.0.0, and compose publishes
-/// it on the host's 127.0.0.1 only, on APDLC_PORT). Every TCP request a browser could send is
+/// TERROIR_LISTEN, default http://127.0.0.1:27613 (the container sets 0.0.0.0, and compose publishes
+/// it on the host's 127.0.0.1 only, on TERROIR_PORT). Every TCP request a browser could send is
 /// refused: one with an Origin header, or with a Host other than 127.0.0.1, localhost or [::1] on
-/// the port it came in on (or on APDLC_PORT, the port compose publishes).
+/// the port it came in on (or on TERROIR_PORT, the port compose publishes).
 /// </summary>
 public static class Service
 {
-    public const string ListenVariable = "APDLC_LISTEN";
+    public const string ListenVariable = "TERROIR_LISTEN";
     public static readonly string DefaultListen = $"http://127.0.0.1:{ServiceSettings.DefaultPort}";
 
     /// <summary>The port compose publishes on the host's loopback; also accepted in the Host header.</summary>
-    public const string PortVariable = "APDLC_PORT";
+    public const string PortVariable = "TERROIR_PORT";
 
     /// <summary>
     /// The size of a Unix socket address's path (sun_path) on this OS, in bytes, its terminating NUL
@@ -54,7 +54,7 @@ public static class Service
     public static bool SocketPathFits(string path, int limit) => Encoding.UTF8.GetByteCount(path) + 1 <= limit;
 
     /// <summary>Added to the refusal of a Project target: the global stop names no Project, so it always works.</summary>
-    internal const string GlobalStopHint = "apdlc kill with no --project always works: the global stop is never refused.";
+    internal const string GlobalStopHint = "terroir kill with no --project always works: the global stop is never refused.";
 
     /// <summary>
     /// The id each registered Project root names, per call (the locator caches a parsed file by its
@@ -83,15 +83,15 @@ public static class Service
     }
 
     /// <summary>shadow (default in I1): record verdicts, answer nothing; enforce: answer them.</summary>
-    public const string ModeVariable = "APDLC_MODE";
+    public const string ModeVariable = "TERROIR_MODE";
 
     /// <summary>Comma-separated rule packs (azure-devops, tfvc, github, gitlab) until Project configuration loads.</summary>
-    public const string PacksVariable = "APDLC_PACKS";
+    public const string PacksVariable = "TERROIR_PACKS";
 
     /// <summary>
-    /// The TCP address of a hand-run or container service: APDLC_LISTEN when set (the container sets
-    /// it), else 127.0.0.1 on APDLC_PORT, else <see cref="DefaultListen"/>. The taken-port message
-    /// names APDLC_PORT, so a hand-run service must honour it.
+    /// The TCP address of a hand-run or container service: TERROIR_LISTEN when set (the container sets
+    /// it), else 127.0.0.1 on TERROIR_PORT, else <see cref="DefaultListen"/>. The taken-port message
+    /// names TERROIR_PORT, so a hand-run service must honour it.
     /// </summary>
     public static string ManualListen(IHostEnvironment host)
     {
@@ -107,7 +107,7 @@ public static class Service
 
         return int.TryParse(port, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number is >= 1 and <= 65535
             ? $"http://127.0.0.1:{number.ToString(CultureInfo.InvariantCulture)}"
-            : throw new ArgumentException($"APDLC_PORT must be a port number between 1 and 65535, not '{port}'");
+            : throw new ArgumentException($"TERROIR_PORT must be a port number between 1 and 65535, not '{port}'");
     }
 
     /// <summary>The largest hook request body the service reads: 8 MiB (the 1 MB commands of the performance tests fit).</summary>
@@ -186,7 +186,7 @@ public static class Service
         }
 
         var app = builder.Build();
-        var doorLog = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("apdlc.door");
+        var doorLog = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("terroir.door");
         if (doorShut is not null)
         {
             doorLog.LogWarning("nonce door shut: {Reason}", doorShut);
@@ -311,7 +311,7 @@ public static class Service
                 var opened = door is null ? NonceResult.Missing : await OpenDoor(door, request, "control.read", doorLog);
                 return opened == NonceResult.Ok
                     ? Results.Text(ControlStore.ToJson(control.Read()), "application/json")
-                    : Refused(opened, "the full control state is read elevated: run apdlc status elevated (or apdlc door control.read); ask for one Project with ?project=<id>");
+                    : Refused(opened, "the full control state is read elevated: run terroir status elevated (or terroir door control.read); ask for one Project with ?project=<id>");
             })
             .WithMetadata(new RouteTier(Tier.Local));
         if (door is not null)
@@ -389,7 +389,7 @@ public static class Service
                 var opened = await OpenDoor(door, request, "access.check", doorLog);
                 if (opened != NonceResult.Ok)
                 {
-                    return Refused(opened, "access.check did not open: run apdlc door access.check elevated");
+                    return Refused(opened, "access.check did not open: run terroir door access.check elevated");
                 }
 
                 if (path is not { Length: > 0 })
@@ -421,7 +421,7 @@ public static class Service
             // the listing (check-to-use race); the answer is a bool, and the listing reads no content.
             return KnownRoot(path, roots, transcripts) is { } known && !HasLinkInPath(Path.GetFullPath(path))
                 ? Results.Json(new[] { new LocalAccessEntry(known.Kind, known.Position, CanList(Path.GetFullPath(path))) }, ServiceJson.Default.LocalAccessEntryArray)
-                : Results.Text("a path is answered here only when it is a local, canonical folder under a registered Project or the transcripts folder; ask any other with apdlc door access.check, run elevated", "text/plain", statusCode: 403);
+                : Results.Text("a path is answered here only when it is a local, canonical folder under a registered Project or the transcripts folder; ask any other with terroir door access.check, run elevated", "text/plain", statusCode: 403);
         }).WithMetadata(new RouteTier(Tier.Local));
         if (door is not null)
         {
@@ -460,7 +460,7 @@ public static class Service
             var opened = await OpenDoor(door, request, "audit.read", doorLog);
             if (opened != NonceResult.Ok)
             {
-                return Refused(opened, "the audit is read elevated: run apdlc compare elevated (or apdlc door audit.read)");
+                return Refused(opened, "the audit is read elevated: run terroir compare elevated (or terroir door audit.read)");
             }
 
             if (!DateTimeOffset.TryParse(request.Query["since"].ToString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var since))
@@ -502,7 +502,7 @@ public static class Service
             {
                 if (opened != NonceResult.Ok)
                 {
-                    return Refused(opened, "a secret is registered elevated: run apdlc secret set <NAME> elevated, the value on stdin");
+                    return Refused(opened, "a secret is registered elevated: run terroir secret set <NAME> elevated, the value on stdin");
                 }
 
                 var name = request.Query["name"].ToString();
@@ -533,7 +533,7 @@ public static class Service
             var opened = await OpenDoor(door, request, "secret.remove", doorLog);
             if (opened != NonceResult.Ok)
             {
-                return Refused(opened, "a secret is removed elevated: run apdlc secret remove <NAME> elevated");
+                return Refused(opened, "a secret is removed elevated: run terroir secret remove <NAME> elevated");
             }
 
             var name = request.Query["name"].ToString();
@@ -544,7 +544,7 @@ public static class Service
 
             return SecretWrite(() => store.Remove(name)
                 ? Results.Json(new SecretNames(store.Names().ToArray()), ServiceJson.Default.SecretNames)
-                : Results.Text("that secret is not registered (apdlc secret list names those that are)", "text/plain", statusCode: 404));
+                : Results.Text("that secret is not registered (terroir secret list names those that are)", "text/plain", statusCode: 404));
         }).WithMetadata(new RouteTier(Tier.Elevated), new DoorOperation("secret.remove"));
 
         app.MapGet("/secrets", async (HttpRequest request) =>
@@ -552,7 +552,7 @@ public static class Service
             var opened = await OpenDoor(door, request, "secret.list", doorLog);
             if (opened != NonceResult.Ok)
             {
-                return Refused(opened, "the secret names are read elevated: run apdlc secret list elevated");
+                return Refused(opened, "the secret names are read elevated: run terroir secret list elevated");
             }
 
             return SecretWrite(() => Results.Json(new SecretNames(store.Names().ToArray()), ServiceJson.Default.SecretNames));
@@ -906,12 +906,12 @@ public static class Service
         var result = probe(full);
         if (result.Outcome == SocketProbeOutcome.Answers)
         {
-            throw new IOException($"another apdlc answers on {path}");
+            throw new IOException($"another terroir answers on {path}");
         }
 
         if (result.Outcome == SocketProbeOutcome.Unknown)
         {
-            throw new IOException($"cannot tell whether another apdlc answers on {path} ({result.Reason}); stop it, or remove the file if nothing serves it");
+            throw new IOException($"cannot tell whether another terroir answers on {path} ({result.Reason}); stop it, or remove the file if nothing serves it");
         }
 
         try
@@ -971,7 +971,7 @@ public static class Service
     // Kestrel's bind failure names the address only; the user needs to know which setting moves it.
     private static void NameThePortOnBindFailure(IServiceCollection services, int port)
     {
-        const string inner = "apdlc.inner-server";
+        const string inner = "terroir.inner-server";
         var descriptor = services.Last(d => d.ServiceType == typeof(IServer) && !d.IsKeyedService);
         services.Remove(descriptor);
         services.Add(descriptor switch
@@ -979,7 +979,7 @@ public static class Service
             { ImplementationType: { } type } => new ServiceDescriptor(typeof(IServer), inner, type, descriptor.Lifetime),
             { ImplementationInstance: { } instance } => new ServiceDescriptor(typeof(IServer), inner, instance),
             { ImplementationFactory: { } factory } => new ServiceDescriptor(typeof(IServer), inner, (p, _) => factory(p), descriptor.Lifetime),
-            _ => throw new InvalidOperationException("the web server's registration is not one apdlc can wrap"),
+            _ => throw new InvalidOperationException("the web server's registration is not one terroir can wrap"),
         });
         services.AddSingleton<IServer>(provider => new PortNamingServer(provider.GetRequiredKeyedService<IServer>(inner), port));
     }
@@ -997,7 +997,7 @@ public static class Service
             }
             catch (Exception e) when (IsAddressInUse(e))
             {
-                throw new IOException($"port {port.ToString(CultureInfo.InvariantCulture)} is taken by another program; set APDLC_PORT (or APDLC_LISTEN) to another port. {e.Message}", e);
+                throw new IOException($"port {port.ToString(CultureInfo.InvariantCulture)} is taken by another program; set TERROIR_PORT (or TERROIR_LISTEN) to another port. {e.Message}", e);
             }
         }
 

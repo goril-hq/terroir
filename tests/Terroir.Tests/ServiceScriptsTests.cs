@@ -6,7 +6,7 @@ using Terroir.Core.Platform;
 namespace Terroir.Tests;
 
 /// <summary>
-/// The scripts <c>apdlc service script &lt;action&gt;</c> prints (design of the native service install,
+/// The scripts <c>terroir service script &lt;action&gt;</c> prints (design of the native service install,
 /// sections 1, 2a and 5). They are never run here: they would install a real service. They are
 /// checked for content and, where the tool is present, for syntax (PowerShell parser, bash -n, sh -n).
 /// </summary>
@@ -59,7 +59,7 @@ public class ServiceScriptsTests
         // Nothing of this machine.
         foreach (var value in new[] { Environment.UserName, Environment.MachineName, Environment.UserDomainName })
         {
-            if (value.Length >= 4 && !value.Equals("apdlc", StringComparison.OrdinalIgnoreCase))
+            if (value.Length >= 4 && !value.Equals("terroir", StringComparison.OrdinalIgnoreCase))
             {
                 Assert.DoesNotContain(value, script, StringComparison.OrdinalIgnoreCase);
             }
@@ -82,7 +82,7 @@ public class ServiceScriptsTests
     {
         var script = Script(action, os);
 
-        Assert.Contains($"apdlc {ProductInfoVersion()}", script);
+        Assert.Contains($"terroir {ProductInfoVersion()}", script);
         Assert.Contains($"service script {action}", script);
     }
 
@@ -141,12 +141,12 @@ public class ServiceScriptsTests
     {
         var script = Script("install", HostOs.Windows);
 
-        Assert.Contains(@"NT SERVICE\apdlc", script);
+        Assert.Contains(@"NT SERVICE\terroir", script);
         Assert.Contains("New-Service", script);
         Assert.Contains("-StartupType Automatic", script);
         Assert.Contains("serve --service", script);
-        Assert.Contains("'failure', 'apdlc'", script);   // recovery: restart on failure
-        Assert.Contains("'failureflag', 'apdlc', '1'", script);   // an error exit counts as a failure
+        Assert.Contains("'failure', 'terroir'", script);   // recovery: restart on failure
+        Assert.Contains("'failureflag', 'terroir', '1'", script);   // an error exit counts as a failure
         Assert.Contains("$env:ProgramFiles", script);
         Assert.Contains("$env:ProgramData", script);
     }
@@ -154,8 +154,8 @@ public class ServiceScriptsTests
     [Fact]
     public void Windows_install_creates_the_event_log_source_and_uninstall_removes_it()
     {
-        Assert.Contains("CreateEventSource('apdlc', 'Application')", Script("install", HostOs.Windows));
-        Assert.Contains("DeleteEventSource('apdlc')", Script("uninstall", HostOs.Windows));
+        Assert.Contains("CreateEventSource('terroir', 'Application')", Script("install", HostOs.Windows));
+        Assert.Contains("DeleteEventSource('terroir')", Script("uninstall", HostOs.Windows));
     }
 
     [Fact]
@@ -166,7 +166,7 @@ public class ServiceScriptsTests
         // The folder ACL (inherited by the socket file, which is what controls connect): the service
         // may create and remove files there, the named user may only open the files it inherits to,
         // never create one (so no session can squat the socket name before the service starts).
-        Assert.Contains(@"apdlc\run", script);
+        Assert.Contains(@"terroir\run", script);
         Assert.Contains("${serviceAccount}:(OI)(CI)M", script);
         Assert.Contains(":(OI)(IO)(R,W)", script);
         Assert.Contains("/inheritance:r", script);
@@ -192,10 +192,10 @@ public class ServiceScriptsTests
         Assert.Contains("Restart=on-failure", script);
         Assert.Contains("NoNewPrivileges=yes", script);
         Assert.Contains("ProtectSystem=strict", script);
-        Assert.Contains("/run/apdlc", script);
-        Assert.Contains("ExecStart=/opt/apdlc/apdlc serve --service", script);
-        Assert.Contains("User=apdlc", script);
-        Assert.Contains("  write_unit\n", script[script.IndexOf("apdlc_install()", StringComparison.Ordinal)..]);
+        Assert.Contains("/run/terroir", script);
+        Assert.Contains("ExecStart=/opt/terroir/terroir serve --service", script);
+        Assert.Contains("User=terroir", script);
+        Assert.Contains("  write_unit\n", script[script.IndexOf("terroir_install()", StringComparison.Ordinal)..]);
     }
 
     // ProtectSystem=strict makes the file system read-only for the service except ReadWritePaths. The
@@ -208,7 +208,7 @@ public class ServiceScriptsTests
         var layout = InstallLayout.For(new FakeHost(HostOs.Linux, "/home/someone"));
 
         var line = Assert.Single(script.Split('\n'), l => l.StartsWith("ReadWritePaths=", StringComparison.Ordinal));
-        Assert.Equal($"ReadWritePaths={layout.DataRoot} /run/apdlc {layout.NonceDir}", line);
+        Assert.Equal($"ReadWritePaths={layout.DataRoot} /run/terroir {layout.NonceDir}", line);
         Assert.Contains($"layout_nonce_dir={layout.NonceDir}", script);
     }
 
@@ -219,7 +219,7 @@ public class ServiceScriptsTests
     public void Linux_upgrade_rewrites_the_unit_and_reloads_systemd_before_the_switch()
     {
         var script = Script("upgrade", HostOs.Linux);
-        var body = script[script.IndexOf("apdlc_upgrade()", StringComparison.Ordinal)..];
+        var body = script[script.IndexOf("terroir_upgrade()", StringComparison.Ordinal)..];
 
         var write = body.IndexOf("  write_unit\n", StringComparison.Ordinal);
         var reload = body.IndexOf("systemctl daemon-reload", StringComparison.Ordinal);
@@ -228,20 +228,20 @@ public class ServiceScriptsTests
         Assert.True(nonce >= 0 && write > nonce, "upgrade writes the unit after the nonce folder exists");
         Assert.True(reload > write, "upgrade reloads systemd after writing the unit");
         Assert.True(switchAt > reload, "upgrade reloads systemd before the switch restarts the service");
-        Assert.Contains("ReadWritePaths=/var/lib/apdlc /run/apdlc /etc/apdlc/nonce", script);
+        Assert.Contains("ReadWritePaths=/var/lib/terroir /run/terroir /etc/terroir/nonce", script);
         Assert.Contains("mv -f \"$layout_unit.new\" \"$layout_unit\"", script);
     }
 
     [Fact]
-    public void Linux_unit_makes_the_socket_group_apdlc_clients_mode_0660()
+    public void Linux_unit_makes_the_socket_group_terroir_clients_mode_0660()
     {
         var script = Script("install", HostOs.Linux);
 
-        Assert.Contains("RuntimeDirectory=apdlc", script);
+        Assert.Contains("RuntimeDirectory=terroir", script);
         Assert.Contains("RuntimeDirectoryMode=0750", script);
-        Assert.Contains("Group=apdlc-clients", script);
+        Assert.Contains("Group=terroir-clients", script);
         Assert.Contains("UMask=0007", script);
-        Assert.Contains("layout_clients=apdlc-clients", script);
+        Assert.Contains("layout_clients=terroir-clients", script);
         Assert.Contains("usermod -a -G \"$layout_clients\" \"$user\"", script);
         Assert.Contains("useradd --system", script);
     }
@@ -256,11 +256,11 @@ public class ServiceScriptsTests
         Assert.Contains("<key>StandardOutPath</key>", script);
         Assert.Contains("<key>StandardErrorPath</key>", script);
         Assert.Contains("<key>UserName</key>", script);
-        Assert.Contains("<string>_apdlc</string>", script);
+        Assert.Contains("<string>_terroir</string>", script);
         Assert.Contains("<key>GroupName</key>", script);
-        Assert.Contains("<string>_apdlc-clients</string>", script);
+        Assert.Contains("<string>_terroir-clients</string>", script);
         Assert.Contains("<key>Umask</key>", script);
-        Assert.Contains("/var/run/apdlc", script);
+        Assert.Contains("/var/run/terroir", script);
         Assert.Contains("untested", script);
     }
 
@@ -271,7 +271,7 @@ public class ServiceScriptsTests
 
         if (os == HostOs.Windows)
         {
-            foreach (var part in new[] { @"'apdlc\apdlc.exe'", @"'apdlc\config\service.json'", @"'apdlc\data'", @"'apdlc\run\apdlc.sock'" })
+            foreach (var part in new[] { @"'terroir\terroir.exe'", @"'terroir\config\service.json'", @"'terroir\data'", @"'terroir\run\terroir.sock'" })
             {
                 Assert.Contains(part, script);
             }
@@ -320,7 +320,7 @@ public class ServiceScriptsTests
         }
         else
         {
-            Assert.Contains("/usr/local/bin/apdlc", script);
+            Assert.Contains("/usr/local/bin/terroir", script);
         }
     }
 
@@ -384,10 +384,10 @@ public class ServiceScriptsTests
         Assert.True(askAt < walkAt, $"{os}: the service is asked before the walk");
         Assert.True(walkAt < registerAt, $"{os}: access still comes before registration");
         // The question goes to the service's own check for this folder, through the nonce door
-        // (apdlc door access.check, which the script runs elevated); never curl on the tier-1 route,
+        // (terroir door access.check, which the script runs elevated); never curl on the tier-1 route,
         // which no longer answers a path outside the registered roots.
         Assert.Contains(os == HostOs.Windows ? "& $Layout.Binary door access.check --path $Root" : "\"$layout_binary\" door access.check --path \"$1\"", script);
-        Assert.DoesNotContain("http://apdlc/access", script);
+        Assert.DoesNotContain("http://terroir/access", script);
         Assert.Contains("readable", script);
         // Only an answer about this folder counts: a service older than ?path= answers with its
         // registered Projects, whose "readable" must not be taken for this folder's.
@@ -432,8 +432,8 @@ public class ServiceScriptsTests
         Assert.Contains("Set-FolderAcl -Path $staged -Grants @(\"${admins}:(OI)(CI)F\", \"${system}:(OI)(CI)F\", \"${serviceAccount}:(OI)(CI)M\")", set);
         Assert.DoesNotContain("${users}", set);
         Assert.DoesNotContain("-Add", set);
-        Assert.Contains(@"NonceDir  = Join-Path $env:ProgramData 'apdlc\config\nonce'", script);
-        // Staged under the install root (%ProgramData%\apdlc), never under the configuration folder
+        Assert.Contains(@"NonceDir  = Join-Path $env:ProgramData 'terroir\config\nonce'", script);
+        // Staged under the install root (%ProgramData%\terroir), never under the configuration folder
         // (which hands Users read and list); and never reset or re-permissioned in place.
         Assert.Contains("$staged = Join-Path $Layout.Root \"nonce.new-$suffix\"", set);
         Assert.DoesNotContain("$Layout.ConfigDir", set);
@@ -462,8 +462,8 @@ public class ServiceScriptsTests
     }
 
     [Theory]
-    [InlineData(HostOs.Linux, "root", "apdlc", "stat -c %U:%G:%a")]
-    [InlineData(HostOs.MacOS, "wheel", "_apdlc", "stat -f %Su:%Sg:%Lp")]
+    [InlineData(HostOs.Linux, "root", "terroir", "stat -c %U:%G:%a")]
+    [InlineData(HostOs.MacOS, "wheel", "_terroir", "stat -f %Su:%Sg:%Lp")]
     public void Posix_nonce_folder_is_the_service_users_alone(HostOs os, string group, string account, string stat)
     {
         var script = Script("install", os).Replace("\r", "");
@@ -496,8 +496,8 @@ public class ServiceScriptsTests
     {
         var script = Script("upgrade", HostOs.Linux) + Script("grant", HostOs.Linux) + Script("rollback", HostOs.Linux);
 
-        Assert.Contains("systemctl reset-failed apdlc", script);
-        foreach (Match start in Regex.Matches(script, @"systemctl (start|try-restart) apdlc"))
+        Assert.Contains("systemctl reset-failed terroir", script);
+        foreach (Match start in Regex.Matches(script, @"systemctl (start|try-restart) terroir"))
         {
             var before = script[Math.Max(0, start.Index - 120)..start.Index];
             Assert.Contains("clear_start_limit", before);
@@ -595,7 +595,7 @@ public class ServiceScriptsTests
         if (os == HostOs.Windows)
         {
             // While the service exists: its account name no longer resolves once it is deleted.
-            Assert.True(removeAt < script.IndexOf("sc.exe @('delete', 'apdlc')", StringComparison.Ordinal));
+            Assert.True(removeAt < script.IndexOf("sc.exe @('delete', 'terroir')", StringComparison.Ordinal));
         }
         else
         {
@@ -665,7 +665,7 @@ public class ServiceScriptsTests
             Assert.Contains(os switch
             {
                 HostOs.Windows => "Restart-Service",
-                HostOs.Linux => "systemctl try-restart apdlc",
+                HostOs.Linux => "systemctl try-restart terroir",
                 _ => "launchctl kickstart -k",
             }, Script(action, os));
         }
@@ -678,7 +678,7 @@ public class ServiceScriptsTests
     {
         var script = Script("upgrade", os);
 
-        Assert.Contains("apdlc.previous", script);
+        Assert.Contains("terroir.previous", script);
         Assert.Contains("/health", script);
         Assert.Contains("--unix-socket", script);
         Assert.Contains("putting the previous binary back", script);
@@ -689,7 +689,7 @@ public class ServiceScriptsTests
     {
         var script = Script("rollback", os);
 
-        Assert.Contains("apdlc.previous", script);
+        Assert.Contains("terroir.previous", script);
         Assert.Contains("no previous binary", script);
         Assert.Contains("/health", script);
     }
@@ -772,7 +772,7 @@ public class ServiceScriptsTests
         Assert.Contains("$toDelete += $layout.Root", uninstall);
         var check = uninstall.IndexOf("Assert-SafeTree -Path $folder", StringComparison.Ordinal);
         Assert.True(check >= 0);
-        Assert.True(check < uninstall.IndexOf("sc.exe @('delete', 'apdlc')", StringComparison.Ordinal));
+        Assert.True(check < uninstall.IndexOf("sc.exe @('delete', 'terroir')", StringComparison.Ordinal));
         Assert.True(check < uninstall.IndexOf("Remove-Tree", StringComparison.Ordinal));
         Assert.Contains("Remove-Tree -Path $layout.Root", uninstall);
         Assert.DoesNotContain("-Recurse", uninstall);
@@ -799,7 +799,7 @@ public class ServiceScriptsTests
 
         // The owner of every walked item, not only the top folder's, unless -AnyOwner.
         Assert.Equal("S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464", ServiceSid("TrustedInstaller"));
-        Assert.Contains($"$serviceOwner = '{ServiceSid("apdlc")}'", script);
+        Assert.Contains($"$serviceOwner = '{ServiceSid("terroir")}'", script);
         Assert.Contains("Assert-TrustedOwner -Path $item.FullName -Under $Path", check);
         var owner = PsFunction(script, "Assert-TrustedOwner");
         Assert.Contains("$trustedOwners + $serviceOwner", owner);
@@ -865,7 +865,7 @@ public class ServiceScriptsTests
                         break;
                     case "owned by the user":
                         Assert.NotEqual(0, run.ExitCode);
-                        Assert.Contains("not by Administrators, SYSTEM, TrustedInstaller or the apdlc service", all);
+                        Assert.Contains("not by Administrators, SYSTEM, TrustedInstaller or the terroir service", all);
                         break;
                     case "child owned by the user":
                         Assert.NotEqual(0, run.ExitCode);
@@ -915,11 +915,11 @@ public class ServiceScriptsTests
             // The restore undoes only what was moved, then starts the service again.
             Assert.Contains("if ($moved -ge 2)", swap);
             Assert.Contains("if ($moved -ge 1)", swap);
-            Assert.True(swap.LastIndexOf("Start-Service -Name apdlc", StringComparison.Ordinal) > catchAt);
+            Assert.True(swap.LastIndexOf("Start-Service -Name terroir", StringComparison.Ordinal) > catchAt);
             return;
         }
 
-        var stop = os == HostOs.Linux ? "systemctl stop apdlc" : "service_stop";
+        var stop = os == HostOs.Linux ? "systemctl stop terroir" : "service_stop";
         var guarded = Assert.Single(script.Split('\n'), l => l.StartsWith("  if " + stop + " && ", StringComparison.Ordinal));
         Assert.Contains("mv -f \"$layout_binary\" \"$layout_previous\" && sb_moved=1", guarded);
         Assert.Contains("mv -f \"$sb_incoming\" \"$layout_binary\" && sb_moved=2", guarded);
@@ -934,7 +934,7 @@ public class ServiceScriptsTests
         var stop = PsFunction(Script("upgrade", HostOs.Windows), "Stop-TerroirService");
 
         Assert.Contains("-not $running.WaitForExit(30000)", stop);
-        Assert.Contains("throw \"apdlc: the service process $process did not exit within 30 seconds\"", stop);
+        Assert.Contains("throw \"terroir: the service process $process did not exit within 30 seconds\"", stop);
         Assert.DoesNotContain("SilentlyContinue\n", stop.Replace("Get-Process -Id $process -ErrorAction SilentlyContinue", ""));
     }
 
@@ -945,8 +945,8 @@ public class ServiceScriptsTests
 
         Assert.Contains(os switch
         {
-            HostOs.Windows => "sc.exe @('delete', 'apdlc')",
-            HostOs.Linux => "systemctl disable --now apdlc",
+            HostOs.Windows => "sc.exe @('delete', 'terroir')",
+            HostOs.Linux => "systemctl disable --now terroir",
             _ => "launchctl bootout",
         }, script);
         if (os == HostOs.Windows)
@@ -994,8 +994,8 @@ public class ServiceScriptsTests
 
     [Theory]
     [InlineData(HostOs.Windows, "install", "Install-Terroir")]
-    [InlineData(HostOs.Linux, "grant", "apdlc_grant")]
-    [InlineData(HostOs.MacOS, "uninstall", "apdlc_uninstall")]
+    [InlineData(HostOs.Linux, "grant", "terroir_grant")]
+    [InlineData(HostOs.MacOS, "uninstall", "terroir_uninstall")]
     public void The_command_prints_the_script_of_the_current_os(HostOs os, string action, string function)
     {
         var output = new StringWriter();
@@ -1025,8 +1025,8 @@ public class ServiceScriptsTests
     public void Each_script_holds_only_its_own_action()
     {
         Assert.DoesNotContain("function Uninstall-Terroir", Script("install", HostOs.Windows));
-        Assert.DoesNotContain("apdlc_uninstall()", Script("install", HostOs.Linux));
-        Assert.Contains("apdlc_install()", Script("install", HostOs.Linux));
+        Assert.DoesNotContain("terroir_uninstall()", Script("install", HostOs.Linux));
+        Assert.Contains("terroir_install()", Script("install", HostOs.Linux));
     }
 
     [Fact]
@@ -1035,11 +1035,11 @@ public class ServiceScriptsTests
         var output = new StringWriter();
         Program.Run(["help"], output, new StringWriter(), new FakeHost(HostOs.Linux, "/nowhere"));
 
-        Assert.Contains("apdlc service script <install|grant|revoke|read|upgrade|rollback|uninstall> [<Project root>] [--os windows|linux|macos]", output.ToString());
+        Assert.Contains("terroir service script <install|grant|revoke|read|upgrade|rollback|uninstall> [<Project root>] [--os windows|linux|macos]", output.ToString());
     }
 
     // ---- grant and revoke with the Project root filled in --------------------------------------
-    // The grant hint (rule core.project-access, doctor) reads `apdlc service script grant "<root>"`:
+    // The grant hint (rule core.project-access, doctor) reads `terroir service script grant "<root>"`:
     // the command prints the script with that root as the default of -Path / --path.
 
     public static TheoryData<string, HostOs, string> FilledCases()
@@ -1075,7 +1075,7 @@ public class ServiceScriptsTests
         }
         else
         {
-            Assert.EndsWith($"apdlc_{action} --path '{root}' \"$@\"\n", script);
+            Assert.EndsWith($"terroir_{action} --path '{root}' \"$@\"\n", script);
         }
 
         Assert.Contains($"# Filled in with the Project root {root}", script);
@@ -1083,7 +1083,7 @@ public class ServiceScriptsTests
 
     [Theory]
     [InlineData(HostOs.Windows, @"D:\work\it's", @"[string]$Path = 'D:\work\it''s'")]
-    [InlineData(HostOs.Linux, "/home/someone/it's", @"apdlc_grant --path '/home/someone/it'\''s' ""$@""")]
+    [InlineData(HostOs.Linux, "/home/someone/it's", @"terroir_grant --path '/home/someone/it'\''s' ""$@""")]
     // PowerShell also ends a single-quoted string at the typographic single quotes, legal in a file
     // name: each is doubled too, or a root could close the string and run code, elevated.
     [InlineData(HostOs.Windows, "D:\\work\\a\u2018b", "[string]$Path = 'D:\\work\\a\u2018\u2018b'")]
@@ -1248,7 +1248,7 @@ public class ServiceScriptsTests
                 break;
             default:
                 Assert.NotEqual(0, run.ExitCode);
-                Assert.Contains("no line for apdlc-9.9.9-test.exe", all);
+                Assert.Contains("no line for terroir-9.9.9-test.exe", all);
                 break;
         }
     }
@@ -1259,7 +1259,7 @@ public class ServiceScriptsTests
     {
         var dir = Path.Combine(AppContext.BaseDirectory, "scripts-under-test", Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(dir);
-        var binary = Path.Combine(dir, "apdlc-9.9.9-test.exe");
+        var binary = Path.Combine(dir, "terroir-9.9.9-test.exe");
         File.WriteAllText(binary, "not really a binary\n");
         var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(binary)));
         if (scenario == "mismatch")
@@ -1268,10 +1268,10 @@ public class ServiceScriptsTests
         }
 
         var sums = Path.Combine(dir, "SHA256SUMS");
-        var lines = $"{new string('a', 64)}  apdlc-9.9.9-other.exe\r\n";
+        var lines = $"{new string('a', 64)}  terroir-9.9.9-other.exe\r\n";
         if (scenario != "no line")
         {
-            lines += $"{hash.ToUpperInvariant()} *apdlc-9.9.9-test.exe\r\n";
+            lines += $"{hash.ToUpperInvariant()} *terroir-9.9.9-test.exe\r\n";
         }
 
         File.WriteAllText(sums, lines);

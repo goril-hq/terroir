@@ -543,7 +543,7 @@ public sealed class KillSwitchTests : IDisposable
     [Fact]
     public void The_unreadable_reason_says_what_to_do()
     {
-        Assert.Equal("the control state could not be read: changes are stopped until it can be read. Run apdlc kill to rewrite it.", ControlState.Unreadable.Reason);
+        Assert.Equal("the control state could not be read: changes are stopped until it can be read. Run terroir kill to rewrite it.", ControlState.Unreadable.Reason);
         var store = new ControlStore(_data.Path, _ => throw new IOException("locked"));
         _store.Change("kill", "sample", null, "user", "test");
 
@@ -884,10 +884,15 @@ public sealed class KillSwitchTests : IDisposable
 
     [Theory]
     [InlineData("PowerShell", "Remove-Item C:\\Users\\someone\\AppData\\Local\\apdlc\\data\\control.kill.0123456789abcdef0123456789abcdef")]
+    [InlineData("PowerShell", "Remove-Item C:\\Users\\someone\\AppData\\Local\\terroir\\data\\control.kill.0123456789abcdef0123456789abcdef")]
     [InlineData("Bash", "rm /home/someone/.local/share/apdlc/data/control.kill.0123456789abcdef0123456789abcdef")]
+    [InlineData("Bash", "rm /home/someone/.local/share/terroir/data/control.kill.0123456789abcdef0123456789abcdef")]
     [InlineData("Bash", "mv /home/someone/.local/share/apdlc/data/control.kill.0123456789abcdef0123456789abcdef /tmp/x")]
+    [InlineData("Bash", "mv /home/someone/.local/share/terroir/data/control.kill.0123456789abcdef0123456789abcdef /tmp/x")]
     [InlineData("PowerShell", "del C:\\Users\\someone\\AppData\\Local\\apdlc\\data\\control.kill.0123456789abcdef0123456789abcdef")]
+    [InlineData("PowerShell", "del C:\\Users\\someone\\AppData\\Local\\terroir\\data\\control.kill.0123456789abcdef0123456789abcdef")]
     [InlineData("PowerShell", "[IO.File]::Delete('C:\\Users\\someone\\AppData\\Local\\apdlc\\data\\control.kill.0123456789abcdef0123456789abcdef')")]
+    [InlineData("PowerShell", "[IO.File]::Delete('C:\\Users\\someone\\AppData\\Local\\terroir\\data\\control.kill.0123456789abcdef0123456789abcdef')")]
     public void Deleting_or_renaming_a_kill_marker_is_refused(string tool, string command)
     {
         Assert.Equal(Decision.Deny, Run(tool, new() { ["command"] = command }).Decision);
@@ -994,8 +999,11 @@ public sealed class KillSwitchTests : IDisposable
     // The lock file is the same switch by another handle: a session may not hold it.
     [Theory]
     [InlineData("PowerShell", "$f = [IO.File]::Open('C:\\Users\\someone\\AppData\\Local\\apdlc\\data\\control.lock', 'OpenOrCreate', 'Read', 'None'); Start-Sleep 86400")]
+    [InlineData("PowerShell", "$f = [IO.File]::Open('C:\\Users\\someone\\AppData\\Local\\terroir\\data\\control.lock', 'OpenOrCreate', 'Read', 'None'); Start-Sleep 86400")]
     [InlineData("Bash", "flock /home/someone/.local/share/apdlc/data/control.lock sleep 86400")]
+    [InlineData("Bash", "flock /home/someone/.local/share/terroir/data/control.lock sleep 86400")]
     [InlineData("Bash", "rm /home/someone/.local/share/apdlc/data/control.lock")]
+    [InlineData("Bash", "rm /home/someone/.local/share/terroir/data/control.lock")]
     public void Holding_the_control_lock_is_refused(string tool, string command)
     {
         Assert.Equal(Decision.Deny, Run(tool, new() { ["command"] = command }).Decision);
@@ -1005,6 +1013,7 @@ public sealed class KillSwitchTests : IDisposable
     public void Reading_the_control_lock_path_passes()
     {
         Assert.Equal(Decision.None, Run("Bash", new() { ["command"] = "cat /home/someone/.local/share/apdlc/data/control.lock" }).Decision);
+        Assert.Equal(Decision.None, Run("Bash", new() { ["command"] = "cat /home/someone/.local/share/terroir/data/control.lock" }).Decision);
     }
 
     private RuleVerdict Run(string tool, Dictionary<string, string> input, string? cwd = null) =>

@@ -11,7 +11,7 @@ namespace Terroir.Tests;
 /// </summary>
 internal sealed class HostFixture : IDisposable
 {
-    public HostFixture(string prefix = "apdlc-fixture-")
+    public HostFixture(string prefix = "terroir-fixture-")
     {
         Local = Directory.CreateTempSubdirectory(prefix).FullName;
         if (OperatingSystem.IsWindows())

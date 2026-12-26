@@ -17,7 +17,7 @@ public static class Backup
         }
 
         Directory.CreateDirectory(targetDirectory);
-        var archive = Path.Combine(targetDirectory, $"apdlc-data-{now.UtcDateTime:yyyyMMdd-HHmmss}Z.zip");
+        var archive = Path.Combine(targetDirectory, $"terroir-data-{now.UtcDateTime:yyyyMMdd-HHmmss}Z.zip");
         if (File.Exists(archive))
         {
             throw new IOException($"archive already exists: {archive}");

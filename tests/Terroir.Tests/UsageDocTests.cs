@@ -5,7 +5,7 @@ namespace Terroir.Tests;
 
 /// <summary>
 /// The user guides keep up with the program (design of the native service install, section 9 and
-/// 10): a command <c>apdlc help</c> lists, or a script action, cannot ship undocumented.
+/// 10): a command <c>terroir help</c> lists, or a script action, cannot ship undocumented.
 /// </summary>
 public class UsageDocTests
 {
@@ -27,7 +27,7 @@ public class UsageDocTests
         return File.ReadAllText(path);
     }
 
-    /// <summary>The commands of <c>apdlc help</c>: the first word after "apdlc" on each usage line; "a|b" names two.</summary>
+    /// <summary>The commands of <c>terroir help</c>: the first word after "terroir" on each usage line; "a|b" names two.</summary>
     private static List<string> HelpCommands()
     {
         var output = new StringWriter();
@@ -35,8 +35,8 @@ public class UsageDocTests
         return output.ToString()
             .Split('\n')
             .Select(l => l.TrimEnd('\r'))
-            .Where(l => l.StartsWith("  apdlc ", StringComparison.Ordinal))
-            .SelectMany(l => l["  apdlc ".Length..].Split(' ')[0].Split('|'))
+            .Where(l => l.StartsWith("  terroir ", StringComparison.Ordinal))
+            .SelectMany(l => l["  terroir ".Length..].Split(' ')[0].Split('|'))
             .Distinct()
             .ToList();
     }
@@ -48,7 +48,7 @@ public class UsageDocTests
         Assert.True(commands.Count >= 10, $"help lists only {commands.Count} commands: the parsing is wrong");
 
         var usage = Doc("usage.md");
-        var missing = commands.Where(c => !usage.Contains($"`apdlc {c}", StringComparison.Ordinal)).ToList();
+        var missing = commands.Where(c => !usage.Contains($"`terroir {c}", StringComparison.Ordinal)).ToList();
         Assert.True(missing.Count == 0, $"docs/usage.md does not show: {string.Join(", ", missing)}");
     }
 

@@ -8,7 +8,7 @@ using Terroir.Core.Projects;
 namespace Terroir.Cli;
 
 /// <summary>
-/// The <c>apdlc</c> command line (I0 skeleton). Exit codes: 0 success, 1 a check found something,
+/// The <c>terroir</c> command line (I0 skeleton). Exit codes: 0 success, 1 a check found something,
 /// 2 usage error.
 /// </summary>
 public static class Program
@@ -20,7 +20,7 @@ public static class Program
     public static int Main(string[] args)
     {
         RegexTimeout.Ensure();
-        // apdlc secret set reads its value as bytes: a redirected Console.In decodes with the console's
+        // terroir secret set reads its value as bytes: a redirected Console.In decodes with the console's
         // input code page and keeps a byte order mark, which would become part of the value.
         var input = args.Length > 0 && args[0] == "secret" ? StdinReader(Console.OpenStandardInput()) : Console.In;
         return Run(args, input, Console.Out, Console.Error, new SystemHostEnvironment());
@@ -44,7 +44,7 @@ public static class Program
             return args.Length == 0 ? Usage : Ok;
         }
 
-        // The commands that tell a service install from the others: a mistyped APDLC_SERVICE_CONFIG
+        // The commands that tell a service install from the others: a mistyped TERROIR_SERVICE_CONFIG
         // must stop them, never make them take the direct or TCP path while the hook uses the socket.
         // The kill switch and the control view on the layout's install skip it: they talk to that
         // install whatever the environment says, so a variable a session set cannot stop a kill.
@@ -241,7 +241,7 @@ public static class Program
         {
             >= 200 and < 300 => answer.Body,
             400 => throw new ServiceUnavailableException($"{action}: {answer.Body.Trim()}", answered: true),
-            _ => throw new ServiceUnavailableException($"the apdlc service answered HTTP {answer.Status.ToString(System.Globalization.CultureInfo.InvariantCulture)} to /control/{action}: {ServiceClient.Short(answer.Body)}", answered: true),
+            _ => throw new ServiceUnavailableException($"the terroir service answered HTTP {answer.Status.ToString(System.Globalization.CultureInfo.InvariantCulture)} to /control/{action}: {ServiceClient.Short(answer.Body)}", answered: true),
         };
     }
 
@@ -271,7 +271,7 @@ public static class Program
     /// <summary>
     /// One request to the service; on failure one line naming where and why, and null. With
     /// <paramref name="installed"/> (the kill switch and the control view), the layout's install's own
-    /// socket when there is one (<see cref="ServiceClient.ForInstalled"/>), whatever APDLC_SOCKET says.
+    /// socket when there is one (<see cref="ServiceClient.ForInstalled"/>), whatever TERROIR_SOCKET says.
     /// </summary>
     private static string? Ask(IHostEnvironment host, TextWriter error, Func<ServiceClient, Task<string>> request, bool installed = false)
     {
@@ -362,7 +362,7 @@ public static class Program
 
         output.WriteLine(doorFailed
             ? "which Projects, who and why: the door did not open (see above), so this is the tier-1 view"
-            : "which Projects, who and why: run elevated for the full view (apdlc control, or apdlc door control.read), or ask for one Project with --project <id>");
+            : "which Projects, who and why: run elevated for the full view (terroir control, or terroir door control.read), or ask for one Project with --project <id>");
         return Ok;
     }
 
@@ -425,7 +425,7 @@ public static class Program
         // The value of a secret never goes on a command line: secret.set has its own verb, which reads stdin.
         if (operation == "secret.set")
         {
-            return UsageError(error, "secret.set takes its value from stdin: run apdlc secret set <NAME> elevated");
+            return UsageError(error, "secret.set takes its value from stdin: run terroir secret set <NAME> elevated");
         }
 
         var allowed = operation switch
@@ -572,7 +572,7 @@ public static class Program
                     store.Set(name!, value!);
                     break;
                 case "remove" when !store.Remove(name!):
-                    error.WriteLine($"{ProductInfo.Name}: secret remove: that secret is not registered (apdlc secret list names those that are)");
+                    error.WriteLine($"{ProductInfo.Name}: secret remove: that secret is not registered (terroir secret list names those that are)");
                     return Found;
             }
 
@@ -598,7 +598,7 @@ public static class Program
             default:
                 if (names.Count == 0)
                 {
-                    output.WriteLine("no secret is registered: the leak detector watches nothing (apdlc secret set <NAME>, the value on stdin)");
+                    output.WriteLine("no secret is registered: the leak detector watches nothing (terroir secret set <NAME>, the value on stdin)");
                 }
 
                 foreach (var n in names)
@@ -664,7 +664,7 @@ public static class Program
         var serviceInstall = ServiceClient.IsServiceInstall(host);
         if (serviceInstall && !DoorClient.IsElevated())
         {
-            error.WriteLine($"{ProductInfo.Name}: compare reads the audit through the nonce door on a service install: run it elevated (the same call by hand: apdlc door audit.read --since <date>); elevated, it reads the transcripts of the elevated account unless --transcripts names them");
+            error.WriteLine($"{ProductInfo.Name}: compare reads the audit through the nonce door on a service install: run it elevated (the same call by hand: terroir door audit.read --since <date>); elevated, it reads the transcripts of the elevated account unless --transcripts names them");
             return Found;
         }
 
@@ -824,12 +824,12 @@ public static class Program
     }
 
     /// <summary>Overrides the service.json path. For tests and CI only; an installed service never sets it.</summary>
-    internal const string ServiceConfigVariable = "APDLC_SERVICE_CONFIG";
+    internal const string ServiceConfigVariable = "TERROIR_SERVICE_CONFIG";
 
     /// <summary>
     /// What <c>serve --service</c> runs on: the OS layout's service.json, with set variables winning;
     /// the socket from the settings, else the layout's; no TCP (the spike settled that every OS,
-    /// Windows included, uses the socket); the layout's data root unless APDLC_DATA is set.
+    /// Windows included, uses the socket); the layout's data root unless TERROIR_DATA is set.
     /// </summary>
     internal static (ServiceListen Listen, string DataRoot, ServiceSettings Settings) ServiceStartup(IHostEnvironment host)
     {
@@ -858,7 +858,7 @@ public static class Program
 
     /// <summary>
     /// The host as the service sees it: the resolved mode, packs and data root stand in for
-    /// APDLC_MODE, APDLC_PACKS and APDLC_DATA, which <see cref="Service.Build(IHostEnvironment, ServiceListen?, ServiceInstall)"/>
+    /// TERROIR_MODE, TERROIR_PACKS and TERROIR_DATA, which <see cref="Service.Build(IHostEnvironment, ServiceListen?, ServiceInstall)"/>
     /// reads. Every other variable passes through.
     /// </summary>
     internal static IHostEnvironment ServiceEnvironment(IHostEnvironment host, ServiceSettings settings, string dataRoot) =>
@@ -1010,7 +1010,7 @@ public static class Program
 
     /// <summary>
     /// A startup error goes to stderr; under the Windows Service Control Manager nobody reads that,
-    /// so it also goes to the Event Log (source apdlc, created by the install). A failing Event Log
+    /// so it also goes to the Event Log (source terroir, created by the install). A failing Event Log
     /// write never hides the error.
     /// </summary>
     internal static void ReportStartupError(string message, TextWriter error, bool underServiceManager, Action<string> eventLog)
@@ -1053,7 +1053,7 @@ public static class Program
         return Service.Build(ServiceEnvironment(host, settings, dataRoot), listen, ServiceInstall.Service, settings.Projects, GrantedTranscripts(host));
     }
 
-    // health [--url <url>]: exit 0 when the service answers, 1 otherwise. With --url, or APDLC_LISTEN
+    // health [--url <url>]: exit 0 when the service answers, 1 otherwise. With --url, or TERROIR_LISTEN
     // set (the container's own health check), it asks that address; otherwise it asks the service
     // the way the hooks reach it (ServiceClient: the socket on a service install, else TCP).
     private static int Health(string[] args, TextWriter output, TextWriter error, IHostEnvironment host)
@@ -1147,23 +1147,23 @@ public static class Program
         if (ServiceClient.IsServiceInstall(host))
         {
             var windows = host.Os == HostOs.Windows;
-            output.WriteLine("To remove the apdlc service from this machine:");
+            output.WriteLine("To remove the terroir service from this machine:");
             output.WriteLine("  1. Unregister the plugin in Claude Code: claude plugin uninstall apdlc-core, then claude plugin marketplace remove apdlc");
             output.WriteLine(windows
-                ? "  2. Save the uninstall script: apdlc service script uninstall > apdlc-uninstall.ps1"
-                : "  2. Save the uninstall script: apdlc service script uninstall > apdlc-uninstall.sh");
+                ? "  2. Save the uninstall script: terroir service script uninstall > terroir-uninstall.ps1"
+                : "  2. Save the uninstall script: terroir service script uninstall > terroir-uninstall.sh");
             output.WriteLine(windows
-                ? "  3. Read it, then run it in an elevated PowerShell: .\\apdlc-uninstall.ps1 (add -RemoveData to delete the data root too)"
-                : "  3. Read it, then run it: sudo sh apdlc-uninstall.sh (add --remove-data to delete the data root too)");
-            output.WriteLine("  4. Without the data option the data root stays, and the script says where; take a backup first if you remove it (elevated: apdlc backup --to <dir>)");
+                ? "  3. Read it, then run it in an elevated PowerShell: .\\terroir-uninstall.ps1 (add -RemoveData to delete the data root too)"
+                : "  3. Read it, then run it: sudo sh terroir-uninstall.sh (add --remove-data to delete the data root too)");
+            output.WriteLine("  4. Without the data option the data root stays, and the script says where; take a backup first if you remove it (elevated: terroir backup --to <dir>)");
             return Ok;
         }
 
-        output.WriteLine("To remove apdlc from this machine, on the host:");
+        output.WriteLine("To remove terroir from this machine, on the host:");
         output.WriteLine("  1. Unregister the plugin in Claude Code: claude plugin uninstall apdlc-core, then claude plugin marketplace remove apdlc");
         output.WriteLine("  2. Stop and remove the container: docker compose down (in the agentic-pdlc folder)");
         output.WriteLine("  3. Optionally remove the image: docker image rm agentic-pdlc/apdlc");
-        output.WriteLine("  4. Your data stays in the data root on the host; delete it only if you no longer need it (take a backup first: apdlc backup --to <dir>)");
+        output.WriteLine("  4. Your data stays in the data root on the host; delete it only if you no longer need it (take a backup first: terroir backup --to <dir>)");
         return Ok;
     }
 
@@ -1275,28 +1275,28 @@ public static class Program
     {
         output.WriteLine($"{ProductInfo.Name} {ProductInfo.Version}");
         output.WriteLine("Usage:");
-        output.WriteLine("  apdlc version");
-        output.WriteLine("  apdlc doctor                 check the install: which answers, over what, its rights");
-        output.WriteLine("  apdlc check-names --repo <dir> --project <root>... [--files-from <file|->]");
-        output.WriteLine("  apdlc serve                  run the service (hooks, health) on APDLC_LISTEN, else 127.0.0.1:APDLC_PORT");
-        output.WriteLine("  apdlc serve --service        run as the installed OS service: its socket, data root and service.json");
-        output.WriteLine("  apdlc service config --file <service.json> --add-project <path> | --remove-project <path>");
-        output.WriteLine("  apdlc service script <install|grant|revoke|read|upgrade|rollback|uninstall> [<Project root>] [--os windows|linux|macos]");
-        output.WriteLine("                               print a script to run elevated: install the service, give it a Project, ...");
-        output.WriteLine("  apdlc health [--url <url>]   exit 0 when the service answers where the hooks reach it");
-        output.WriteLine("  apdlc backup --to <dir>      archive the data root (elevated on a service install)");
-        output.WriteLine("  apdlc uninstall-hint         the removal steps of the install present");
-        output.WriteLine("  apdlc vectors --project <root> <dir|file>...   replay a Project's own vectors");
-        output.WriteLine("  apdlc compare --transcripts <dir> [--project <root>] [--since <date>] [--show]");
-        output.WriteLine("                               shadow verdicts against what the old hooks did");
-        output.WriteLine("  apdlc kill [--project <id>] [--reason <text>]  the kill switch: only reads pass");
-        output.WriteLine("  apdlc resume [--project <id>]                  lift it (the user's act; elevated on a service install)");
-        output.WriteLine("  apdlc revoke|restore <integration> --project <id>   a pack or mcp:<server>");
-        output.WriteLine("  apdlc control|status [--project <id>]   show the kill switch and revoked integrations (elevated on a service install for the full view)");
-        output.WriteLine("  apdlc secret set <NAME> | remove <NAME> | list   the secrets the leak detector watches; set reads the value");
-        output.WriteLine("                               from stdin, keeps only hashes (elevated on a service install)");
-        output.WriteLine("  apdlc door <audit.read|access.check|control.read|secret.list|secret.remove> [--since <date>] [--path <path>] [--name <NAME>]");
-        output.WriteLine("                               one call through the service's nonce door (run elevated)");
+        output.WriteLine("  terroir version");
+        output.WriteLine("  terroir doctor                 check the install: which answers, over what, its rights");
+        output.WriteLine("  terroir check-names --repo <dir> --project <root>... [--files-from <file|->]");
+        output.WriteLine("  terroir serve                  run the service (hooks, health) on TERROIR_LISTEN, else 127.0.0.1:TERROIR_PORT");
+        output.WriteLine("  terroir serve --service        run as the installed OS service: its socket, data root and service.json");
+        output.WriteLine("  terroir service config --file <service.json> --add-project <path> | --remove-project <path>");
+        output.WriteLine("  terroir service script <install|grant|revoke|read|upgrade|rollback|uninstall> [<Project root>] [--os windows|linux|macos]");
+        output.WriteLine("                                 print a script to run elevated: install the service, give it a Project, ...");
+        output.WriteLine("  terroir health [--url <url>]   exit 0 when the service answers where the hooks reach it");
+        output.WriteLine("  terroir backup --to <dir>      archive the data root (elevated on a service install)");
+        output.WriteLine("  terroir uninstall-hint         the removal steps of the install present");
+        output.WriteLine("  terroir vectors --project <root> <dir|file>...   replay a Project's own vectors");
+        output.WriteLine("  terroir compare --transcripts <dir> [--project <root>] [--since <date>] [--show]");
+        output.WriteLine("                                 shadow verdicts against what the old hooks did");
+        output.WriteLine("  terroir kill [--project <id>] [--reason <text>]  the kill switch: only reads pass");
+        output.WriteLine("  terroir resume [--project <id>]                  lift it (the user's act; elevated on a service install)");
+        output.WriteLine("  terroir revoke|restore <integration> --project <id>   a pack or mcp:<server>");
+        output.WriteLine("  terroir control|status [--project <id>]   show the kill switch and revoked integrations (elevated on a service install for the full view)");
+        output.WriteLine("  terroir secret set <NAME> | remove <NAME> | list   the secrets the leak detector watches; set reads the value");
+        output.WriteLine("                                 from stdin, keeps only hashes (elevated on a service install)");
+        output.WriteLine("  terroir door <audit.read|access.check|control.read|secret.list|secret.remove> [--since <date>] [--path <path>] [--name <NAME>]");
+        output.WriteLine("                                 one call through the service's nonce door (run elevated)");
     }
 
     private static bool InContainer() =>

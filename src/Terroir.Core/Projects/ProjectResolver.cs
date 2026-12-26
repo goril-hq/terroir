@@ -24,14 +24,14 @@ public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string
 
     /// <summary>The problem of a call with a target under a registered root and no configuration found for it.</summary>
     public const string Unconfigured =
-        "this call works in a registered Project whose configuration apdlc cannot find (.agentic/project.json): ask the user to run apdlc doctor.";
+        "this call works in a registered Project whose configuration terroir cannot find (.agentic/project.json): ask the user to run terroir doctor.";
 
     /// <summary>
     /// The problem of a call whose <c>git -C</c> directory is built when it runs (a variable, a
     /// substitution), while Projects are registered: its Project cannot be told before it runs.
     /// </summary>
     public const string DirectoryBuiltAtRunTime =
-        "this call gives git -C a directory built when it runs (a variable or a substitution), so apdlc cannot tell which Project it works in: write the directory literally.";
+        "this call gives git -C a directory built when it runs (a variable or a substitution), so terroir cannot tell which Project it works in: write the directory literally.";
 
     private readonly string[] _roots = registeredRoots.Select(r => HostPath.Normalise(r, null)).OfType<string>().ToArray();
 

@@ -134,7 +134,7 @@ public class PreCommitHookTests
     /// <summary>A repository with a linked worktree beside it, and an unrelated repository.</summary>
     private sealed class GitRepos : IDisposable
     {
-        private readonly string _root = Directory.CreateTempSubdirectory("apdlc-git-").FullName;
+        private readonly string _root = Directory.CreateTempSubdirectory("terroir-git-").FullName;
 
         public GitRepos()
         {

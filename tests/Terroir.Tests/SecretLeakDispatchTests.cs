@@ -24,7 +24,7 @@ public sealed class SecretLeakDispatchTests : IDisposable
     private const string Escaped = "example-secret-0007\"q\\b\tt";
 
     private readonly TempDir _data = new();
-    private readonly HostFixture _fixture = new("apdlc-leak-");
+    private readonly HostFixture _fixture = new("terroir-leak-");
     private readonly SecretStore _store;
     private readonly Dispatcher _dispatcher;
 
@@ -120,7 +120,7 @@ public sealed class SecretLeakDispatchTests : IDisposable
             var answer = _dispatcher.Answer(Context("Bash", Ascii), DispatchMode.Enforce);
 
             Assert.StartsWith("{\"decision\":\"block\",\"reason\":\"[core.secret-leak] the leak detector cannot read its secret store", answer, StringComparison.Ordinal);
-            Assert.Contains("run apdlc doctor", answer, StringComparison.Ordinal);
+            Assert.Contains("run terroir doctor", answer, StringComparison.Ordinal);
             Assert.DoesNotContain("secrets.json", answer, StringComparison.Ordinal);
             Assert.DoesNotContain(JavaScriptEncoder.UnsafeRelaxedJsonEscaping.Encode(_data.Path), answer, StringComparison.Ordinal);
             Assert.DoesNotContain(Ascii, answer, StringComparison.Ordinal);

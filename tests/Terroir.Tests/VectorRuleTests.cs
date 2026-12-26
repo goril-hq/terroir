@@ -25,7 +25,7 @@ public sealed class VectorRuleTests : IDisposable
     };
 
     // {temp} in a vector is a host path (Windows form) whose files live in the fixture's folder.
-    private readonly HostFixture _fixture = new("apdlc-vectors-");
+    private readonly HostFixture _fixture = new("terroir-vectors-");
 
     public void Dispose() => _fixture.Dispose();
 

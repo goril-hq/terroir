@@ -21,7 +21,7 @@ public class SocketRootTests
     public void A_worktree_under_temp_moves_to_the_profile_root()
     {
         var obj = @"C:\Users\someone\AppData\Local\Temp\wt\e\tests\Terroir.Tests\obj\sock";
-        Assert.Equal(Path.Combine(Profile, ".apdlc-test-sock"), ServiceTestKit.ChooseSocketRoot(null, obj, windows: true, Profile, Temp));
+        Assert.Equal(Path.Combine(Profile, ".terroir-test-sock"), ServiceTestKit.ChooseSocketRoot(null, obj, windows: true, Profile, Temp));
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public class SocketRootTests
     public void An_obj_folder_too_long_for_a_socket_moves_to_the_temp_folder_off_windows()
     {
         var obj = "/home/someone/" + new string('d', 80) + "/tests/Terroir.Tests/obj/sock";
-        Assert.Equal(Path.Combine("/tmp/", "apdlc-test-sock"), ServiceTestKit.ChooseSocketRoot(null, obj, windows: false, "/home/someone", "/tmp/"));
+        Assert.Equal(Path.Combine("/tmp/", "terroir-test-sock"), ServiceTestKit.ChooseSocketRoot(null, obj, windows: false, "/home/someone", "/tmp/"));
         Assert.Equal("/home/someone/example/obj/sock", ServiceTestKit.ChooseSocketRoot(null, "/home/someone/example/obj/sock", windows: false, "/home/someone", "/tmp/"));
     }
 

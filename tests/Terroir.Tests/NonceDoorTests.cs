@@ -243,7 +243,7 @@ public sealed class NonceDoorTests : IDisposable
     public void A_name_that_is_not_64_lower_case_hex_is_refused_before_any_path_is_built(string nonce)
     {
         // A file the traversal would reach, one folder up, which must stay untouched.
-        var outside = Path.Combine(Path.GetDirectoryName(_dir.Path)!, "apdlc-nonce-outside-" + NewName()[..8] + ".json");
+        var outside = Path.Combine(Path.GetDirectoryName(_dir.Path)!, "terroir-nonce-outside-" + NewName()[..8] + ".json");
         var inside = Path.Combine(_dir.Path, "sub");
         var door = new NonceDoor(inside, _facts, _clock);
 
@@ -282,10 +282,10 @@ public sealed class NonceDoorTests : IDisposable
     [Fact]
     public void The_nonce_folder_is_beside_the_service_settings()
     {
-        Assert.Equal("/etc/apdlc/nonce", InstallLayout.For(new FakeHost(HostOs.Linux, "/home/someone")).NonceDir);
-        Assert.Equal("/Library/Application Support/apdlc/config/nonce", InstallLayout.For(new FakeHost(HostOs.MacOS, "/Users/someone")).NonceDir);
+        Assert.Equal("/etc/terroir/nonce", InstallLayout.For(new FakeHost(HostOs.Linux, "/home/someone")).NonceDir);
+        Assert.Equal("/Library/Application Support/terroir/config/nonce", InstallLayout.For(new FakeHost(HostOs.MacOS, "/Users/someone")).NonceDir);
         var windows = new FakeHost(HostOs.Windows, @"C:\Users\someone", new() { ["ProgramFiles"] = @"C:\Program Files", ["ProgramData"] = @"C:\ProgramData" });
-        Assert.Equal(@"C:\ProgramData\apdlc\config\nonce", InstallLayout.For(windows).NonceDir);
+        Assert.Equal(@"C:\ProgramData\terroir\config\nonce", InstallLayout.For(windows).NonceDir);
     }
 
     // The OS facts on a file the test (an ordinary user) wrote: on Windows not owned by administrators;
@@ -350,7 +350,7 @@ public sealed class NonceDoorTests : IDisposable
         {
             ("S-1-5-32-544", System.Security.AccessControl.FileSystemRights.FullControl),
             ("S-1-5-18", System.Security.AccessControl.FileSystemRights.FullControl),
-            ("S-1-5-80-1276413062-2153669919-1856632775-1957594952-2958188325", System.Security.AccessControl.FileSystemRights.Modify),
+            ("S-1-5-80-3035041428-3774866122-2653868220-2715525614-1088668436", System.Security.AccessControl.FileSystemRights.Modify),
         })
         {
             security.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(new System.Security.Principal.SecurityIdentifier(sid), rights,
@@ -368,13 +368,13 @@ public sealed class NonceDoorTests : IDisposable
         Assert.Null(SystemNonceFileFacts.WindowsAclProblem(DesignedAcl(), "nonce"));
     }
 
-    // The door renames and deletes each nonce as NT SERVICE\apdlc: a folder without its Modify entry
+    // The door renames and deletes each nonce as NT SERVICE\terroir: a folder without its Modify entry
     // refuses every nonce, so doctor must not call it right.
     [WindowsFact]
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public void Windows_acl_without_the_services_modify_entry_is_a_problem()
     {
-        var service = new System.Security.Principal.SecurityIdentifier("S-1-5-80-1276413062-2153669919-1856632775-1957594952-2958188325");
+        var service = new System.Security.Principal.SecurityIdentifier("S-1-5-80-3035041428-3774866122-2653868220-2715525614-1088668436");
         var inherit = System.Security.AccessControl.InheritanceFlags.ContainerInherit | System.Security.AccessControl.InheritanceFlags.ObjectInherit;
 
         var missing = DesignedAcl();
@@ -676,10 +676,10 @@ public sealed class NonceDoorTests : IDisposable
     [Fact]
     public void The_door_runs_only_as_root_or_the_service_account()
     {
-        Assert.Null(NonceDoor.IdentityProblem(0, () => throw new InvalidOperationException("not asked for root"), "apdlc"));
-        Assert.Null(NonceDoor.IdentityProblem(998, () => 998, "apdlc"));
-        Assert.Contains("neither root nor the service account apdlc (uid 998)", NonceDoor.IdentityProblem(1000, () => 998, "apdlc"));
-        Assert.Contains("(unknown)", NonceDoor.IdentityProblem(1000, () => null, "apdlc"));
+        Assert.Null(NonceDoor.IdentityProblem(0, () => throw new InvalidOperationException("not asked for root"), "terroir"));
+        Assert.Null(NonceDoor.IdentityProblem(998, () => 998, "terroir"));
+        Assert.Contains("neither root nor the service account terroir (uid 998)", NonceDoor.IdentityProblem(1000, () => 998, "terroir"));
+        Assert.Contains("(unknown)", NonceDoor.IdentityProblem(1000, () => null, "terroir"));
     }
 
     // What the service logs: the check that refused, never the nonce.
@@ -787,7 +787,7 @@ public sealed class NonceRouteTests : IAsyncLifetime
         var (status, body) = await Get("/audit?since=2026-11-28T10:00:00Z");
 
         Assert.Equal(HttpStatusCode.Forbidden, status);
-        Assert.Contains("apdlc door audit.read", body);
+        Assert.Contains("terroir door audit.read", body);
         Assert.DoesNotContain("late", body);
     }
 

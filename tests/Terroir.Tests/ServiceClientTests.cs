@@ -8,8 +8,8 @@ using Terroir.Core.Platform;
 namespace Terroir.Tests;
 
 /// <summary>
-/// The CLI reaches the service the way the hook does (design 2a): the socket when APDLC_SOCKET is
-/// set or the service's config file exists, and then never TCP; TCP on APDLC_PORT otherwise. On a
+/// The CLI reaches the service the way the hook does (design 2a): the socket when TERROIR_SOCKET is
+/// set or the service's config file exists, and then never TCP; TCP on TERROIR_PORT otherwise. On a
 /// service install the reading and tightening commands go through the service, and the loosening
 /// ones write the control state directly, which needs elevation (design 3).
 /// </summary>
@@ -43,7 +43,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
     private string SocketPath()
     {
         Directory.CreateDirectory(_socketDir);
-        var path = Path.Combine(_socketDir, "apdlc.sock");
+        var path = Path.Combine(_socketDir, "terroir.sock");
         Assert.True(Service.SocketPathFits(path, Service.SocketPathLimit), $"test socket path is {path.Length} characters");
         return path;
     }
@@ -60,7 +60,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
     private string ConfigFile() => _dir.Write("config/service.json", "{}");
 
     // The install's nonce folder is beside service.json: the door the service opens and the folder
-    // apdlc door writes in are the same one.
+    // terroir door writes in are the same one.
     private string NonceFolder() => Directory.CreateDirectory(Path.Combine(_dir.Path, "config", "nonce")).FullName;
 
     private NonceDoor Door() => new(NonceFolder(), new FakeNonceFacts(), TimeProvider.System);
@@ -84,7 +84,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
         var port = ServiceTestKit.FreePort();
         await Start(new ServiceListen(socket, null), ServiceInstall.Service, Path.Combine(_dir.Path, "a"));
         await Start(new ServiceListen(null, $"http://127.0.0.1:{Port(port)}"), ServiceInstall.Container, Path.Combine(_dir.Path, "b"));
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_SOCKET"] = socket, ["APDLC_PORT"] = Port(port) });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["TERROIR_SOCKET"] = socket, ["TERROIR_PORT"] = Port(port) });
 
         using var client = ServiceClient.Connect(host);
         var health = await client.GetAsync("/health");
@@ -98,7 +98,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
     {
         var port = ServiceTestKit.FreePort();
         await Start(new ServiceListen(null, $"http://127.0.0.1:{Port(port)}"), ServiceInstall.Container, Path.Combine(_dir.Path, "b"));
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_PORT"] = Port(port) });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["TERROIR_PORT"] = Port(port) });
 
         using var client = ServiceClient.Connect(host);
         var health = await client.GetAsync("/health");
@@ -111,12 +111,12 @@ public sealed class ServiceClientTests : IAsyncLifetime
     public async Task On_a_service_install_a_missing_socket_fails_and_tcp_sees_nothing()
     {
         // The service removed its socket on stop; a program squats the port.
-        using var squatter = new FakeHttpService("""{"status":"ok","product":"apdlc"}""");
+        using var squatter = new FakeHttpService("""{"status":"ok","product":"terroir"}""");
         var host = new FakeHost(HostOs.Linux, "/home/someone", new()
         {
             [Program.ServiceConfigVariable] = ConfigFile(),
-            ["APDLC_SOCKET"] = Path.Combine(_socketDir, "gone.sock"),
-            ["APDLC_PORT"] = Port(squatter.Port),
+            ["TERROIR_SOCKET"] = Path.Combine(_socketDir, "gone.sock"),
+            ["TERROIR_PORT"] = Port(squatter.Port),
         });
 
         using var client = ServiceClient.Connect(host);
@@ -135,14 +135,14 @@ public sealed class ServiceClientTests : IAsyncLifetime
         using var client = ServiceClient.Connect(host);
 
         Assert.True(client.ServiceInstall);
-        Assert.Equal("/run/apdlc/apdlc.sock", client.SocketPath);
+        Assert.Equal("/run/terroir/terroir.sock", client.SocketPath);
     }
 
     [Fact]
     public void In_the_container_the_client_takes_the_port_the_service_listens_on()
     {
-        // Compose publishes APDLC_PORT on the host; inside, the service listens on APDLC_LISTEN.
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_LISTEN"] = "http://0.0.0.0:27613", ["APDLC_PORT"] = "30001" });
+        // Compose publishes TERROIR_PORT on the host; inside, the service listens on TERROIR_LISTEN.
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["TERROIR_LISTEN"] = "http://0.0.0.0:27613", ["TERROIR_PORT"] = "30001" });
 
         using var client = ServiceClient.Connect(host);
 
@@ -152,7 +152,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
     [Fact]
     public void A_windows_host_without_program_data_is_no_service_install()
     {
-        var host = new FakeHost(HostOs.Windows, @"C:\Users\someone", new() { ["APDLC_PORT"] = "30001" });
+        var host = new FakeHost(HostOs.Windows, @"C:\Users\someone", new() { ["TERROIR_PORT"] = "30001" });
 
         using var client = ServiceClient.Connect(host);
 
@@ -171,7 +171,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
         var host = new FakeHost(HostOs.Linux, "/home/someone", new()
         {
             [Program.ServiceConfigVariable] = ConfigFile(),
-            ["APDLC_SOCKET"] = socket,
+            ["TERROIR_SOCKET"] = socket,
             [DataRoot.OverrideVariable] = userData,
         });
 
@@ -197,7 +197,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
         var socket = SocketPath();
         var serviceData = Path.Combine(_dir.Path, "service-data");
         await Start(new ServiceListen(socket, null), ServiceInstall.Service, serviceData);
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["APDLC_SOCKET"] = socket });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["TERROIR_SOCKET"] = socket });
 
         var (code, output, error) = Cli(host, "revoke", "github", "--project", "example");
 
@@ -218,14 +218,14 @@ public sealed class ServiceClientTests : IAsyncLifetime
             new ServiceListen(socket, null), ServiceInstall.Service, [Path.Combine(_dir.Path, "proj")], null, null);
         _apps.Add(app);
         await app.StartAsync();
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["APDLC_SOCKET"] = socket });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["TERROIR_SOCKET"] = socket });
 
         var killed = Cli(host, "kill", "--project", "exmaple");
         var revoked = Cli(host, "revoke", "github", "--project", "exmaple");
         var fine = Cli(host, "revoke", "GitHub", "--project", "Example");
 
         Assert.Equal(Program.Found, killed.Code);
-        Assert.Contains("no registered Project has this id. apdlc kill with no --project always works", killed.Error);
+        Assert.Contains("no registered Project has this id. terroir kill with no --project always works", killed.Error);
         Assert.Equal(Program.Found, revoked.Code);
         Assert.Contains("no registered Project has this id.", revoked.Error);
         Assert.True(fine.Code == Program.Ok, fine.Error);
@@ -237,7 +237,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
     {
         var socket = SocketPath();
         await Start(new ServiceListen(socket, null), ServiceInstall.Service, Path.Combine(_dir.Path, "d"));
-        using var client = ServiceClient.Connect(new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_SOCKET"] = socket }));
+        using var client = ServiceClient.Connect(new FakeHost(HostOs.Linux, "/home/someone", new() { ["TERROIR_SOCKET"] = socket }));
 
         await client.PostAsync("/control/kill", "{}");
         foreach (var path in new[] { "/control/resume", "/control/restore", "/control" })
@@ -259,7 +259,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
         File.WriteAllText(Path.Combine(data, "audit", "audit-2026-11-28.jsonl"),
             """{"at":"2026-11-28T11:00:00+00:00","session":"late","tool":"Edit"}""" + "\n");
         await Start(new ServiceListen(socket, null), ServiceInstall.Service, data, Door());
-        using var client = ServiceClient.Connect(new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_SOCKET"] = socket }));
+        using var client = ServiceClient.Connect(new FakeHost(HostOs.Linux, "/home/someone", new() { ["TERROIR_SOCKET"] = socket }));
 
         var e = await Assert.ThrowsAsync<ServiceUnavailableException>(() => client.GetAsync("/audit?since=2026-11-28T10:00:00Z"));
 
@@ -331,7 +331,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
         var host = new FakeHost(OperatingSystem.IsWindows() ? HostOs.Windows : HostOs.Linux, "/home/someone", new()
         {
             [Program.ServiceConfigVariable] = ConfigFile(),
-            ["APDLC_SOCKET"] = socket,
+            ["TERROIR_SOCKET"] = socket,
             [DataRoot.OverrideVariable] = Path.Combine(_dir.Path, "user-data"),
         });
         DoorClient.ElevationOverride.Value = true;
@@ -349,13 +349,13 @@ public sealed class ServiceClientTests : IAsyncLifetime
         var socket = SocketPath();
         await Start(new ServiceListen(socket, null), ServiceInstall.Service, Path.Combine(_dir.Path, "service-data"), Door());
         var transcripts = Directory.CreateDirectory(Path.Combine(_dir.Path, "transcripts")).FullName;
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["APDLC_SOCKET"] = socket });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["TERROIR_SOCKET"] = socket });
         DoorClient.ElevationOverride.Value = false;
 
         var (code, output, error) = Cli(host, "compare", "--transcripts", transcripts);
 
         Assert.Equal(Program.Found, code);
-        Assert.Contains("apdlc door", error);
+        Assert.Contains("terroir door", error);
         Assert.Contains("elevated", error);
         Assert.Empty(output);
         Assert.Empty(Directory.GetFiles(NonceFolder()));
@@ -384,7 +384,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
     {
         var socket = SocketPath();
         await Start(new ServiceListen(socket, null), ServiceInstall.Service, Path.Combine(_dir.Path, "service-data"), Door());
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["APDLC_SOCKET"] = socket });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["TERROIR_SOCKET"] = socket });
         Assert.Equal(Program.Ok, Cli(host, "kill", "--project", "example", "--by", "someone", "--reason", "test").Code);
         DoorClient.ElevationOverride.Value = true;
 
@@ -401,7 +401,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
     {
         var socket = SocketPath();
         await Start(new ServiceListen(socket, null), ServiceInstall.Service, Path.Combine(_dir.Path, "service-data"), Door());
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["APDLC_SOCKET"] = socket });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["TERROIR_SOCKET"] = socket });
         Assert.Equal(Program.Ok, Cli(host, "kill", "--project", "example").Code);
         Assert.Equal(Program.Ok, Cli(host, "revoke", "github", "--project", "other").Code);
         DoorClient.ElevationOverride.Value = false;
@@ -435,7 +435,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
         var socket = SocketPath();
         var data = Path.Combine(_dir.Path, "service-data");
         await Start(new ServiceListen(socket, null), ServiceInstall.Service, data, Door());
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["APDLC_SOCKET"] = socket });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["TERROIR_SOCKET"] = socket });
         DoorClient.ElevationOverride.Value = true;
 
         var set = CliIn(host, fake + "\r\n", "secret", "set", "FAKE_A_PAT");
@@ -483,7 +483,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
         var extra = Cli(host, "secret", "set", "FAKE_A_PAT", "fake-secret-value-0123456789");
 
         Assert.Equal(Program.Usage, door.Code);
-        Assert.Contains("apdlc secret set", door.Error);
+        Assert.Contains("terroir secret set", door.Error);
         Assert.Equal(Program.Usage, extra.Code);
         Assert.DoesNotContain("fake-secret-value", extra.Error);
     }
@@ -525,7 +525,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
         Directory.CreateDirectory(Path.Combine(data, "audit"));
         File.WriteAllText(Path.Combine(data, "audit", "audit-2026-12-02.jsonl"), """{"at":"2026-12-02T11:00:00+00:00","session":"late","tool":"Edit"}""" + "\n");
         await Start(new ServiceListen(socket, null), ServiceInstall.Service, data, Door());
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["APDLC_SOCKET"] = socket });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["TERROIR_SOCKET"] = socket });
         DoorClient.ElevationOverride.Value = true;
 
         var (code, output, error) = Cli(host, "door", "audit.read", "--since", "2026-12-01T00:00:00Z");
@@ -541,7 +541,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
         var socket = SocketPath();
         var folder = Directory.CreateDirectory(Path.Combine(_dir.Path, "example")).FullName;
         await Start(new ServiceListen(socket, null), ServiceInstall.Service, Path.Combine(_dir.Path, "service-data"), Door());
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["APDLC_SOCKET"] = socket });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["TERROIR_SOCKET"] = socket });
         DoorClient.ElevationOverride.Value = true;
 
         var (code, output, error) = Cli(host, "door", "access.check", "--path", folder);
@@ -556,17 +556,17 @@ public sealed class ServiceClientTests : IAsyncLifetime
     {
         var socket = SocketPath();
         await Start(new ServiceListen(socket, null), ServiceInstall.Service, Path.Combine(_dir.Path, "service-data"));
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["APDLC_SOCKET"] = socket });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["TERROIR_SOCKET"] = socket });
         DoorClient.ElevationOverride.Value = true;
 
         var (code, _, error) = Cli(host, "door", "control.read");
 
         Assert.Equal(Program.Found, code);
         Assert.Contains("upgrade", error);
-        Assert.False(Directory.Exists(Path.Combine(_dir.Path, "config", "nonce")), "apdlc door created the nonce folder");
+        Assert.False(Directory.Exists(Path.Combine(_dir.Path, "config", "nonce")), "terroir door created the nonce folder");
     }
 
-    // A session sets APDLC_SOCKET and APDLC_SERVICE_CONFIG in the user's environment; an elevated
+    // A session sets TERROIR_SOCKET and TERROIR_SERVICE_CONFIG in the user's environment; an elevated
     // terminal inherits them. The elevated client must neither write a nonce in the decoy's folder
     // nor connect to the decoy's socket, where the session would replay the nonce.
     [Fact]
@@ -577,7 +577,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
         using var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
         listener.Bind(new UnixDomainSocketEndPoint(decoySocket));
         listener.Listen();
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["APDLC_SOCKET"] = decoySocket });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["TERROIR_SOCKET"] = decoySocket });
         DoorClient.ElevationOverride.Value = true;
         DoorClient.TargetOverride.Value = null;
         var output = new StringWriter();
@@ -587,7 +587,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
 
         Assert.Equal(Program.Found, code);
         Assert.Empty(Directory.GetFiles(decoyNonces));
-        Assert.False(listener.Poll(0, SelectMode.SelectRead), "the elevated client connected to the socket named by APDLC_SOCKET");
+        Assert.False(listener.Poll(0, SelectMode.SelectRead), "the elevated client connected to the socket named by TERROIR_SOCKET");
         Assert.DoesNotContain(decoySocket, error.ToString());
         Assert.Empty(output.ToString());
     }
@@ -596,14 +596,14 @@ public sealed class ServiceClientTests : IAsyncLifetime
     public void The_door_target_comes_from_the_layout_whatever_the_environment()
     {
         DoorClient.TargetOverride.Value = null;
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = "/tmp/decoy/service.json", ["APDLC_SOCKET"] = "/tmp/decoy/apdlc.sock" });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = "/tmp/decoy/service.json", ["TERROIR_SOCKET"] = "/tmp/decoy/terroir.sock" });
 
         var target = DoorClient.Target(host);
 
         Assert.NotNull(target);
-        Assert.Equal("/etc/apdlc/service.json", target.ConfigFile);
-        Assert.Equal("/run/apdlc/apdlc.sock", target.SocketPath);
-        Assert.Equal("/etc/apdlc/nonce", target.NonceDir);
+        Assert.Equal("/etc/terroir/service.json", target.ConfigFile);
+        Assert.Equal("/run/terroir/terroir.sock", target.SocketPath);
+        Assert.Equal("/etc/terroir/nonce", target.NonceDir);
     }
 
     [Fact]
@@ -660,7 +660,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
     {
         // The service is down: the file was written, the call never arrived.
         var nonces = NonceFolder();
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["APDLC_SOCKET"] = Path.Combine(_socketDir, "gone.sock") });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["TERROIR_SOCKET"] = Path.Combine(_socketDir, "gone.sock") });
         DoorClient.ElevationOverride.Value = true;
 
         var (code, _, error) = Cli(host, "door", "control.read");
@@ -834,16 +834,16 @@ public sealed class ServiceClientTests : IAsyncLifetime
     }
 
     // Two services: the install's own socket (the layout's, through the door client's seam) and a
-    // listener APDLC_SOCKET names, as a session could set it. The kill switch and the control view
-    // talk to the install only, and say APDLC_SOCKET was ignored.
+    // listener TERROIR_SOCKET names, as a session could set it. The kill switch and the control view
+    // talk to the install only, and say TERROIR_SOCKET was ignored.
     private async Task<(FakeHost Host, string Installed, string Decoy)> InstallAndDecoy(string? serviceConfig)
     {
         var installed = SocketPath();
         var decoyDir = Directory.CreateDirectory(Path.Combine(_socketDir, "d")).FullName;
-        var decoy = Path.Combine(decoyDir, "apdlc.sock");
+        var decoy = Path.Combine(decoyDir, "terroir.sock");
         await Start(new ServiceListen(installed, null), ServiceInstall.Service, Path.Combine(_dir.Path, "installed-data"), Door());
         await Start(new ServiceListen(decoy, null), ServiceInstall.Manual, Path.Combine(_dir.Path, "decoy-data"));
-        var vars = new Dictionary<string, string> { ["APDLC_SOCKET"] = decoy };
+        var vars = new Dictionary<string, string> { ["TERROIR_SOCKET"] = decoy };
         if (serviceConfig is not null)
         {
             vars[Program.ServiceConfigVariable] = serviceConfig;
@@ -871,7 +871,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
     [Theory]
     [InlineData("kill")]
     [InlineData("revoke")]
-    public async Task The_kill_switch_talks_to_the_installed_socket_whatever_APDLC_SOCKET_says(string action)
+    public async Task The_kill_switch_talks_to_the_installed_socket_whatever_TERROIR_SOCKET_says(string action)
     {
         var (host, installed, decoy) = await InstallAndDecoy(ConfigFile());
         AtTheInstall(installed);
@@ -880,7 +880,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
         var (code, _, error) = Run(host, args);
 
         Assert.True(code == Program.Ok, $"exit {code}: {error}");
-        Assert.Contains($"APDLC_SOCKET ({decoy}) is ignored", error);
+        Assert.Contains($"TERROIR_SOCKET ({decoy}) is ignored", error);
         using var real = ServiceClient.Installed(installed);
         using var other = ServiceClient.Installed(decoy);
         var expected = action == "kill" ? "\"killed\":true" : "\"github\"";
@@ -890,11 +890,11 @@ public sealed class ServiceClientTests : IAsyncLifetime
         // The control view reads the same install.
         var view = Run(host, "status", "--project", "example");
         Assert.Equal(Program.Ok, view.Code);
-        Assert.Contains($"APDLC_SOCKET ({decoy}) is ignored", view.Error);
+        Assert.Contains($"TERROIR_SOCKET ({decoy}) is ignored", view.Error);
         Assert.Contains(action == "kill" ? "kill switch: ON for example" : "revoked: github for example", view.Output);
     }
 
-    // APDLC_SERVICE_CONFIG naming a missing file cannot turn a kill on an install into an error.
+    // TERROIR_SERVICE_CONFIG naming a missing file cannot turn a kill on an install into an error.
     [Fact]
     public async Task A_kill_on_an_install_ignores_a_service_config_variable_naming_a_missing_file()
     {
@@ -910,7 +910,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
 
     // Elevated, doctor's service lines come from the install too; unelevated it reports the hooks' path.
     [Fact]
-    public async Task Elevated_doctor_probes_the_installed_socket_not_APDLC_SOCKET()
+    public async Task Elevated_doctor_probes_the_installed_socket_not_TERROIR_SOCKET()
     {
         var (host, installed, decoy) = await InstallAndDecoy(ConfigFile());
         AtTheInstall(installed);
@@ -920,7 +920,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
         var unelevated = new StringWriter();
         Terroir.Cli.Doctor.Run(unelevated, host, new FakeDoctorProbes { Elevated = false });
 
-        Assert.Contains($"APDLC_SOCKET ({decoy}) is ignored", elevated.ToString());
+        Assert.Contains($"TERROIR_SOCKET ({decoy}) is ignored", elevated.ToString());
         Assert.Contains($"socket {installed}", elevated.ToString());
         Assert.Contains("install service", elevated.ToString());
         Assert.Contains($"socket {decoy}", unelevated.ToString());
@@ -933,7 +933,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
         var socket = SocketPath();
         var door = new NonceDoor(NonceFolder(), new FakeNonceFacts { Owned = false }, TimeProvider.System);
         await Start(new ServiceListen(socket, null), ServiceInstall.Service, Path.Combine(_dir.Path, "service-data"), door);
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["APDLC_SOCKET"] = socket });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["TERROIR_SOCKET"] = socket });
         DoorClient.ElevationOverride.Value = true;
 
         var (code, _, error) = Cli(host, "door", "control.read");
@@ -949,7 +949,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
     {
         var socket = SocketPath();
         await Start(new ServiceListen(socket, null), ServiceInstall.Service, Path.Combine(_dir.Path, "service-data"));
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["APDLC_SOCKET"] = socket });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["TERROIR_SOCKET"] = socket });
         DoorClient.ElevationOverride.Value = true;
 
         var (code, output, error) = Cli(host, "status");
@@ -991,7 +991,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
         var host = new FakeHost(HostOs.Linux, "/home/someone", new()
         {
             [Program.ServiceConfigVariable] = ConfigFile(),
-            ["APDLC_SOCKET"] = Path.Combine(_socketDir, "gone.sock"),
+            ["TERROIR_SOCKET"] = Path.Combine(_socketDir, "gone.sock"),
         });
 
         var (code, _, error) = Cli(host, "control");
@@ -1006,13 +1006,13 @@ public sealed class ServiceClientTests : IAsyncLifetime
     {
         var socket = SocketPath();
         await Start(new ServiceListen(socket, null), ServiceInstall.Service, Path.Combine(_dir.Path, "d"));
-        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["APDLC_SOCKET"] = socket });
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [Program.ServiceConfigVariable] = ConfigFile(), ["TERROIR_SOCKET"] = socket });
 
         var (code, output, error) = Cli(host, "health");
 
         Assert.True(code == Program.Ok, $"exit {code}: {error}");
         Assert.Contains($"200 the socket {socket}", output);
-        Assert.Equal(Program.Found, Cli(new FakeHost(HostOs.Linux, "/home/someone", new() { ["APDLC_SOCKET"] = Path.Combine(_socketDir, "gone.sock") }), "health").Code);
+        Assert.Equal(Program.Found, Cli(new FakeHost(HostOs.Linux, "/home/someone", new() { ["TERROIR_SOCKET"] = Path.Combine(_socketDir, "gone.sock") }), "health").Code);
     }
 
     // A Windows host whose ProgramData is a folder of the test: the layout's config, socket and
@@ -1021,7 +1021,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
     private (FakeHost Host, string Config, string Socket, string Data) WindowsLayout(Dictionary<string, string>? extra = null, bool withConfig = true)
     {
         var programData = Path.Combine(_dir.Path, "pd");
-        var config = programData + @"\apdlc\config\service.json";
+        var config = programData + @"\terroir\config\service.json";
         if (withConfig)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(config)!);
@@ -1034,17 +1034,17 @@ public sealed class ServiceClientTests : IAsyncLifetime
             vars[k] = v;
         }
 
-        return (new FakeHost(HostOs.Windows, @"C:\Users\someone", vars), config, programData + @"\apdlc\run\apdlc.sock", programData + @"\apdlc\data");
+        return (new FakeHost(HostOs.Windows, @"C:\Users\someone", vars), config, programData + @"\terroir\run\terroir.sock", programData + @"\terroir\data");
     }
 
     [Fact]
     public void A_mistyped_override_is_an_error_even_when_the_layout_config_exists()
     {
-        using var squatter = new FakeHttpService("""{"status":"ok","product":"apdlc"}""");
+        using var squatter = new FakeHttpService("""{"status":"ok","product":"terroir"}""");
         var (host, _, _, _) = WindowsLayout(new()
         {
             [Program.ServiceConfigVariable] = Path.Combine(_dir.Path, "typo.json"),
-            ["APDLC_PORT"] = Port(squatter.Port),
+            ["TERROIR_PORT"] = Port(squatter.Port),
             [DataRoot.OverrideVariable] = Path.Combine(_dir.Path, "user-data"),
         });
 
@@ -1076,11 +1076,11 @@ public sealed class ServiceClientTests : IAsyncLifetime
     [Fact]
     public void A_service_install_whose_socket_cannot_be_told_never_uses_tcp()
     {
-        using var squatter = new FakeHttpService("""{"status":"ok","product":"apdlc"}""");
+        using var squatter = new FakeHttpService("""{"status":"ok","product":"terroir"}""");
         var host = new FakeHost(HostOs.Windows, @"C:\Users\someone", new()
         {
             [Program.ServiceConfigVariable] = ConfigFile(),
-            ["APDLC_PORT"] = Port(squatter.Port),
+            ["TERROIR_PORT"] = Port(squatter.Port),
         });
 
         var e = Assert.Throws<ServiceUnavailableException>(() => ServiceClient.Connect(host));
@@ -1089,14 +1089,14 @@ public sealed class ServiceClientTests : IAsyncLifetime
         DoorClient.TargetOverride.Value = null;
         var (code, _, error) = Run(host, "control");
 
-        Assert.Contains("APDLC_SOCKET", e.Message);
+        Assert.Contains("TERROIR_SOCKET", e.Message);
         Assert.Equal(Program.Found, code);
         Assert.Contains("never reached over TCP", error);
         Assert.Equal(0, squatter.Requests);
     }
 
     [Fact]
-    public void A_leftover_apdlc_data_is_named_and_ignored_on_a_service_install()
+    public void A_leftover_terroir_data_is_named_and_ignored_on_a_service_install()
     {
         var leftover = Path.Combine(_dir.Path, "leftover");
         var (host, _, _, data) = WindowsLayout(new() { [DataRoot.OverrideVariable] = leftover });
@@ -1105,10 +1105,10 @@ public sealed class ServiceClientTests : IAsyncLifetime
         var (code, output, error) = Cli(host, "resume");
 
         Assert.Equal(data, root);
-        Assert.Contains($"APDLC_DATA ({leftover}) is ignored", note);
+        Assert.Contains($"TERROIR_DATA ({leftover}) is ignored", note);
         Assert.True(code == Program.Ok, $"exit {code}: {error}");
-        Assert.Contains("note: APDLC_DATA", output);
-        Assert.False(Directory.Exists(leftover), "resume wrote the leftover APDLC_DATA");
+        Assert.Contains("note: TERROIR_DATA", output);
+        Assert.False(Directory.Exists(leftover), "resume wrote the leftover TERROIR_DATA");
     }
 
     [Fact]
@@ -1140,10 +1140,10 @@ public sealed class ServiceClientTests : IAsyncLifetime
         var logged = new List<string>();
         var error = new StringWriter();
 
-        Program.ReportStartupError("apdlc: bad service.json", error, underServiceManager: true, logged.Add);
-        Program.ReportStartupError("apdlc: by hand", error, underServiceManager: false, logged.Add);
+        Program.ReportStartupError("terroir: bad service.json", error, underServiceManager: true, logged.Add);
+        Program.ReportStartupError("terroir: by hand", error, underServiceManager: false, logged.Add);
 
-        Assert.Equal(["apdlc: bad service.json"], logged);
+        Assert.Equal(["terroir: bad service.json"], logged);
         Assert.Contains("by hand", error.ToString());
     }
 
@@ -1152,7 +1152,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
     {
         var error = new StringWriter();
 
-        Program.ReportStartupError("apdlc: bad service.json", error, underServiceManager: true, _ => throw new InvalidOperationException("no source"));
+        Program.ReportStartupError("terroir: bad service.json", error, underServiceManager: true, _ => throw new InvalidOperationException("no source"));
 
         Assert.Contains("bad service.json", error.ToString());
     }
@@ -1163,14 +1163,14 @@ internal static class ServiceTestKit
 {
     /// <summary>
     /// Points the door client at a test install: the elevated client reads only the layout, never
-    /// APDLC_SERVICE_CONFIG or APDLC_SOCKET, so a test hands it the install those variables name
+    /// TERROIR_SERVICE_CONFIG or TERROIR_SOCKET, so a test hands it the install those variables name
     /// through its seam (with a socket check that passes). No install named, no seam: the layout.
     /// </summary>
     public static void DoorAt(IHostEnvironment host)
     {
         if (host.GetVariable(Program.ServiceConfigVariable) is { Length: > 0 } config)
         {
-            var socket = host.GetVariable("APDLC_SOCKET") is { Length: > 0 } set ? set : Path.Combine(Path.GetDirectoryName(config)!, "none.sock");
+            var socket = host.GetVariable("TERROIR_SOCKET") is { Length: > 0 } set ? set : Path.Combine(Path.GetDirectoryName(config)!, "none.sock");
             DoorClient.TargetOverride.Value = new DoorTarget(config, socket, () => null);
         }
         else
@@ -1180,10 +1180,10 @@ internal static class ServiceTestKit
     }
 
     /// <summary>Overrides <see cref="SocketRoot"/>: a short folder the tests may create sockets in.</summary>
-    public const string SocketRootVariable = "APDLC_TEST_SOCKET_ROOT";
+    public const string SocketRootVariable = "TERROIR_TEST_SOCKET_ROOT";
 
     // Room a test needs below the root: a per-class folder and the longest name a test puts in it
-    // (HookScriptTests: p1234\apdlc\run\apdlc.sock).
+    // (HookScriptTests: p1234\terroir\run\terroir.sock).
     private const int SocketRoom = 40;
 
     private static readonly Lazy<string> Root = new(() => ChooseSocketRoot(
@@ -1222,8 +1222,8 @@ internal static class ServiceTestKit
         }
 
         return windows
-            ? Path.Combine(userProfile, ".apdlc-test-sock")
-            : Path.Combine(tempPath, "apdlc-test-sock");
+            ? Path.Combine(userProfile, ".terroir-test-sock")
+            : Path.Combine(tempPath, "terroir-test-sock");
     }
 
     internal static bool SocketRootSuits(string root, bool windows, string userProfile, string tempPath)
@@ -1306,7 +1306,7 @@ internal static class ServiceTestKit
 }
 
 /// <summary>
-/// A loopback program that is not apdlc: it answers every HTTP request with HTTP 200 and a fixed
+/// A loopback program that is not terroir: it answers every HTTP request with HTTP 200 and a fixed
 /// body (or, raw, writes the body without HTTP), and counts the requests.
 /// </summary>
 internal sealed class FakeHttpService : IDisposable

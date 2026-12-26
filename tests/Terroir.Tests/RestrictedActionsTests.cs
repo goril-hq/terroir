@@ -16,7 +16,7 @@ public sealed class RestrictedActionsTests : IDisposable
 
     private static readonly JsonDocumentOptions Options = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
-    private readonly HostFixture _fixture = new("apdlc-restricted-");
+    private readonly HostFixture _fixture = new("terroir-restricted-");
 
     public void Dispose() => _fixture.Dispose();
 
@@ -68,7 +68,7 @@ public sealed class RestrictedActionsTests : IDisposable
         var verdict = rule.Evaluate(context);
         Assert.Equal(Decision.Deny, verdict.Decision);
         Assert.Contains("unknown restricted_actions name", verdict.Reason);
-        Assert.Contains("apdlc doctor", verdict.Reason);
+        Assert.Contains("terroir doctor", verdict.Reason);
         Assert.DoesNotContain("pushes", verdict.Reason);
 
         // A read passes.
@@ -191,7 +191,7 @@ public sealed class RestrictedActionsTests : IDisposable
         Assert.Contains("autonomy policy or client.json cannot be read", verdict.Reason);
         Assert.Contains("not JSON", verdict.Reason);
         Assert.Contains("unknown restricted_actions name", verdict.Reason);
-        Assert.Contains("apdlc doctor", verdict.Reason);
+        Assert.Contains("terroir doctor", verdict.Reason);
         Assert.DoesNotContain("cj", verdict.Reason);
         Assert.DoesNotContain(_fixture.Host("cj"), verdict.Reason);
     }
