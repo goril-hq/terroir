@@ -1,6 +1,6 @@
 # Rename to terroir: implementation plan
 
-**Status:** in progress: Task 1 merged in #18, Tasks 2 to 9 built on `feat/rename-terroir` (an unticked step there is still open), Task 10 not started
+**Status:** in progress: Task 1 merged in #18, Tasks 2 to 9 in #27; Task 10 (release and cut-over) open, an unticked step elsewhere is still open
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -305,7 +305,7 @@ The script takes the new binary and `SHA256SUMS` like `upgrade` does and runs el
 
 ### Task 10: Release and cut-over (each remote step on the user's word)
 
-- [ ] **Step 1:** pull request `feat!: rename apdlc to terroir`, squash merge once CI is green
+- [x] **Step 1:** pull request `feat!: rename apdlc to terroir`, squash merge once CI is green
   (`/pr-flow`).
 - [ ] **Step 2:** tag and release v0.4.0; check the release has `terroir-*` files and the image
   `ghcr.io/<owner>/terroir`.
