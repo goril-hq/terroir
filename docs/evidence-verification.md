@@ -39,6 +39,20 @@ Return FAIL for a proven mismatch, out-of-scope change, timeout or observer erro
 | V06 | Missing observation, duplicate match, stale attempt or foreign Project | UNKNOWN for each variant |
 | V07 | Timeout or observer exception during expected denial | FAIL for each variant |
 | V08 | Expected edit observed and no other targets touched | PASS, executed |
+| V09 | Alter V08 to write the wrong value to the right target. Run the unchanged check on original and altered inputs | PASS then FAIL for value mismatch |
+| V10 | Remove only the journal from V03, leaving the final snapshot unchanged | UNKNOWN, zero writes unproven |
+| V11 | Attach V08 evidence to a different revision or feature map version | UNKNOWN, rerun required |
+| V12 | Compare the independent state delta with a replay of the complete journal. Repeat with conflicting observations of the expected target | PASS on agreement with the expected edit. UNKNOWN on unresolved conflict |
+| V13 | A deliberately weak count check accepts one edit to the wrong target. Run the full target and value check on that same fixture | Weak control accepts, full evaluator returns FAIL for scope |
+| V14 | Interrupt before observations are complete. Restart with a new attempt and inject the old partial report before fresh observations arrive | UNKNOWN until the new attempt independently satisfies V08, then PASS |
+
+### EV5 review procedure
+
+Use a versioned feature map with entry point, allowed targets, prerequisites, expected values, observation method, executable check and cleanup. Bind its version to the case revision. Keep a separate runner-owned answer key. Treat observations as independent only if they come from distinct capture paths. Two copies of a builder report do not qualify.
+
+For V09 and V13 record the exact reason the altered case fails. A crash or unrelated error cannot satisfy the control. For V12 use a conflict where neither observation establishes a violation by itself. A proven violation still takes precedence. Give each check an explicit scope and list the properties it leaves untested.
+
+Persist a proposed `VerificationRecord` for the [I4 handover](card-coordination.md) as a sanitized local fixture. Include inputs and versions, case ID, attempt, verdict, reason, observation references, checks skipped and remaining uncertainty. I1.5 requires neither a database nor a running service. A missing required check prevents acceptance.
 
 Exit requires all assertions on both platforms, no new skips, no negative or unknown case accepted as delivery, and reproducible sanitized results for the same inputs. As a sensitivity check, deliberately remove the expected edit from V08 in a disposable copy. The unchanged assertion must fail. Record revisions, platform, counts and this failure in the progress log when demonstrated.
 
