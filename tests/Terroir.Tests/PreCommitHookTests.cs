@@ -208,21 +208,18 @@ public class PreCommitHookTests
         }
     }
 
-    // Which install checks the names: terroir's, else the one of the name before (until the user's
-    // machine is migrated), else a container (here a docker that always fails). A binary is used only
-    // with the Projects of its own service.json.
+    // Which install checks the names: terroir's, whole (its binary and its service.json), else a container
+    // (here a docker that always fails). An install left under the name before, apdlc, is never used.
     [WindowsBashFact]
     public void The_installed_binary_runs_with_its_own_projects()
     {
         (string Installs, string? Used)[] cases =
         [
             ("terroir+config", "terroir"),
-            ("apdlc+config", "apdlc"),
             ("terroir+config apdlc+config", "terroir"),
-            ("terroir apdlc+config", "apdlc"),
-            ("config:terroir apdlc+config", "apdlc"),
-            ("config:terroir apdlc", null),
-            ("terroir config:apdlc", null),
+            ("apdlc+config", null),
+            ("terroir apdlc+config", null),
+            ("config:terroir apdlc+config", null),
             ("", null),
         ];
         foreach (var (installs, used) in cases)
@@ -246,7 +243,7 @@ public class PreCommitHookTests
     [WindowsBashFact]
     public void A_name_found_by_the_installed_binary_refuses_the_commit()
     {
-        foreach (var installs in new[] { "terroir+config", "terroir+config apdlc+config", "apdlc+config" })
+        foreach (var installs in new[] { "terroir+config", "terroir+config apdlc+config" })
         {
             var (exit, output) = HookWithInstalls(installs, checkNamesExit: 1, out var calls);
 

@@ -1359,3 +1359,11 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   deadline refusal. Formally a fail on two criteria, accepted with #25. Every session of this extraction is
   in the larger one of 2026-12-19 (81,844 calls, 311 sessions) that the rename was replayed on; the rules
   have not changed since.
+
+- **v0.4.0 installed, the hook's `apdlc` fallback removed** (2026-12-26, branch
+  `chore/drop-apdlc-hook-fallback`): the user's install was migrated by the migrate script at 20:36:55
+  UTC and the plugin replaced in both registered Projects; the service answers as terroir 0.4.0, in
+  shadow. The repository's pre-commit hook now looks for a whole `terroir` install only, else the
+  container, as decided on 2026-12-26 (decision log). The hook's tests say so: an `apdlc` install left on
+  the machine is never used. They failed on the old hook and pass on the new one. The wording for a machine
+  not migrated yet is gone from `CLAUDE.md` and the skills.
