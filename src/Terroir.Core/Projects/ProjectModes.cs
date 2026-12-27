@@ -12,6 +12,8 @@ namespace Terroir.Core.Projects;
 /// global mode. It is read from the targets, not from the Project found, so a call that touches an
 /// enforced Project is enforced even when its Project cannot be told. When the text of no target is
 /// enforced, the places the targets and the roots really are count too (links, short names, trailing dots).
+/// That reading only tightens: a target outside every root by its text keeps an enforced global mode,
+/// wherever a link leads. The roots' real places are looked up once, when this is built.
 /// </summary>
 public sealed class ProjectModes
 {
@@ -19,6 +21,7 @@ public sealed class ProjectModes
     private readonly IPathResolver _paths;
     private readonly (string Root, DispatchMode Mode)[] _roots;
     private readonly bool _mixed;
+    private readonly (string Root, DispatchMode Mode)[] _realRoots;
 
     /// <param name="global">The mode of a call under no registered root, and of a root without its own.</param>
     /// <param name="registeredRoots">The roots, as service.json lists them.</param>
@@ -34,6 +37,9 @@ public sealed class ProjectModes
             .Select(r => (r.Root!, r.Mode))
             .ToArray();
         _mixed = _roots.Any(r => r.Mode != global);
+
+        // Once, here: a slow or absent root must never cost a call. One that cannot be looked up keeps its text.
+        _realRoots = _mixed ? [.. _roots.Select(r => (Real(r.Root) ?? r.Root, r.Mode))] : [];
     }
 
     /// <summary>How many registered roots are enforced, by their own mode or the global one.</summary>
@@ -48,15 +54,14 @@ public sealed class ProjectModes
             return _global;
         }
 
-        var named = targets.SelectMany(t => new[] { t.Path, t.MainCheckout }).ToArray();
+        var named = targets.SelectMany(t => new[] { t.Path, t.MainCheckout }).Distinct().ToArray();
         var written = StrictestOf(named, _roots);
-        if (written == DispatchMode.Enforce)
+        if ((written ?? _global) == DispatchMode.Enforce)
         {
             return DispatchMode.Enforce;
         }
 
-        var roots = _roots.Select(r => (Root: Real(r.Root), r.Mode)).Where(r => r.Root is not null).Select(r => (r.Root!, r.Mode)).ToArray();
-        return Strictest(written, StrictestOf(named.SelectMany(RealPlaces), roots)) ?? _global;
+        return Strictest(written, StrictestOf(named.SelectMany(RealPlaces), _realRoots)) ?? _global;
     }
 
     // The place a path really is, and the main checkout of a linked worktree seen only from there.
@@ -81,7 +86,7 @@ public sealed class ProjectModes
             return spelled is not null && _paths.Resolve(spelled, null) is { } local && !NetworkPath.Is(local)
                 && GuardPaths.Resolve(local) is var real && !NetworkPath.Is(real) ? HostPath.Normalise(real, null) : null;
         }
-        catch (Exception e) when (e is not OutOfMemoryException)
+        catch (Exception e) when (e is not (OutOfMemoryException or DeadlineExceededException))
         {
             return null;
         }

@@ -201,6 +201,17 @@ public class ServiceSettingsTests
         Assert.Equal(2, LoadText("{ \"port\": 1, \"port\": 2 }").Port); // the rest of the file loads as before
     }
 
+    [Theory]
+    [InlineData("{ \"/work/other\": \"enforce\" }", "{ \"/work/other\": \"shadow\" }")]
+    [InlineData("{ \"/work/other\": \"enforce\" }", "{ \"/work/example\": \"enforce\" }")]
+    [InlineData("{ \"/work/other\": \"enforce\" }", "null")]
+    public void The_modes_written_twice_are_refused(string first, string second)
+    {
+        var error = Assert.Throws<InvalidDataException>(() => LoadText(
+            "{ " + Registered + ", \"projectModes\": " + first + ", \"projectModes\": " + second + " }"));
+        Assert.Contains("projectModes is written twice", error.Message);
+    }
+
     // Such a root holds no path a call can name, so its mode would act on nothing.
     [Theory]
     [InlineData("work/example")]

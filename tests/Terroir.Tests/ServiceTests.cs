@@ -331,6 +331,18 @@ public sealed class ServiceTests : IAsyncLifetime
         AssertRecordedOnly(await service.Edit(plain, Path.Combine(plain, "x.md")));
     }
 
+    // Outside every root by its text, the call has the global mode: where the link leads only tightens.
+    [Fact]
+    public async Task A_link_into_a_Project_in_shadow_does_not_loosen_global_enforce()
+    {
+        var (a, b) = (Project("a"), Project("b"));
+        var link = Link("link", b);
+        await using var service = await StartModes("enforce", [a, b], new() { [b] = "shadow" });
+
+        AssertDenied(await service.Edit(link, Path.Combine(link, "x.md")));
+        AssertRecordedOnly(await service.Edit(b, Path.Combine(b, "x.md")));
+    }
+
     [Fact]
     public async Task A_root_registered_through_a_link_is_enforced_at_its_real_place()
     {

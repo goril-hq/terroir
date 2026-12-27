@@ -32,12 +32,17 @@ public sealed record ServiceSettings(int Port, string Mode, string[] Packs, stri
             var text = File.ReadAllText(path);
             file = JsonSerializer.Deserialize(text, ServiceSettingsJson.Default.ServiceSettingsFile);
 
-            // The reader keeps the last of two equal keys, in silence. Only here is that refused: the
-            // rest of the file loads as it always did.
-            if (file?.ProjectModes is { } read)
+            // The reader keeps the last of two equal keys, in silence. Only for the modes is that
+            // refused: the rest of the file loads as it always did.
+            if (file is not null)
             {
                 using var doc = JsonDocument.Parse(text, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
-                if (doc.RootElement.GetProperty("projectModes").EnumerateObject().Count() != read.Count)
+                if (doc.RootElement.EnumerateObject().Count(p => p.NameEquals("projectModes")) > 1)
+                {
+                    throw new InvalidDataException($"{path}: projectModes is written twice");
+                }
+
+                if (file.ProjectModes is { } read && doc.RootElement.GetProperty("projectModes").EnumerateObject().Count() != read.Count)
                 {
                     throw new InvalidDataException($"{path}: projectModes gives two modes to one root");
                 }

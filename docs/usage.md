@@ -66,7 +66,9 @@ others follow `mode`. Switch it with `terroir service config` (below), then rest
 - `TERROIR_MODE` replaces the global mode only, never a Project's own.
 - The kill switch and revoked integrations act in every mode. The audit gives each call its own mode.
 - `terroir doctor` and `/health` say how many registered Projects are enforced, never which.
-- A link, an 8.3 short name or a trailing dot that leads into a registered Project counts as that Project.
+- A link, an 8.3 short name or a trailing dot that leads into an enforced Project counts as that Project.
+  The other way it loosens nothing: with the global mode in enforce, a link outside every registered
+  Project that leads into one in shadow is still judged in enforce.
 - Revoking a Project drops its mode. Granting it again gives it the global one.
 
 What this reading does not see is in `docs/known-gaps.md`, section 12.
