@@ -1027,6 +1027,7 @@ public static class Program
             }
 
             var settings = ServiceSettings.Load(file);
+            var hadModes = settings.ProjectModes is not null;
             foreach (var change in changes)
             {
                 settings = change(settings);
@@ -1034,9 +1035,13 @@ public static class Program
 
             settings.Save(file);
             output.WriteLine($"{file}: {settings.Projects.Length} registered Project(s)");
-            if (switches)
+            if (switches || hadModes || settings.ProjectModes is not null)
             {
                 output.WriteLine($"mode {settings.Mode}, {settings.ProjectModes?.Count ?? 0} Project(s) with a mode of their own");
+            }
+
+            if (switches)
+            {
                 output.WriteLine($"This takes effect at the next restart of the service: {RestartCommand(host.Os)}");
             }
 

@@ -131,8 +131,6 @@ public static class Service
         // First, so an unknown mode stops the service before it listens or readies a socket.
         var mode = ServiceMode.Parse(host.GetVariable(ModeVariable));
 
-        var modes = new ProjectModes(mode, projects ?? [], projectModes);
-
         // The door needs a folder only administrators can write: the service install's alone. In the
         // container and a hand-run serve, a user owns everything, so no nonce could prove elevation.
         if (door is not null && install != ServiceInstall.Service)
@@ -219,6 +217,7 @@ public static class Service
         };
         var pathMap = PathMap.FromEnvironment(host);
         var paths = new DefaultPathResolver(pathMap, host.Os);
+        var modes = new ProjectModes(mode, projects ?? [], projectModes, paths);
         var policy = RemoteWritePolicy.FromList(host.GetVariable(PacksVariable));
         var dataRoot = DataRoot.Resolve(host);
         // The machine-wide secret store (CTRL-01), in the data root: the leak rule reads it on every

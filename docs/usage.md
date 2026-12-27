@@ -48,8 +48,8 @@ Every verdict is recorded in the audit, as hashes, never the command's text.
 
 **Shadow and enforce.** In `shadow` mode, the default of a new install, the service records what it
 would decide and lets every call through: compare it with reality first (`terroir compare`, run
-elevated on a service install). In `enforce` mode it refuses. To switch a service install, edit
-`mode` in `service.json` in an elevated editor, then restart the service (Windows:
+elevated on a service install). In `enforce` mode it refuses. To switch a service install, run
+`terroir service config --file <service.json> --mode <shadow|enforce>` elevated (below), then restart the service (Windows:
 `Restart-Service terroir` elevated; Linux: `sudo systemctl restart terroir`). For the container, set
 `TERROIR_MODE` in `.env`. The mode is exactly `shadow` or `enforce`, in lower case, in every install:
 anything else (`Enforce`, a typo) stops the start with the reason, and unset means `shadow`.
@@ -66,6 +66,8 @@ others follow `mode`. Switch it with `terroir service config` (below), then rest
 - `TERROIR_MODE` replaces the global mode only, never a Project's own.
 - The kill switch and revoked integrations act in every mode. The audit gives each call its own mode.
 - `terroir doctor` and `/health` say how many registered Projects are enforced, never which.
+- A link, an 8.3 short name or a trailing dot that leads into a registered Project counts as that Project.
+- Revoking a Project drops its mode. Granting it again gives it the global one.
 
 What this reading does not see is in `docs/known-gaps.md`, section 12.
 
@@ -327,11 +329,14 @@ terroir service config --file "$env:ProgramData\terroir\config\service.json" --e
 ```
 
 Flags are applied in the order given. A root that is not registered is refused and nothing is written:
-write it as `projects` in `service.json` lists it. The file keeps its owner and access list (its mode
-bits on Linux and macOS); when they cannot be kept, nothing is written. The command does not restart the
+write it as `projects` in `service.json` lists it. On Windows the file keeps its owner and
+access list. On Linux and macOS it keeps its mode bits, not its owner and group: run the command with
+`sudo`, and keep the file readable by the service (the install makes it root's, mode 0644). When they
+cannot be kept, nothing is written. The command does not restart the
 service: the change takes effect at the next restart (Windows: `Restart-Service terroir` elevated; Linux:
 `sudo systemctl restart terroir`; macOS: `sudo launchctl kickstart -k system/terroir`). A session that
-runs it is asked.
+runs it is asked where the call is in enforce; in shadow it is only recorded, and the rights on the
+installed file are what stops it.
 
 In `service.json` the modes are in `projectModes`, for example
 `"projectModes": { "/home/someone/example": "enforce" }`. The service does not start when a key is not a

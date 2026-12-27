@@ -302,6 +302,84 @@ public sealed class ServiceTests : IAsyncLifetime
         AssertDenied(await service.Edit(outer, Path.Combine(inner, "x.md"))); // two roots: the strictest
     }
 
+    // A folder link: a junction on Windows (no privilege needed), a symbolic link elsewhere.
+    private string Link(string name, string target)
+    {
+        var link = Path.Combine(_data.Path, name);
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(link, target);
+            return link;
+        }
+
+        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", link, target]) { RedirectStandardOutput = true, CreateNoWindow = true })!;
+        p.WaitForExit();
+        Assert.Equal(0, p.ExitCode);
+        return link;
+    }
+
+    [Fact]
+    public async Task An_enforced_Project_reached_through_a_link_is_enforced()
+    {
+        var (a, b) = (Project("a"), Project("b"));
+        var link = Link("link", a);
+        var plain = Link("plain", b);
+        await using var service = await StartModes("shadow", [a, b], new() { [a] = "enforce" });
+
+        AssertDenied(await service.Edit(link, Path.Combine(link, "x.md")));
+        AssertDenied(await service.Edit(b, Path.Combine(link, "sub", "x.md"))); // not there yet
+        AssertRecordedOnly(await service.Edit(plain, Path.Combine(plain, "x.md")));
+    }
+
+    [Fact]
+    public async Task A_root_registered_through_a_link_is_enforced_at_its_real_place()
+    {
+        var (a, b) = (Project("a"), Project("b"));
+        var link = Link("link", a);
+        await using var service = await StartModes("shadow", [link, b], new() { [link] = "enforce" });
+
+        AssertDenied(await service.Edit(a, Path.Combine(a, "x.md")));
+        AssertDenied(await service.Edit(b, Path.Combine(link, "x.md")));
+        AssertRecordedOnly(await service.Edit(b, Path.Combine(b, "x.md")));
+    }
+
+    // The link leads below the worktree's top, so the .git file is seen from its real place only.
+    [Fact]
+    public async Task A_link_into_a_worktree_of_an_enforced_Project_is_enforced()
+    {
+        var a = Project("a");
+        _data.Write("a/repos/example/.git/HEAD", "ref: refs/heads/main\n");
+        _data.Write("a/repos/example/.git/worktrees/wt/commondir", "../..\n");
+        _data.Write("wt/.git", "gitdir: " + Path.Combine(a, "repos", "example", ".git", "worktrees", "wt") + "\n");
+        _data.Write("wt/src/a.cs", "");
+        var link = Link("link", Path.Combine(_data.Path, "wt", "src"));
+        await using var service = await StartModes("shadow", [a], new() { [a] = "enforce" });
+
+        AssertDenied(await service.Edit(link, Path.Combine(link, "x.md")));
+    }
+
+    // Windows drops a trailing dot: the same folder.
+    [WindowsFact]
+    public async Task An_enforced_root_written_with_a_trailing_dot_is_enforced()
+    {
+        var (a, b) = (Project("a"), Project("b"));
+        await using var service = await StartModes("shadow", [a, b], new() { [a] = "enforce" });
+
+        AssertDenied(await service.Edit(b, a + @".\x.md"));
+    }
+
+    // docs/known-gaps.md, section 12: such a path is never opened.
+    [WindowsFact]
+    public async Task A_device_or_share_spelling_of_an_enforced_root_is_not_looked_up()
+    {
+        var (a, b) = (Project("a"), Project("b"));
+        await using var service = await StartModes("shadow", [a, b], new() { [a] = "enforce" });
+
+        AssertRecordedOnly(await service.Edit(b, @"\\?\" + a + @"\x.md"));
+        AssertRecordedOnly(await service.Edit(b, "//?/" + a.Replace('\\', '/') + "/x.md"));
+        AssertRecordedOnly(await service.Edit(b, @"\\localhost\" + a.Replace(':', '$') + @"\x.md"));
+    }
+
     // docs/known-gaps.md: such a directory names no root, so the working directory decides.
     [Fact]
     public async Task A_directory_built_at_run_time_leaves_the_mode_to_the_working_directory()

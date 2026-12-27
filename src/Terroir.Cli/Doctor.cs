@@ -224,7 +224,7 @@ internal static class Doctor
                     }
 
                     Line("enforced", a.EnforcedProjects is { } enforced
-                        ? $"{Port(enforced)} registered Project(s)"
+                        ? $"{Port(enforced)} registered Project(s), global mode {a.Mode}"
                         : "not reported: the service is older than this client");
                     break;
                 case Answer.Other o:

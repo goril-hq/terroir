@@ -2,6 +2,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Terroir.Core.Projects;
 using Terroir.Core.Rules;
 
 namespace Terroir.Core.Platform;
@@ -28,7 +29,19 @@ public sealed record ServiceSettings(int Port, string Mode, string[] Packs, stri
         ServiceSettingsFile? file;
         try
         {
-            file = JsonSerializer.Deserialize(File.ReadAllText(path), ServiceSettingsJson.Default.ServiceSettingsFile);
+            var text = File.ReadAllText(path);
+            file = JsonSerializer.Deserialize(text, ServiceSettingsJson.Default.ServiceSettingsFile);
+
+            // The reader keeps the last of two equal keys, in silence. Only here is that refused: the
+            // rest of the file loads as it always did.
+            if (file?.ProjectModes is { } read)
+            {
+                using var doc = JsonDocument.Parse(text, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+                if (doc.RootElement.GetProperty("projectModes").EnumerateObject().Count() != read.Count)
+                {
+                    throw new InvalidDataException($"{path}: projectModes gives two modes to one root");
+                }
+            }
         }
         catch (JsonException e)
         {
@@ -161,6 +174,11 @@ public sealed record ServiceSettings(int Port, string Mode, string[] Packs, stri
         var modes = ModesWithout(root);
         if (mode is not null)
         {
+            if (HostPath.Normalise(root, null) is null)
+            {
+                throw new InvalidDataException($"{root} is not a full path, so no call lies under it and its mode would act on nothing: register the Project by its full path");
+            }
+
             modes[root] = mode;
         }
 
@@ -224,7 +242,7 @@ public sealed record ServiceSettings(int Port, string Mode, string[] Packs, stri
         // InvalidOperationException: on Windows, an owner this account may not give.
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            throw new IOException($"{from}: its owner and access cannot be kept, so nothing was written (run this elevated): {e.Message}", e);
+            throw new IOException($"{from}: its access (owner and access list on Windows, mode bits on Linux and macOS) cannot be kept, so nothing was written; run this as an administrator (root): {e.Message}", e);
         }
     }
 

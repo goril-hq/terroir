@@ -179,13 +179,17 @@ service only reads it: it checks the folder, then takes its own claim.
 With a mode per Project (2026-12-27), a call is judged in enforce when one of its targets lies under
 an enforced root: the working directory, a worktree's main checkout, the directory of a `git -C`, the file
 of an edit. A call that reaches an enforced Project another way, from a working directory in shadow, is
-recorded and not refused. With every Project in one mode, nothing here applies.
+recorded and not refused. The same holds from a working directory in no Project while the global mode is
+shadow. Nothing here applies once the global mode is enforce and no Project is in shadow. A link, a short
+name and a trailing dot are followed to the real place (2026-12-27).
 
 | Probe | Shell | What runs | Found | Closed by |
 |---|---|---|---|---|
-| `git -C "$D" add x` with `D` set to an enforced Project, from a Project in shadow: a directory built at run time names no root, so the working directory's mode holds (the same when the git calls of a command cannot be read at all) | Bash, PowerShell | the git call, in the enforced Project | 2026-12-27 (P1 Task 9) | enforcing every Project |
-| `echo x > <enforced root>/a.md`, `cd <enforced root> && git add x`, `git --git-dir=<enforced root>/.git ...`, from a Project in shadow: these are not targets (follow-ups below) | Bash, PowerShell | the write or the git call, in the enforced Project | 2026-12-27 (P1 Task 9) | enforcing every Project |
-| a command that changes the service (`terroir service config --mode shadow`, a stop), from a Project in shadow: self-protection records it, as it always did in shadow | any | the change, if the session has the rights of an administrator | 2026-12-27 (P1 Task 9) | data root (`service.json` is an administrator's), enforcing every Project |
+| `git -C "$D" add x` with `D` set to an enforced Project, from a Project in shadow: a directory built at run time names no root, so the working directory's mode holds (the same when the git calls of a command cannot be read at all) | Bash, PowerShell | the git call, in the enforced Project | 2026-12-27 (P1 Task 9) | the global mode in enforce and no Project in shadow |
+| `echo x > <enforced root>/a.md`, `cd <enforced root> && git add x`, `git --git-dir=<enforced root>/.git ...`, from a Project in shadow: these are not targets (follow-ups below) | Bash, PowerShell | the write or the git call, in the enforced Project | 2026-12-27 (P1 Task 9) | the global mode in enforce and no Project in shadow |
+| a command that changes the service (`terroir service config --mode shadow`, a stop), from a Project in shadow: self-protection records it, as it always did in shadow | any | the change, if the session has the rights of an administrator | 2026-12-27 (P1 Task 9) | data root (`service.json` is an administrator's), the global mode in enforce and no Project in shadow |
+| an edit of `\\?\<enforced root>\a.md`, `//?/<enforced root>/a.md` or `\\localhost\X$\...`, from a Project in shadow: a network or device path is never opened, so its real place is not looked up | any | the edit, in the enforced Project | 2026-12-27 (P1 Task 9 review) | the global mode in enforce and no Project in shadow |
+| an edit through a drive made with `subst` onto an enforced root: the walk starts at the drive and does not see that it stands for a folder (read in the code, not run) | any | the edit, in the enforced Project | 2026-12-27 (P1 Task 9 review) | the global mode in enforce and no Project in shadow |
 
 ## Not gaps: follow-ups
 

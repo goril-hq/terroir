@@ -1496,5 +1496,10 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   - **Shown to fail first:** 39 of the new test cases failed with the signatures in place and no behaviour.
   - **Not run here:** the owner test needs an elevated Windows run and the mode bits test a POSIX one: both
     run in CI only.
-    **Counts now:** 4756 vectors (unchanged); 2122 tests passed, 16 skipped, 0 failed (`Category!=Timing`).
+  - **After the reviews:** an enforced root reached through a link, a short name or a trailing dot was judged in
+    shadow; the real places now count too. A mode on a root that is not a full path, and a root named twice in
+    `projectModes`, are refused; `service config` and doctor say the global mode; the documents say what closes section 12.
+    **Counts now:** 4756 vectors (unchanged); 2131 tests passed, 16 skipped (`Category!=Timing`), the full run in
+    three parts. One of them, `BackupTests.A_file_held_for_a_moment_is_waited_for`, failed in that run and passed alone
+    three times: it frees a file from a 100 ms timer against a 1 s wait, which a loaded machine can miss (likely, not proved).
     The timing tests were not run for this task.

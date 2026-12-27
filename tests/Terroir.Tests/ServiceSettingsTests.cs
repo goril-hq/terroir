@@ -190,6 +190,41 @@ public class ServiceSettingsTests
         Assert.Contains("two modes", error.Message);
     }
 
+    // The reader alone would keep the last one, in silence.
+    [Fact]
+    public void One_root_named_twice_in_the_same_spelling_is_refused()
+    {
+        var error = Assert.Throws<InvalidDataException>(() => LoadText(
+            "{ " + Registered + ", \"projectModes\": { /* c */ \"/work/other\": \"enforce\", \"/work/other\": \"shadow\", } }"));
+        Assert.Contains("two modes", error.Message);
+
+        Assert.Equal(2, LoadText("{ \"port\": 1, \"port\": 2 }").Port); // the rest of the file loads as before
+    }
+
+    // Such a root holds no path a call can name, so its mode would act on nothing.
+    [Theory]
+    [InlineData("work/example")]
+    [InlineData("~/example")]
+    public void A_mode_for_a_root_that_is_not_a_full_path_is_refused(string root)
+    {
+        var s = ServiceSettings.Default.WithProject(root);
+
+        Assert.Contains("full path", Assert.Throws<InvalidDataException>(() => s.WithProjectMode(root, "enforce")).Message);
+        Assert.Null(s.WithProjectMode(root, null).ProjectModes);
+    }
+
+    // The grant and revoke scripts show this line: a mode never changes without a word.
+    [Fact]
+    public void Service_config_says_the_modes_when_the_list_of_Projects_changes_them()
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("service.json", "{ " + Registered + ", \"projectModes\": { \"/work/other\": \"enforce\" } }");
+
+        Assert.Contains("mode shadow, 1 Project(s) with a mode of their own", Config(file, HostOs.Linux, "--add-project", "/work/new").Output);
+        Assert.Contains("mode shadow, 0 Project(s) with a mode of their own", Config(file, HostOs.Linux, "--remove-project", "/work/other").Output);
+        Assert.DoesNotContain("mode", Config(file, HostOs.Linux, "--add-project", "/work/other").Output);
+    }
+
     [Theory]
     [InlineData("\"loud\"")]
     [InlineData("\"Enforce\"")]

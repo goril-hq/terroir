@@ -121,7 +121,7 @@ public sealed class DoctorTests : IAsyncLifetime
 
         var (_, output) = Doctor(Host(extra: new() { ["TERROIR_SOCKET"] = socket }, serviceInstall: true));
 
-        Assert.Contains("enforced   1 registered Project(s)", output);
+        Assert.Contains("enforced   1 registered Project(s), global mode shadow", output);
         Assert.DoesNotContain("/work/one", output);
     }
 

@@ -552,6 +552,13 @@ each root under `projectModes`, elevated:
 terroir service config --file "$env:ProgramData\terroir\config\service.json" --default-project "D:\work\example"
 ```
 
+On Linux and macOS:
+
+```
+sudo terroir service config --file /etc/terroir/service.json --default-project /home/someone/example
+sudo terroir service config --file "/Library/Application Support/terroir/config/service.json" --default-project /Users/someone/example
+```
+
 The field goes with its last entry. Every Project then has the global mode, so check `mode` first. A
 `service.json` that never gave a Project its own mode needs nothing.
 

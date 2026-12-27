@@ -247,7 +247,8 @@ As built (I1, 2026-11-28):
   access to granted Projects and the transcripts only; loosening the guard needs elevation.
 - **Route tiers and the nonce door** (decision log, 2026-12-09). Every route of the service
   declares a tier, and a test fails on one that does not. Tier 1, any local caller: the hook
-  routes, `/health` (the kill switch as all, some or off, revocations as a count), `/control` for
+  routes, `/health` (the kill switch as all, some or off, revocations, enforced Projects and registered
+  secrets as counts), `/control` for
   one Project (`?project=`), the kill and revoke posts (they answer the changed Project only),
   `/access` by position and `?path=` for a local, canonical folder under a registered root or the
   transcripts folder (UNC, device, `..` and links refused), and `/path-map` for a mapped path only.

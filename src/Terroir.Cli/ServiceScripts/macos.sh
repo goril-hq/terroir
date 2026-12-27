@@ -68,8 +68,8 @@ verify_sha256() {
   say "the SHA-256 of $vs_name matches $vs_sums"
 }
 
-# service.json is replaced by a rename on every write (atomic), so the file takes the owner and
-# mode of the temp file; they are put back after every write: root writes, everyone reads.
+# service.json is replaced by a rename on every write (atomic). `service config` keeps its mode bits,
+# not its owner, so both are set after every write: root writes, everyone reads.
 protect_config() {
   chown root:wheel "$layout_config"
   chmod 0644 "$layout_config"
