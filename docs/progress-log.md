@@ -1381,12 +1381,53 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     vanished made it fail (3 to 14 of 100 in the reviewer's probe) and left an archive that opened as valid
     with files missing. Lock and temp files are left out, an unreadable data file fails the backup by name,
     a failed one leaves no archive, and a link in the data root is refused: the framework's method followed
-    it. A claims mapping whose name cannot be a file name asks with a reason that says so.
+    it. So are a fifo, a socket and a device, before the open, which would wait for ever on a fifo. A folder
+    that cannot be read is named too, and an unfinished archive that cannot be deleted is named beside the
+    first error. The skips of the new tests are pinned in `tests/expected-skips/`. A claims mapping whose
+    name cannot be a file name asks with a reason that says so.
+  - **After the review of the whole change:** on Linux and macOS a file is archived with its own mode; one of
+    0600 came out as 0644, readable by all once extracted. The two tests that rely on access lists run
+    unelevated only: an elevated runner is not stopped by such a list. Mutations of the whole change: 35 run,
+    30 caught, 1 equivalent, 3 now have a test, 1 timing-only and deferred.
   - **Not covered:** the Project's own claims folder, written by another tool, and a call that was asked or
     is already running, which holds no reservation (known gaps, section 11).
   - **Tests:** 15 of the 21 cases first written failed on the old behaviour; two more came from the
     mutations. 16 mutations run by hand, 14 caught at once; the other two (an unreadable claim file taken
     over, a lapsed claim that still blocks) are caught by those two tests. No vector: a vector is one call,
-    and this is about two. The backup tests: 5 of 7 failed on the old method.
-    **Counts now:** 4756 vectors (unchanged); 2023 tests passed, 11 skipped,
-    0 failed (`Category!=Timing`); 104 timing tests passed.
+    and this is about two. The backup tests: 5 of the first 7 failed on the old method, and two
+    mutations of the new one (the folder test of the `.lock` and `.tmp` rule, the vanished file) are caught.
+    The POSIX cases skip on Windows, where this was written: CI runs them on Linux for the first time.
+    **Counts now:** with those of Task 6, below.
+
+- **Audit P1, Task 6: parallel calls against one service** (2026-12-26, branch `fix/concurrent-state`;
+  TEST-02). Until now no test compared parallel verdicts with sequential ones, or sent parallel calls to a
+  running service. Tests only: no production code changed.
+  - **Built:** `ConcurrencyTests`, in a collection that runs alone. The replay judges the 3734 vectors of the
+    call-level files one by one, then again from 16 workers, each in an order of its own, and wants the same
+    verdict from the same rules. One pass, not the three planned: three took nearly 4 minutes in a job CI
+    requires. The cache test has 16 workers read six short commands 20,000 times each through the git reader
+    and the quote, lower case and nested quote maps. The hook test sends 3200 calls from 16 clients in four
+    sessions to one enforcing service while the kill switch is turned on and off through a second
+    `ControlStore` on the same data root: every answer is `{}`, a kill-switch refusal or a claims question, no
+    rule fails, no read is stopped, one session only is ever let write in each checkout, and at the end a kill
+    and a resume are each seen by the next call. The audit test writes 5,000 events through two sinks from 16
+    threads. `VectorCorpus` now holds the vector loading, the packs and the registered roots, shared with
+    `GuardVectorTests`.
+  - **On a loaded machine:** a call that meets a time limit is refused by design, so a verdict that differs
+    for that reason is set aside, counted, and judged again alone, where it must match. The hook test does
+    the same for a pattern's limit only: any other rule that fails still fails the test, with the reason in
+    full. A worker that hangs fails the test after 20 minutes instead of holding the job.
+  - **Shown to catch:** on the code before Task 5 the hook test fails in every run (8 of 8): three or four
+    sessions let write in one checkout. With any one of the four caches split into two fields written one
+    right after the other, the cache test fails (2 runs of 2 each, 155 to 3,166 wrong answers of 320,000 for
+    the reader it belongs to); the replay alone missed that gap. With limits forced on the replay, 1,248 calls
+    are set aside and match, and fail when they are not recognised.
+  - **Not covered:** two sinks in one process share a static lock, so the audit test proves the in-process
+    case only, not two processes on one audit folder. The control changes come about every 40 ms, not every
+    5 ms as planned: one change takes that long under this load. The sessions compete for a free checkout only
+    at the start of a run; the race itself is tested by `ProjectRulesTests`.
+  - **Durations here:** on 14 processors the replay takes 79 to 94 seconds, the cache test 2, the hook test 9
+    to 11, the audit test 5 to 6. Held to 2 processors: 96, 3, 14 and 6 seconds, with 2 reads of the cache
+    test set aside and no call of the replay.
+    **Counts now:** 4756 vectors (unchanged); 2044 tests passed, 14 skipped, 0 failed
+    (`Category!=Timing`); 104 timing tests passed.
