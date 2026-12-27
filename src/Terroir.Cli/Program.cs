@@ -893,7 +893,7 @@ public static class Program
             ? UsageError(error, "service needs a subcommand (config, script)")
             : args[0] switch
             {
-                "config" => ServiceConfig(args[1..], output, error),
+                "config" => ServiceConfig(args[1..], output, error, host),
                 "script" => ServiceScript(args[1..], output, error, host),
                 _ => UsageError(error, $"unknown service subcommand '{args[0]}'"),
             };
@@ -946,14 +946,16 @@ public static class Program
         return Ok;
     }
 
-    // service config --file <service.json> (--add-project <path> | --remove-project <path>)...
+    // service config --file <service.json> (--add-project <path> | --remove-project <path> | --enforce-project <root>
+    // | --shadow-project <root> | --default-project <root> | --mode <shadow|enforce>)...: applied in order.
     // service config --from <old service.json> [--default-socket <path>]... --file <service.json>: the
     // migrate script's, which reads the settings it prints, one a line.
-    private static int ServiceConfig(string[] args, TextWriter output, TextWriter error)
+    private static int ServiceConfig(string[] args, TextWriter output, TextWriter error, IHostEnvironment host)
     {
         string? file = null, from = null;
         var defaultSockets = new List<string>();
-        var changes = new List<(bool Add, string Path)>();
+        var changes = new List<Func<ServiceSettings, ServiceSettings>>();
+        var switches = false;
         for (var i = 0; i < args.Length; i++)
         {
             if (i + 1 >= args.Length)
@@ -973,10 +975,28 @@ public static class Program
                     defaultSockets.Add(args[++i]);
                     break;
                 case "--add-project":
-                    changes.Add((true, args[++i]));
+                    var added = args[++i];
+                    changes.Add(s => s.WithProject(added));
                     break;
                 case "--remove-project":
-                    changes.Add((false, args[++i]));
+                    var removed = args[++i];
+                    changes.Add(s => s.WithoutProject(removed));
+                    break;
+                case "--enforce-project" or "--shadow-project" or "--default-project":
+                    var own = args[i] switch { "--enforce-project" => "enforce", "--shadow-project" => "shadow", _ => null };
+                    var root = args[++i];
+                    changes.Add(s => s.WithProjectMode(root, own));
+                    switches = true;
+                    break;
+                case "--mode":
+                    var mode = args[++i];
+                    if (mode is not ("shadow" or "enforce"))
+                    {
+                        return UsageError(error, $"--mode needs shadow or enforce, not '{mode}'");
+                    }
+
+                    changes.Add(s => s with { Mode = mode });
+                    switches = true;
                     break;
                 default:
                     return UsageError(error, $"unexpected argument {args[i]}");
@@ -985,7 +1005,7 @@ public static class Program
 
         if (file is null || (from is null ? changes.Count == 0 || defaultSockets.Count > 0 : changes.Count > 0))
         {
-            return UsageError(error, "service config needs --file <service.json> and either --add-project or --remove-project <path>, or --from <service.json> [--default-socket <path>]");
+            return UsageError(error, "service config needs --file <service.json> and a change (--add-project, --remove-project, --enforce-project, --shadow-project or --default-project <path>, --mode <shadow|enforce>), or --from <service.json> [--default-socket <path>]");
         }
 
         try
@@ -1007,13 +1027,19 @@ public static class Program
             }
 
             var settings = ServiceSettings.Load(file);
-            foreach (var (add, path) in changes)
+            foreach (var change in changes)
             {
-                settings = add ? settings.WithProject(path) : settings.WithoutProject(path);
+                settings = change(settings);
             }
 
             settings.Save(file);
             output.WriteLine($"{file}: {settings.Projects.Length} registered Project(s)");
+            if (switches)
+            {
+                output.WriteLine($"mode {settings.Mode}, {settings.ProjectModes?.Count ?? 0} Project(s) with a mode of their own");
+                output.WriteLine($"This takes effect at the next restart of the service: {RestartCommand(host.Os)}");
+            }
+
             return Ok;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -1022,6 +1048,13 @@ public static class Program
             return Found;
         }
     }
+
+    private static string RestartCommand(HostOs os) => os switch
+    {
+        HostOs.Windows => "Restart-Service terroir (elevated)",
+        HostOs.MacOS => "sudo launchctl kickstart -k system/terroir",
+        _ => "sudo systemctl restart terroir",
+    };
 
     // serve [--service]. A taken port, a live or too long socket path, a bad service.json: one line
     // naming the cause, not a stack trace.
@@ -1084,7 +1117,7 @@ public static class Program
         }
     }
 
-    private static Microsoft.AspNetCore.Builder.WebApplication WebApplicationFor(bool asService, IHostEnvironment host)
+    internal static Microsoft.AspNetCore.Builder.WebApplication WebApplicationFor(bool asService, IHostEnvironment host)
     {
         if (!asService)
         {
@@ -1092,7 +1125,7 @@ public static class Program
         }
 
         var (listen, dataRoot, settings) = ServiceStartup(host);
-        return Service.Build(ServiceEnvironment(host, settings, dataRoot), listen, ServiceInstall.Service, settings.Projects, GrantedTranscripts(host));
+        return Service.Build(ServiceEnvironment(host, settings, dataRoot), listen, ServiceInstall.Service, settings.Projects, GrantedTranscripts(host), projectModes: settings.ProjectModes);
     }
 
     // health [--url <url>]: exit 0 when the service answers, 1 otherwise. With --url, or TERROIR_LISTEN
@@ -1323,6 +1356,8 @@ public static class Program
         output.WriteLine("  terroir serve                  run the service (hooks, health) on TERROIR_LISTEN, else 127.0.0.1:TERROIR_PORT");
         output.WriteLine("  terroir serve --service        run as the installed OS service: its socket, data root and service.json");
         output.WriteLine("  terroir service config --file <service.json> --add-project <path> | --remove-project <path>");
+        output.WriteLine("  terroir service config --file <service.json> --enforce-project <root> | --shadow-project <root> | --default-project <root> | --mode <shadow|enforce>");
+        output.WriteLine("                                 the mode of one registered Project, or of the others; then restart the service");
         output.WriteLine("  terroir service config --from <old service.json> [--default-socket <path>] --file <service.json>   used by the migrate script");
         output.WriteLine($"  terroir service script <{string.Join('|', ServiceScripts.Actions)}> [<Project root>] [--os windows|linux|macos]");
         output.WriteLine("                                 print a script to run elevated: install the service, give it a Project, ...;");

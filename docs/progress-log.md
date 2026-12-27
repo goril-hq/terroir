@@ -1480,3 +1480,21 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     run on a Mac.
     **Counts now:** 4756 vectors (unchanged); 2081 tests passed, 14 skipped, 0 failed (`Category!=Timing`).
     The timing tests were not run for this task.
+
+- **Audit P1, Task 9: shadow or enforce per registered Project** (2026-12-27, branch `feat/project-mode`;
+  CTRL-06, D5). One switch moved every Project at once. No rule changed.
+  - **Built:** `projectModes` in `service.json`, `ProjectModes` (the mode of a call), four flags of
+    `terroir service config` (`--enforce-project`, `--shadow-project`, `--default-project`, `--mode`), the call's
+    own mode in the audit, and a count of enforced Projects in `/health` and `terroir doctor`.
+  - **The mode of a call:** the strictest among the registered roots its targets lie under, read once by
+    `ProjectResolver` before any Project is looked up. An edit from a shadow Project into an enforced one is
+    enforced, also when a broken `project.json` makes the lookup throw (HTTP 500, the hook refuses).
+  - **`service.json` keeps its access:** `Save` gives the new file the owner and access list, or the mode
+    bits, of the old one before it replaces it, and writes nothing when it cannot.
+  - **Recorded, not closed:** a call that reaches an enforced Project without naming it keeps the mode of
+    its working directory (`docs/known-gaps.md`, section 12). Its probes were run against the native binary.
+  - **Shown to fail first:** 39 of the new test cases failed with the signatures in place and no behaviour.
+  - **Not run here:** the owner test needs an elevated Windows run and the mode bits test a POSIX one: both
+    run in CI only.
+    **Counts now:** 4756 vectors (unchanged); 2122 tests passed, 16 skipped, 0 failed (`Category!=Timing`).
+    The timing tests were not run for this task.

@@ -174,6 +174,19 @@ service only reads it: it checks the folder, then takes its own claim.
 | another session's claim written to `legacy_claims_dir` by the Project's own tool, between the service's look at that folder and its answer | any | both sessions write in one checkout; the next call of either one that the service judges sees the other's claim and is asked | 2026-12-26 (P1 Task 5) | removal of the legacy claims folder (roadmap, temporary parts): the service's own store then holds every claim |
 | a call that was asked, or is already running, holds no reservation: another session takes the checkout while the user decides, and the write after the call replaces that claim, an approved takeover included | any | both sessions write in one checkout; the claim names the one whose call ended last, and the other is asked at its next call | 2026-12-26 (P1 Task 5 review) | nothing yet: intent layer |
 
+## 12. The mode of a call that names no enforced Project
+
+With a mode per Project (2026-12-27), a call is judged in enforce when one of its targets lies under
+an enforced root: the working directory, a worktree's main checkout, the directory of a `git -C`, the file
+of an edit. A call that reaches an enforced Project another way, from a working directory in shadow, is
+recorded and not refused. With every Project in one mode, nothing here applies.
+
+| Probe | Shell | What runs | Found | Closed by |
+|---|---|---|---|---|
+| `git -C "$D" add x` with `D` set to an enforced Project, from a Project in shadow: a directory built at run time names no root, so the working directory's mode holds (the same when the git calls of a command cannot be read at all) | Bash, PowerShell | the git call, in the enforced Project | 2026-12-27 (P1 Task 9) | enforcing every Project |
+| `echo x > <enforced root>/a.md`, `cd <enforced root> && git add x`, `git --git-dir=<enforced root>/.git ...`, from a Project in shadow: these are not targets (follow-ups below) | Bash, PowerShell | the write or the git call, in the enforced Project | 2026-12-27 (P1 Task 9) | enforcing every Project |
+| a command that changes the service (`terroir service config --mode shadow`, a stop), from a Project in shadow: self-protection records it, as it always did in shadow | any | the change, if the session has the rights of an administrator | 2026-12-27 (P1 Task 9) | data root (`service.json` is an administrator's), enforcing every Project |
+
 ## Not gaps: follow-ups
 
 - `$n='V'; Set-Item "env:$n" x; kubectl -n $env:V get pods` (PowerShell): an environment variable is

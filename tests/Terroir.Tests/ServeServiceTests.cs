@@ -214,6 +214,40 @@ public sealed class ServeServiceTests : IAsyncLifetime
         Assert.Contains("\"github\"", body);
     }
 
+    // service.json through the start of the service to an answer: TERROIR_MODE replaces the global mode only.
+    [Theory]
+    [InlineData("enforce", "shadow", "{}")]
+    [InlineData("shadow", "enforce", "core.em-dash")]
+    public async Task A_mode_of_its_own_in_the_file_wins_over_TERROIR_MODE(string variable, string own, string expected)
+    {
+        var socket = Path.Combine(_socketDir, "terroir.sock");
+        var root = Path.Combine(_dir.Path, "example");
+        _dir.Write("example/.agentic/project.json", "{}");
+        var file = Path.Combine(_dir.Path, "modes", "service.json");
+        (ServiceSettings.Default with { Socket = socket }).WithProject(root).WithProjectMode(root, own).Save(file);
+        var app = Program.WebApplicationFor(asService: true, new FakeHost(HostOs.Linux, _dir.Path, new()
+        {
+            [Program.ServiceConfigVariable] = file,
+            [DataRoot.OverrideVariable] = Path.Combine(_dir.Path, "modes", "data"),
+            [Service.ModeVariable] = variable,
+        }));
+        _apps.Add(app);
+        await app.StartAsync();
+
+        using var client = ServiceClient.Socket(socket);
+        var payload = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            session_id = "t",
+            tool_name = "Edit",
+            cwd = root,
+            tool_input = new { file_path = Path.Combine(root, "x.md"), old_string = "a", new_string = "a " + (char)0x2014 },
+        });
+        var answer = await client.PostAsync("/hook/PreToolUse", payload);
+
+        Assert.Contains($"\"mode\":\"{variable}\"", await client.GetAsync("/health"));
+        Assert.Contains(expected, answer);
+    }
+
     [Theory]
     [InlineData(null, null, "http://127.0.0.1:27613")]
     [InlineData(null, "30123", "http://127.0.0.1:30123")]

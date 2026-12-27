@@ -123,12 +123,15 @@ public static class Service
     /// Under <see cref="ServiceInstall.Service"/> it also reports to the service manager when one
     /// started it (Windows Service Control Manager, systemd notify) and logs to the platform's log.
     /// Only that install has the nonce door (its layout's folder, unless <paramref name="door"/> is
-    /// given) and so the tier-3 routes; elsewhere they are not mapped.
+    /// given) and so the tier-3 routes; elsewhere they are not mapped. <paramref name="projectModes"/>
+    /// gives registered roots a mode of their own (<see cref="ProjectModes"/>), TERROIR_MODE the others'.
     /// </summary>
-    public static WebApplication Build(IHostEnvironment host, ServiceListen? listen, ServiceInstall install, IReadOnlyList<string>? projects = null, string? transcripts = null, NonceDoor? door = null)
+    public static WebApplication Build(IHostEnvironment host, ServiceListen? listen, ServiceInstall install, IReadOnlyList<string>? projects = null, string? transcripts = null, NonceDoor? door = null, IReadOnlyDictionary<string, string>? projectModes = null)
     {
         // First, so an unknown mode stops the service before it listens or readies a socket.
         var mode = ServiceMode.Parse(host.GetVariable(ModeVariable));
+
+        var modes = new ProjectModes(mode, projects ?? [], projectModes);
 
         // The door needs a folder only administrators can write: the service install's alone. In the
         // container and a hand-run serve, a user owns everything, so no nonce could prove elevation.
@@ -240,7 +243,7 @@ public static class Service
             // Tier 1 says that something is killed or revoked, never which Project (wall design, section 1).
             var kill = state.KillAll is not null ? "all" : state.KillProjects.Count > 0 ? "some" : "off";
             return new HealthResponse("ok", ProductInfo.Name, ProductInfo.Version, installName, transport, pathMap.Count, mode.ToString().ToLowerInvariant(), packs, kill,
-                state.Revoked.Sum(p => p.Value.Count), SecretCount(secretStore));
+                state.Revoked.Sum(p => p.Value.Count), SecretCount(secretStore), modes.Enforced);
         }).WithMetadata(new RouteTier(Tier.Local));
 
         // The policy enforcement point (ADR 0005). A payload it cannot read is an HTTP error, so the
@@ -281,18 +284,20 @@ public static class Service
             // closed when enforcing (HTTP 500, the shim exits 2); in shadow mode nothing may block,
             // so the call is judged without its Project. A registered Project the service cannot
             // read is not looked up (that would be a 500): core.project-access judges the call.
+            // The mode is the call's own, from the same targets, which are known even when this throws.
+            var targets = new List<CallTarget>();
             var resolution = new ProjectResolution(null, null);
             try
             {
-                resolution = resolver.Resolve(payload);
+                resolution = resolver.Resolve(payload, targets);
             }
-            catch (Exception) when (mode == DispatchMode.Shadow)
+            catch (Exception) when (modes.Of(targets) == DispatchMode.Shadow)
             {
                 resolution = new ProjectResolution(null, null);
             }
 
             var context = new HookContext(payload, paths, secretStore, new RuleOptions(), resolution.Project, resolution.Problem);
-            return Results.Text(dispatcher.Answer(context, mode), "application/json");
+            return Results.Text(dispatcher.Answer(context, modes.Of(targets)), "application/json");
         }).WithMetadata(new RouteTier(Tier.Local));
 
         // Reading (design 3): the control state and the audit, which the user's account cannot read
@@ -1084,8 +1089,8 @@ public enum ServiceInstall
     Service,
 }
 
-/// <summary>Tier 1: what any local caller may know. <c>Secrets</c> is the secret store's count only (-1: its file cannot be read), never a name.</summary>
-public sealed record HealthResponse(string Status, string Product, string Version, string Install, string Transport, int PathMapRules, string Mode, string[] Packs, string Kill, int Revoked, int Secrets);
+/// <summary>Tier 1: what any local caller may know. <c>Secrets</c> is the secret store's count only (-1: its file cannot be read), never a name; <c>EnforcedProjects</c> counts the registered Projects in enforce, never a root.</summary>
+public sealed record HealthResponse(string Status, string Product, string Version, string Install, string Transport, int PathMapRules, string Mode, string[] Packs, string Kill, int Revoked, int Secrets, int EnforcedProjects);
 
 /// <summary>What the secret routes answer: the registered names, never a value.</summary>
 public sealed record SecretNames(string[] Names);
