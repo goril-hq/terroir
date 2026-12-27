@@ -427,6 +427,18 @@ public class ServiceSettingsTests
     }
 
     [Fact]
+    public void The_access_is_carried_before_the_content_is_written()
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("service.json", "{ }");
+        long? length = null;
+
+        ServiceSettings.Default.WithProject("/work/other").Save(file, (_, to) => length = new FileInfo(to).Length);
+
+        Assert.Equal(0, length);
+    }
+
+    [Fact]
     public void A_new_file_has_no_access_to_keep()
     {
         using var dir = new TempDir();

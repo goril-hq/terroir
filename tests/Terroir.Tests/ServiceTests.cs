@@ -302,6 +302,25 @@ public sealed class ServiceTests : IAsyncLifetime
         AssertDenied(await service.Edit(outer, Path.Combine(inner, "x.md"))); // two roots: the strictest
     }
 
+    [Fact]
+    public async Task The_most_specific_root_decides_whatever_the_registration_order()
+    {
+        var (outer, inner) = (Project("outer"), Project("outer/inner"));
+        await using var service = await StartModes("shadow", [inner, outer], new() { [inner] = "enforce", [outer] = "shadow" });
+
+        AssertDenied(await service.Edit(inner, Path.Combine(inner, "x.md")));
+        AssertRecordedOnly(await service.Edit(outer, Path.Combine(outer, "x.md")));
+    }
+
+    [Fact]
+    public async Task A_root_registered_under_two_spellings_has_the_strictest_mode()
+    {
+        var a = Project("a");
+        await using var service = await StartModes("shadow", [a, a + Path.DirectorySeparatorChar], new() { [a] = "enforce" });
+
+        AssertDenied(await service.Edit(a, Path.Combine(a, "x.md")));
+    }
+
     // A folder link: a junction on Windows (no privilege needed), a symbolic link elsewhere.
     private string Link(string name, string target)
     {

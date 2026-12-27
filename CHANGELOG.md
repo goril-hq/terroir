@@ -11,7 +11,8 @@ a version as its release notes, so each release needs its section here before it
 - **Shadow or enforce per registered Project** (audit CTRL-06). There was one switch for the whole
   service. `terroir service config` now takes `--enforce-project <root>`, `--shadow-project <root>`,
   `--default-project <root>` (follow the global mode again) and `--mode <shadow|enforce>`; restart the
-  service after it. A call that touches an enforced Project is enforced, from wherever it is made. The
+  service after it. A call that names an enforced Project is enforced, from wherever it is made (its limits:
+  `docs/known-gaps.md`, section 12). The
   Project's own mode wins over `TERROIR_MODE`. `terroir doctor` and `/health` (`enforcedProjects`) count the
   enforced Projects. Nothing changes until you give a Project a mode. **Before rolling back to v0.4.0,
   take these modes out of `service.json`** (`docs/installation.md`, "Roll back"): v0.4.0 does not start

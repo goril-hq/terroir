@@ -1501,8 +1501,11 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     `projectModes`, are refused; `service config` and doctor say the global mode; the documents say what closes section 12.
   - **After the second review:** the real places only tighten (a link into a Project in shadow had loosened a global
     enforce), and those of the roots are looked up once, at the start, no longer at each call. `projectModes` written
-    twice is refused. The figures below are from the full run before these changes.
-    **Counts now:** 4756 vectors (unchanged); 2130 tests passed, 16 skipped, 1 failed (`Category!=Timing`), the full
-    run in three parts. The one, `BackupTests.A_file_held_for_a_moment_is_waited_for`, passed alone three times after
-    it: it frees a file from a 100 ms timer against a 1 s wait, which a loaded machine can miss (likely, not proved).
-    The timing tests were not run for this task.
+    twice is refused.
+  - **Mutations:** 26, 21 caught. Three survivors got a test each, shown to catch them (an inner root registered
+    before its outer one, one folder registered under two spellings, access given before the content is written);
+    one is equivalent; one (the owner of `service.json`) is for the elevated test, which only CI runs.
+    **Counts now:** 4756 vectors (unchanged); 2141 tests passed, 16 skipped, 0 failed (`Category!=Timing`, in three
+    parts), and 104 timing tests passed, run alone. In an earlier full run
+    `BackupTests.A_file_held_for_a_moment_is_waited_for` failed once, then passed alone three times: it frees a file
+    from a 100 ms timer against a 1 s wait, which a loaded machine can miss (likely, not proved).
