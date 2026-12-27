@@ -1146,7 +1146,7 @@ decoded view turns the lone surrogate into U+FFFD and keeps the rest of its stri
 
 **The Project of a call, added 2026-12-19** (audit SEC-A04, P1 Task 2, decision D3 in its narrow
 reading). `core/project-scope.json` (ps-001 to ps-020, written, not extracted; generic names) runs
-with two registered roots (`GuardVectorTests.FileRegistered`): `proj`, a Project whose checkout
+with two registered roots (`VectorCorpus.FileRegistered`): `proj`, a Project whose checkout
 `repos/example` has a linked worktree `wt` outside it, and `bare`, a root with no
 `.agentic/project.json`. From the worktree, the main checkout's Project judges the call: a commit
 with a mock switch on and a rewrite of a write-once file are refused, at the paths they have in the

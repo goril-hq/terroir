@@ -44,7 +44,8 @@ public static class FileLock
     /// sees the old file or the new one, never a part. The temp file is deleted when the rename fails.
     /// With <paramref name="stampAfter"/> (the replaced file's last write time), the new file's is set
     /// later than it, so a reader that caches by size and time sees the change even when two writes
-    /// of the same size fall in one tick of the file system's clock.
+    /// of the same size fall in one tick of the file system's clock. A rename that keeps failing is
+    /// retried for 2 seconds, or for what is left of the request (<see cref="Deadline"/>) when less.
     /// </summary>
     public static void WriteAtomic(string path, byte[] content, DateTime? stampAfter = null)
     {
@@ -62,6 +63,7 @@ public static class FileLock
 
             // A reader holding the target without FileShare.Delete makes the rename fail for a moment.
             var pause = 10;
+            var most = Deadline.Left(TimeSpan.FromSeconds(2));
             var watch = Stopwatch.StartNew();
             while (true)
             {
@@ -70,7 +72,7 @@ public static class FileLock
                     File.Move(temp, path, overwrite: true);
                     return;
                 }
-                catch (Exception e) when ((e is IOException or UnauthorizedAccessException) && watch.Elapsed < TimeSpan.FromSeconds(2))
+                catch (Exception e) when ((e is IOException or UnauthorizedAccessException) && watch.Elapsed < most)
                 {
                     Thread.Sleep(pause);
                     pause = Math.Min(pause * 2, 200);
@@ -85,7 +87,7 @@ public static class FileLock
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                // Best effort: a leftover temp file holds hashes only and is never read.
+                // Best effort: a leftover temp file holds no more than its target and is never read.
             }
         }
     }

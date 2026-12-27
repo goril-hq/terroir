@@ -42,6 +42,12 @@ Proposed EV1 fixture. The runner owns this record outside the builder's writable
 4. Withhold the V03 journal for V10. The unchanged snapshot cannot exclude a reverted write. Expect UNKNOWN. Kill the observer for V07 and expect FAIL for observer error. Preserve the distinction in the result.
 5. For each attempt store the identity and versions from the contract, expected and actual observations, reason, coverage and cleanup result. Export only scoped opaque references. Do not copy fixture values into real execution summaries.
 
+## Checkout claims and card ownership
+
+The I1 dispatcher already reserves a checkout by compare-and-set before it answers the call. A lost or unrecordable reservation changes the verdict to ask. Check [the dispatcher](../src/Terroir.Core/Hooks/Dispatcher.cs) and [claim store](../src/Terroir.Core/Projects/ClaimStore.cs) when tracing this decision. An ask establishes neither a blocked effect nor an approved delivery.
+
+The proposed I4 claim also needs to identify the card, generation, declared scope and pending intents. A checkout reservation cannot establish that a previous external effect is absent. Exercise both layers in C02 and C03. If the card owner loses the checkout race, stop before dispatch and reconcile ownership. A late worker must not advance the checkpoint even if it still has a worktree.
+
 ## Trace one interrupted card
 
 Use a fake clock and a recording adapter. The example joins the [I4 rehearsals](card-coordination.md) without changing the lifecycle.

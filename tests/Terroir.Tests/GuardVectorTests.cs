@@ -1,7 +1,3 @@
-using System.Text.Json;
-using Terroir.Core.Control;
-using Terroir.Core.Hooks;
-using Terroir.Core.Projects;
 using Terroir.Core.Rules;
 
 namespace Terroir.Tests;
@@ -133,120 +129,35 @@ public sealed class GuardVectorTests : IDisposable
     public void Azure_devops_repository_scope_vectors() => Run("packs/azure-devops/repository-scope.json",
         new RemoteWritesRule(RemoteWritePolicy.FromList("azure-devops")), new AutonomyRule());
 
-    // The pack list each file"s remote-write vectors assume; every other file runs with the core only.
-    private static readonly Dictionary<string, string> FilePacks = new(StringComparer.Ordinal)
-    {
-        ["core/forbidden-r8.json"] = "azure-devops,tfvc,github,gitlab",
-        ["core/r8-calls.json"] = "azure-devops,tfvc,github,gitlab",
-        ["packs/azure-devops/cli.json"] = "azure-devops",
-        ["packs/azure-devops/repository-scope.json"] = "azure-devops",
-        ["packs/github/pr-flow.json"] = "github",
-        ["packs/tfvc/server.json"] = "azure-devops,tfvc",
-        ["core/autonomy-levels.json"] = "azure-devops,tfvc,github,gitlab",
-        ["core/restricted-extensions.json"] = "github",
-        ["core/repository-scope.json"] = "azure-devops,tfvc,github,gitlab",
-        ["core/network-paths.json"] = "azure-devops,tfvc,github,gitlab",
-        ["core/here-strings.json"] = "azure-devops,tfvc,github,gitlab",
-    };
-
-    // The Project roots each file's vectors assume registered in service.json ({fixture-root} names
-    // the fixture folder); every other file runs with none, as a service with no Project list.
-    private static readonly Dictionary<string, string[]> FileRegistered = new(StringComparer.Ordinal)
-    {
-        ["core/project-scope.json"] = ["{fixture-root}/proj", "{fixture-root}/bare"],
-    };
-
     private void Run(string relative, params IRule[] rules)
     {
         using var data = new TempDir();
-        var control = new ControlStore(data.Path);
-        var registered = FileRegistered.GetValueOrDefault(relative, []).Select(r => Subst(r)).ToArray();
-        var access = new ProjectAccessRule(registered, _fixture.Paths);
-        var service = ServiceRules.Build(control.Read, access,
-            RemoteWritePolicy.FromList(FilePacks.GetValueOrDefault(relative, "")),
-            _ => new FileClaimStore(Path.Combine(data.Path, "claims")));
-
-        var doc = Load(relative);
-        foreach (var f in doc.GetProperty("fixtures").EnumerateArray())
-        {
-            // {fixture-root} in a fixture's content names the folder, as in an input (a commondir).
-            _fixture.Write(f.GetProperty("path").GetString()!, Subst(f.GetProperty("content").GetString()!));
-        }
-
-        var resolver = new ProjectResolver(new ProjectLocator(_fixture.Paths), registered, _fixture.Paths, access.UnreadableRoot);
+        var calls = VectorCorpus.Calls(relative, _fixture);
+        var service = VectorCorpus.Service(relative, _fixture, data.Path);
         var failures = new List<string>();
         var count = 0;
-        foreach (var v in doc.GetProperty("vectors").EnumerateArray())
+        foreach (var v in calls)
         {
             count++;
-            var input = v.GetProperty("input");
-            var cwd = Subst(input.GetProperty("Cwd").GetString()!);
-            var json = "{\"session_id\":\"vector\",\"tool_name\":\"" + JsonEncodedText.Encode(input.GetProperty("Tool").GetString()!) +
-                "\",\"cwd\":\"" + JsonEncodedText.Encode(cwd) + "\",\"tool_input\":" + Subst(input.GetProperty("In").GetRawText(), json: true) + "}";
-            var got = Verdict(rules, json, resolver);
-            var expect = v.GetProperty("expect").GetString()!;
-            if (got != expect)
+            var got = VectorCorpus.Verdict(rules, v.Json, service.Resolver, _fixture);
+            if (got != v.Expect)
             {
-                failures.Add($"{v.GetProperty("id").GetString()} got [{got}] expect [{expect}] {v.GetProperty("name").GetString()}");
+                failures.Add($"{v.Id} got [{got}] expect [{v.Expect}] {v.Name}");
             }
 
             // The same call through every rule the service runs: what the file's rule passes must
             // not be refused or asked by another (the kill switch acts in shadow mode too), and
             // what it asks or refuses is never passed.
-            var whole = Verdict(service, json, resolver, annotate: true);
+            var whole = VectorCorpus.Verdict(service.Rules, v.Json, service.Resolver, _fixture, annotate: true);
             // A vector whose whole-service verdict differs from its own rule's says so in "service".
-            if (v.TryGetProperty("service", out var service2) ? !whole.StartsWith(service2.GetString()!, StringComparison.Ordinal) :
-                expect == "allow" ? whole != "allow" : !(whole.StartsWith("ask", StringComparison.Ordinal) || whole.StartsWith("deny", StringComparison.Ordinal)))
+            if (v.Service is { } expected ? !whole.StartsWith(expected, StringComparison.Ordinal) :
+                v.Expect == "allow" ? whole != "allow" : !(whole.StartsWith("ask", StringComparison.Ordinal) || whole.StartsWith("deny", StringComparison.Ordinal)))
             {
-                failures.Add($"{v.GetProperty("id").GetString()} through the service's rules got [{whole}] expect [{expect}] {v.GetProperty("name").GetString()}");
+                failures.Add($"{v.Id} through the service's rules got [{whole}] expect [{v.Expect}] {v.Name}");
             }
         }
 
         Assert.True(count > 0, "no vectors");
         Assert.True(failures.Count == 0, $"{failures.Count} of {count} vectors failed:\n" + string.Join("\n", failures));
-    }
-
-    private string Verdict(IReadOnlyList<IRule> rules, string json, ProjectResolver resolver, bool annotate = false)
-    {
-        try
-        {
-            var payload = HookPayload.Parse(json, "PreToolUse");
-            ProjectResolution resolution;
-            try
-            {
-                resolution = resolver.Resolve(payload);
-            }
-            catch (Exception e) when (e is not OutOfMemoryException)
-            {
-                // A project.json the service cannot load (a bad mcp_servers value, for example): the
-                // hook route answers HTTP 500 when enforcing and the shim exits 2, a refusal of every
-                // call (Service.cs). Judged here as that enforcing answer.
-                return annotate ? "deny by the project.json load (" + e.GetType().Name + ")" : "deny";
-            }
-
-            var context = new HookContext(payload, _fixture.Paths, new FixedSecretSource(new Dictionary<string, string>()), new RuleOptions(), resolution.Project, resolution.Problem);
-            var result = new Dispatcher(rules, new NullAuditSink()).Evaluate(context);
-            var got = result.Decision.ToString().ToLowerInvariant();
-            return got == "none" ? "allow" : !annotate ? got : got + " by " + string.Join(",", result.Verdicts.Where(v => v.Decision != Decision.None).Select(v => v.RuleId));
-        }
-        catch (Exception e)
-        {
-            return "exception: " + e.GetType().Name + ": " + e.Message;
-        }
-    }
-
-    private string Subst(string text, bool json = false) =>
-        text.Replace("{fixture-root}", json ? JsonEncodedText.Encode(_fixture.HostRoot).ToString() : _fixture.HostRoot, StringComparison.Ordinal);
-
-    private static JsonElement Load(string relative)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "terroir.slnx")))
-        {
-            dir = dir.Parent;
-        }
-
-        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(dir!.FullName, "tests", "vectors", relative)));
-        return doc.RootElement.Clone();
     }
 }

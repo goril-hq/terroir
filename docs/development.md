@@ -226,7 +226,7 @@ and defer hosted checks and publishing. Avoid attaching a persistent runner to a
     `tests/expected-skips/<rid>.txt` and checked by `.github/scripts/expected-skips.sh` after the
     Tests step. A test that starts or stops skipping on a runner goes into or out of that file under
     a `#` reason line, with the names taken from the `test-results-<rid>` artifact (uploaded on
-    every run). Both lists are confirmed by CI run 49875463796 (2026-12-16). The three
+    every run). Both lists are confirmed by CI run 49875463796 (2026-12-16). The five
     `Category=WindowsUnelevated` tests skip on the elevated Windows runner and run in every local
     `dotnet test` on the development PC (decision log 2026-12-16).
   - **timing** on Windows and Linux: the tests tagged `Category=Timing` (they assert elapsed time:

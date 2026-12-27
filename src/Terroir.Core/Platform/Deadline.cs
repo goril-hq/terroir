@@ -45,6 +45,21 @@ public static class Deadline
     /// <summary>True when a deadline runs on this thread and has passed.</summary>
     public static bool Expired => _end != 0 && Stopwatch.GetTimestamp() > _end;
 
+    /// <summary>
+    /// What a wait may last: <paramref name="most"/>, or what is left of this thread's deadline when
+    /// that is less (zero once it has passed). Without a deadline started, <paramref name="most"/>.
+    /// </summary>
+    public static TimeSpan Left(TimeSpan most)
+    {
+        if (_end == 0)
+        {
+            return most;
+        }
+
+        var left = Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), _end);
+        return left < TimeSpan.Zero ? TimeSpan.Zero : left < most ? left : most;
+    }
+
     /// <summary>Throws <see cref="DeadlineExceededException"/> when this thread's deadline has passed.</summary>
     public static void ThrowIfExpired()
     {

@@ -79,7 +79,9 @@ cover() {
       add PsIndirectionTests HereStringWriteTests AnalyzerTimeoutTests RegexTimeoutTests RemoteWritesVectorTests ;;
     src/Terroir.Core/Shell/RemoteWriteAnalyzer.cs | src/Terroir.Core/Shell/HttpCallAnalysis.cs | src/Terroir.Core/Shell/PosixProgramLeaves.cs)
       add AnalyzerTimeoutTests HereStringWriteTests ReplaceEachTests RemoteWritesVectorTests ;;
-    src/Terroir.Core/Shell/GitCallAnalysis.cs | src/Terroir.Core/Shell/ShellParser.cs | src/Terroir.Core/Shell/ShellWrites.cs | src/Terroir.Core/Shell/CommitAnalysis.cs)
+    src/Terroir.Core/Shell/GitCallAnalysis.cs | src/Terroir.Core/Shell/ShellWrites.cs)
+      add JoinContinuationsTests ShellNestingTests RemoteWritesVectorTests GuardPathsTests VectorRuleTests ProjectResolverTests ConcurrencyTests ;;
+    src/Terroir.Core/Shell/ShellParser.cs | src/Terroir.Core/Shell/CommitAnalysis.cs)
       add JoinContinuationsTests ShellNestingTests RemoteWritesVectorTests GuardPathsTests VectorRuleTests ProjectResolverTests ;;
     src/Terroir.Core/Shell/ShellNesting.cs)
       add ShellNestingTests ;;
@@ -88,8 +90,10 @@ cover() {
     src/Terroir.Core/Platform/RegexTimeout.cs)
       add RegexTimeoutTests DoctorTests ;;
     src/Terroir.Core/Platform/Deadline.cs)
-      add DispatcherFailClosedTests KillSwitchTests ;;
-    src/Terroir.Core/Platform/FileLock.cs | src/Terroir.Core/Hooks/SecretStore.cs)
+      add DispatcherFailClosedTests KillSwitchTests ProjectRulesTests ;;
+    src/Terroir.Core/Platform/FileLock.cs)
+      add SecretStoreTests ProjectRulesTests BackupTests ;;
+    src/Terroir.Core/Hooks/SecretStore.cs)
       add SecretStoreTests ;;
     src/Terroir.Core/Privacy/*)
       add PrivateNamesTests PreCommitHookTests ;;
@@ -132,7 +136,7 @@ while IFS= read -r path || [ -n "$path" ]; do
       full_reason="$path is a source file of a kind the map does not know" ;;
     tests/vectors/* | tests/expected-skips/*) ;; # the vectors always run
     tests/Terroir.Tests/*/*) full_reason="$path is a test fixture" ;;
-    tests/Terroir.Tests/FakeHost.cs | tests/Terroir.Tests/HostFixture.cs | tests/Terroir.Tests/Timing.cs | tests/Terroir.Tests/ConditionalFacts.cs)
+    tests/Terroir.Tests/FakeHost.cs | tests/Terroir.Tests/HostFixture.cs | tests/Terroir.Tests/VectorCorpus.cs | tests/Terroir.Tests/Timing.cs | tests/Terroir.Tests/ConditionalFacts.cs)
       full_reason="$path is a helper shared by the tests" ;;
     tests/Terroir.Tests/*.cs)
       name=${path##*/}
