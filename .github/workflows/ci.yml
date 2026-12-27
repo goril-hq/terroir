@@ -60,6 +60,25 @@ jobs:
         run: |
           ./out/terroir/terroir version
           ./out/terroir/terroir help
+      # What a session gets, through the hook script: allow, ask, deny, block, a payload that is not
+      # JSON, the kill switch. The script waits for the service, 30 tries.
+      - name: End-to-end verdicts through the native binary
+        env:
+          TERROIR_PORT: 27699
+          TERROIR_MODE: enforce
+          TERROIR_DATA: ${{ runner.temp }}/e2e
+        run: |
+          bash .github/scripts/e2e-verdicts.sh --fake-token | ./out/terroir/terroir secret set CI_TOKEN
+          ./out/terroir/terroir serve > "$RUNNER_TEMP/e2e-serve.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/e2e-serve.pid"
+          bash .github/scripts/e2e-verdicts.sh enforce ./out/terroir/terroir
+      - name: Stop the end-to-end service
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/e2e-serve.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/e2e-serve.pid")" || true
+            cat "$RUNNER_TEMP/e2e-serve.log"
+          fi
       - name: Test results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -158,6 +177,35 @@ jobs:
           bash plugins/terroir-core/hooks/send.sh PreToolUse < dist/payload.json
           echo
           "$(cygpath -u "${ProgramFiles:-${PROGRAMFILES:?ProgramFiles is not set}}")/terroir/terroir.exe" doctor  # Git Bash may expose it as PROGRAMFILES
+      # The installed binary answers as a session sees it, in both modes, then the settings are put
+      # back (shadow, no secret) for the steps below. service.json is written in place: a new file
+      # would lose its access list.
+      - name: End-to-end verdicts, shadow then enforce (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          terroir="$(cygpath -u "${ProgramFiles:-${PROGRAMFILES:?ProgramFiles is not set}}")/terroir/terroir.exe"
+          sock="$(cygpath -w "$ProgramData")\\terroir\\run\\terroir.sock"
+          set_mode() {
+            MODE=$1 pwsh -NoProfile -Command '
+              $ErrorActionPreference = "Stop"
+              $file = "$env:ProgramData\terroir\config\service.json"
+              $json = (Get-Content $file -Raw) -replace "(""mode"": )""[a-z]+""", "`$1""$env:MODE"""
+              if ($json -notmatch """mode"": ""$env:MODE""") { throw "service.json holds no mode to set" }
+              [IO.File]::WriteAllText($file, $json)
+              Restart-Service -Name terroir -Force'
+          }
+          bash .github/scripts/e2e-verdicts.sh --fake-token | "$terroir" secret set CI_TOKEN
+          bash .github/scripts/e2e-verdicts.sh --installed shadow "$terroir"
+          set_mode enforce
+          bash .github/scripts/e2e-verdicts.sh --installed enforce "$terroir"
+          "$terroir" secret remove CI_TOKEN
+          set_mode shadow
+          for _ in $(seq 1 30); do
+            health=$(curl -sS --max-time 5 --unix-socket "$sock" http://terroir/health 2>&1) && break
+            sleep 1
+          done
+          echo "$health"
+          grep -q '"mode":"shadow"' <<< "$health"
       - name: Grant and revoke the checkout (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -421,6 +469,30 @@ jobs:
             exit 1
           fi
           sudo /opt/terroir/terroir doctor
+      # As on Windows above. reset-failed clears systemd's start limit (5 starts in 10 seconds), which
+      # these restarts and those of the steps below would reach together.
+      - name: End-to-end verdicts, shadow then enforce (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set_mode() {
+            sudo sed -i "s/\"mode\": \"[a-z]*\"/\"mode\": \"$1\"/" /etc/terroir/service.json
+            grep -q "\"mode\": \"$1\"" /etc/terroir/service.json
+            sudo systemctl reset-failed terroir
+            sudo systemctl restart terroir
+          }
+          bash .github/scripts/e2e-verdicts.sh --fake-token | sudo /opt/terroir/terroir secret set CI_TOKEN
+          sg terroir-clients -c 'bash .github/scripts/e2e-verdicts.sh --installed shadow /opt/terroir/terroir'
+          set_mode enforce
+          sg terroir-clients -c 'bash .github/scripts/e2e-verdicts.sh --installed enforce /opt/terroir/terroir'
+          sudo /opt/terroir/terroir secret remove CI_TOKEN
+          set_mode shadow
+          sudo systemctl reset-failed terroir
+          for _ in $(seq 1 30); do
+            health=$(sudo curl -sS --max-time 5 --unix-socket /run/terroir/terroir.sock http://terroir/health 2>&1) && break
+            sleep 1
+          done
+          echo "$health"
+          grep -q '"mode":"shadow"' <<< "$health"
       - name: Grant and revoke the checkout (Linux)
         if: runner.os == 'Linux'
         run: |

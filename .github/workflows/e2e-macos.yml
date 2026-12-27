@@ -1,0 +1,55 @@
+# macOS, weekly on main and on request (audit TEST-07): the suite, and the verdicts of the native binary
+# through the hook script. A workflow of its own: in ci, a macOS runner that never comes would hold the
+# dispatched run a release waits for, and the schedule would start or cancel every other job. No pull
+# request needs it. On a private repository the weekly run skips (macOS minutes count ten times).
+name: e2e-macos
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-macos:
+    name: e2e (macos)
+    if: github.event_name != 'schedule' || !github.event.repository.private
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Native AOT publish
+        run: dotnet publish src/Terroir.Cli -c Release -r osx-arm64 -o out/terroir
+      # The same two steps as the test job of ci.yml.
+      - name: End-to-end verdicts through the native binary
+        env:
+          TERROIR_PORT: 27699
+          TERROIR_MODE: enforce
+          TERROIR_DATA: ${{ runner.temp }}/e2e
+        run: |
+          bash .github/scripts/e2e-verdicts.sh --fake-token | ./out/terroir/terroir secret set CI_TOKEN
+          ./out/terroir/terroir serve > "$RUNNER_TEMP/e2e-serve.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/e2e-serve.pid"
+          bash .github/scripts/e2e-verdicts.sh enforce ./out/terroir/terroir
+      - name: Stop the end-to-end service
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/e2e-serve.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/e2e-serve.pid")" || true
+            cat "$RUNNER_TEMP/e2e-serve.log"
+          fi
+      # After the verdicts, which are what this job is for: the suite has never run on a Mac before.
+      - name: Tests
+        run: dotnet test --configuration Release --filter "Category!=Timing"

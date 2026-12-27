@@ -1449,3 +1449,27 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     asked write stated as `deny`) each failed, then were restored.
     **Counts now:** 4756 vectors (unchanged); 2046 tests passed, 14 skipped, 0 failed (`Category!=Timing`).
     The timing tests were not run for this task.
+
+- **Audit P1, Task 8: allow, ask, deny and block through the published binary, in CI** (2026-12-27, branch
+  `test/end-to-end`; TEST-01, TEST-07). CI ran the native binary for `version` and `help`, and one hook call
+  whose answer nobody checked. No rule changed.
+  - **Built:** `.github/scripts/e2e-verdicts.sh` and `tests/e2e/` (6 payloads, 8 expected files). Four cases are
+    compared byte for byte in each mode: a read (allow), `ssh` (ask), an em dash in a document (deny), a
+    registered secret in an output (block); shadow answers `{}` to all four. Then a payload that is not
+    JSON exits 2, and the kill switch refuses a write in both modes until it is lifted.
+  - **Where it runs:** job `test` (enforce), job `service-install` (the installed service, shadow then enforce),
+    the release (`linux-arm64`, emulated), and the new weekly workflow `e2e-macos`.
+  - **Never the installed service by default:** the script refuses a machine that has one, and an environment
+    that names another (`TERROIR_SOCKET`, `TERROIR_LISTEN`, `TERROIR_SERVICE_CONFIG`); it then waits for `/health` to show the expected
+    install, mode and version, and the kill switch off, before any case.
+  - **Kept true:** `EndToEndExpectationTests` compares the same files with the service in process, and tests
+    what the script refuses.
+  - **Renamed:** the release's `win-arm64` and `osx-x64` binaries end in `-experimental`; the release gate's
+    `assetName` follows, for versions after 0.4.0.
+  - **Shown to catch:** an expected `ask` changed to `deny` fails with a diff and exit 1; a data root that is
+    not the service's fails the kill-switch case. Both by hand on Windows, against the native binary.
+  - **Not run yet:** the CI steps themselves, the emulated `linux-arm64` run and macOS. The suite has never
+    run on a Mac. The Windows `--installed` path was run against a scratch service, except the elevated
+    `secret set` and `resume`.
+    **Counts now:** 4756 vectors (unchanged); 2072 tests passed, 14 skipped, 0 failed (`Category!=Timing`).
+    The timing tests were not run for this task.

@@ -1,0 +1,1 @@
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"[core.egress] a command that opens a shell, copies files or sends mail beyond this PC. Approve only if you asked for exactly this."}}

@@ -441,4 +441,27 @@ public class CiScriptTests
             }
         }
     }
+
+    // The one scheduled workflow (macOS, weekly): apart from ci, so that a runner that never comes
+    // cannot hold the run a release waits for. Its end-to-end steps are those of ci's test job.
+    [Fact]
+    public void The_macos_workflow_runs_weekly_or_on_request_with_the_steps_of_ci()
+    {
+        var dir = Path.Combine(CiScripts.RepoRoot(), ".github", "workflows");
+        var macos = File.ReadAllText(Path.Combine(dir, "e2e-macos.yml")).ReplaceLineEndings("\n");
+        var triggers = macos.Split("\non:\n")[1].Split("\npermissions:")[0];
+
+        Assert.Equal("  schedule:\n    - cron: \"0 5 * * 1\"\n  workflow_dispatch:\n", triggers);
+        Assert.Contains("    if: github.event_name != 'schedule' || !github.event.repository.private\n", macos);
+        var ci = File.ReadAllText(Path.Combine(dir, "ci.yml")).ReplaceLineEndings("\n");
+        Assert.Equal(EndToEndSteps(ci), EndToEndSteps(macos));
+
+        static string EndToEndSteps(string text)
+        {
+            var from = text.IndexOf("      - name: End-to-end verdicts through the native binary\n", StringComparison.Ordinal);
+            var stop = text.IndexOf("e2e-serve.log\"\n          fi\n", from, StringComparison.Ordinal);
+            Assert.True(from >= 0 && stop > from);
+            return text[from..stop];
+        }
+    }
 }

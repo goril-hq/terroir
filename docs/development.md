@@ -129,6 +129,40 @@ Pattern helpers: `Ps.Match` (`src/Terroir.Core/Shell/Ps.cs`) ignores case, as Po
 shell the rule reads, since a case-folding match can let through, or refuse, what the other would
 not.
 
+## End-to-end verdicts, on the published binary
+
+The unit tests judge in process. `.github/scripts/e2e-verdicts.sh` proves the rest: the native binary,
+its service and the plugin's `send.sh` together allow, ask, deny and block. It sends the payloads
+of `tests/e2e/` to a service already started, compares each answer with the expected file byte for
+byte, checks that a payload that is not JSON exits 2, then engages the kill switch and lifts it.
+
+**It must never reach the installed service.** `send.sh` takes the installed service's socket first, and
+`terroir kill` always goes to it, whatever `TERROIR_SOCKET` says. The script therefore refuses to run on a
+machine with a service install. On Windows, a `ProgramData` that points at an empty folder hides the
+install from both. On Linux and macOS its path is fixed: use a machine without one. In Git Bash:
+
+```bash
+S=$(mktemp -d)
+dotnet publish src/Terroir.Cli -c Release -r win-x64 -o "$(cygpath -m "$S/out")" --disable-build-servers
+(
+  mkdir "$S/programdata"
+  unset PROGRAMDATA
+  export ProgramData="$(cygpath -w "$S/programdata")" TERROIR_DATA="$(cygpath -w "$S/data")"
+  export TERROIR_PORT=27699 TERROIR_MODE=enforce       # or shadow, here and below
+  bash .github/scripts/e2e-verdicts.sh --fake-token | "$S/out/terroir" secret set CI_TOKEN
+  "$S/out/terroir" serve > "$S/serve.log" 2>&1 &
+  trap 'kill $!' EXIT
+  bash .github/scripts/e2e-verdicts.sh enforce "$S/out/terroir"
+)
+```
+
+- Six `ok` lines, exit 0. A mismatch prints a diff and exits 1; exit 2 means nothing was called.
+- **A reason's text changed:** `EndToEndExpectationTests` fails until the expected file is rewritten from
+  an answer you read. The files have no newline at the end, as the answer has none.
+- **A new case:** a `<case>.payload.json`, its `.enforce.json` and `.shadow.json`, and its name in the
+  script's `cases`. No path that exists on one system only: the files serve all of them.
+- `--installed` is for the `service-install` job of CI alone. `--runtime` takes `claude-code` only.
+
 ## Checks before a commit
 
 - `dotnet test` green, warnings as errors.
@@ -214,7 +248,8 @@ and defer hosted checks and publishing. Avoid attaching a persistent runner to a
     the binary. On Linux the path-based tests see Windows host paths through a path map, as the
     container does (`tests/Terroir.Tests/HostFixture.cs`). Skipped tests are pinned per job in
     `tests/expected-skips/<rid>.txt` and checked by `.github/scripts/expected-skips.sh` after the
-    Tests step. A test that starts or stops skipping on a runner goes into or out of that file under
+    Tests step. The end-to-end verdicts (above) then run in enforce mode against that binary.
+    A test that starts or stops skipping on a runner goes into or out of that file under
     a `#` reason line, with the names taken from the `test-results-<rid>` artifact (uploaded on
     every run). Both lists are confirmed by CI run 49875463796 (2026-12-16). The five
     `Category=WindowsUnelevated` tests skip on the elevated Windows runner and run in every local
@@ -224,11 +259,14 @@ and defer hosted checks and publishing. Avoid attaching a persistent runner to a
     of their own, so a loaded machine does not fail them. Thresholds are unchanged. A run that ran
     none fails. Its check names are `timing (windows-latest)` and `timing (ubuntu-latest)`.
   - **service-install** on Windows and Linux: the printed service scripts run elevated on a fresh
-    runner (install, grant, revoke, upgrade, roll back, uninstall), with hook calls over the socket.
+    runner (install, grant, revoke, upgrade, roll back, uninstall), with hook calls over the socket and
+    the end-to-end verdicts of the installed service, in shadow then enforce mode.
     Then it downloads the published v0.3.1 `apdlc`, installs it and migrates it to `terroir`, failures
     and interrupted runs included.
   - **image**: the amd64 image built and smoke-tested. The arm64 image runs on demand (Actions, run
     workflow, arm64), since emulation is slow.
+- **e2e-macos**, on Mondays at 05:00 UTC on `main` and on request: the end-to-end verdicts of the `osx-arm64`
+  binary, then the suite. No pull request or release waits for it: read its result before a release.
 
 ## Dependency updates
 
@@ -250,8 +288,10 @@ the new digests the same way (decision log, 2026-11-28).
   tagged `X.Y.Z`, `X.Y` and `latest`, with build provenance and an SBOM;
 - a GitHub release with the native binaries the service install uses (ADR 0012): `linux-x64` and `linux-arm64`
   taken from the image build itself, `win-x64` and `win-arm64` built on their runners, and
-  `SHA256SUMS`. Each binary is smoke-tested where the runner can run it. The release waits for
-  those only: `osx-arm64` and `osx-x64` (macOS is untested) are built on GitHub's macOS runners and
+  `SHA256SUMS`. Each binary is smoke-tested where the runner can run it, and `linux-arm64` also gives the
+  end-to-end verdicts, emulated, in a dry run too. `win-arm64` and `osx-x64` are never run, so their
+  names end in `-experimental`. The release waits for
+  those only: `osx-arm64` and `osx-x64` (the macOS install is untested) are built on GitHub's macOS runners and
   attached with their sums once both have built, so a release stays without them when those runners
   never start (decision log, 2026-12-10).
 

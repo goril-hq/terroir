@@ -119,6 +119,16 @@ public class AffectedTestsScriptTests
         Assert.Contains("FullyQualifiedName~CiScriptTests", filter);
     }
 
+    [ScriptTheory]
+    [InlineData("tests/e2e/ssh.enforce.json")]
+    [InlineData(".github/scripts/e2e-verdicts.sh")]
+    public void An_end_to_end_file_runs_its_own_tests(string path)
+    {
+        var (_, filter) = Run(path);
+
+        Assert.Contains("FullyQualifiedName~EndToEndExpectationTests", filter);
+    }
+
     [ScriptFact]
     public void Nothing_changed_prints_full()
     {

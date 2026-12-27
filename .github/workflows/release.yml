@@ -142,6 +142,23 @@ jobs:
             docker run --rm --platform linux/$arch -v "$PWD/rootfs/linux_$arch/usr/local/bin:/b:ro" \
               mcr.microsoft.com/dotnet/runtime-deps:11.0 /b/terroir version
           done
+      # The arm64 binary decides, not only starts: the service runs in the emulated container, and the
+      # script's own commands (secret, kill, resume) run in it too, through a small wrapper. TERROIR_PORT is
+      # the published port, which the service checks in the Host header.
+      - name: End-to-end verdicts through the arm64 binary (emulated)
+        env:
+          TERROIR_PORT: 27699
+          TERROIR_DATA: /tmp/data
+        run: |
+          cid=$(docker run -d --platform linux/arm64 -p "127.0.0.1:$TERROIR_PORT:27613" \
+            -e TERROIR_LISTEN=http://0.0.0.0:27613 -e TERROIR_PORT -e TERROIR_DATA -e TERROIR_MODE=enforce \
+            -v "$PWD/rootfs/linux_arm64/usr/local/bin:/b:ro" mcr.microsoft.com/dotnet/runtime-deps:11.0 /b/terroir serve)
+          trap 'docker logs "$cid"; docker rm -f "$cid" >/dev/null' EXIT
+          terroir=$RUNNER_TEMP/terroir-arm64
+          printf '#!/bin/sh\nexec docker exec -i %s /b/terroir "$@"\n' "$cid" > "$terroir"
+          chmod +x "$terroir"
+          bash .github/scripts/e2e-verdicts.sh --fake-token | "$terroir" secret set CI_TOKEN
+          bash .github/scripts/e2e-verdicts.sh enforce "$terroir"
       # No GitHub artifact attestation yet: GitHub refused it for the earlier private repository of a
       # user account; the public repository allows it (decision log, 2026-12-18, a follow-up).
       # The image carries its own provenance and SBOM (above), stored with it in the registry.
@@ -151,6 +168,7 @@ jobs:
           path: dist/*
           retention-days: 7
 
+  # A binary no runner executes (win-arm64, osx-x64) says so in its name: -experimental.
   native:
     needs: [version, gate]
     if: ${{ !cancelled() && needs.version.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') && needs.version.outputs.natives == 'true' }}
@@ -160,7 +178,7 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, rid: win-x64, run: true }
-          - { os: windows-latest, rid: win-arm64, run: false }
+          - { os: windows-latest, rid: win-arm64, run: false, suffix: -experimental }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -179,7 +197,7 @@ jobs:
         run: |
           mkdir -p dist
           ext=""; [ -f out/terroir.exe ] && ext=".exe"
-          cp "out/terroir$ext" "dist/terroir-${{ needs.version.outputs.version }}-${{ matrix.rid }}$ext"
+          cp "out/terroir$ext" "dist/terroir-${{ needs.version.outputs.version }}-${{ matrix.rid }}${{ matrix.suffix }}$ext"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bin-${{ matrix.rid }}
@@ -197,7 +215,7 @@ jobs:
       matrix:
         include:
           - { os: macos-latest, rid: osx-arm64, run: true }
-          - { os: macos-latest, rid: osx-x64, run: false }
+          - { os: macos-latest, rid: osx-x64, run: false, suffix: -experimental }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -216,7 +234,7 @@ jobs:
         run: |
           mkdir -p dist
           ext=""; [ -f out/terroir.exe ] && ext=".exe"
-          cp "out/terroir$ext" "dist/terroir-${{ needs.version.outputs.version }}-${{ matrix.rid }}$ext"
+          cp "out/terroir$ext" "dist/terroir-${{ needs.version.outputs.version }}-${{ matrix.rid }}${{ matrix.suffix }}$ext"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bin-${{ matrix.rid }}
@@ -256,7 +274,8 @@ jobs:
           ### Artifacts
 
           - Image: \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/terroir@${DIGEST}\` (linux/amd64, linux/arm64), tags \`${VERSION}\`.
-          - Native binaries for the service install (ADR 0012, \`docs/installation.md\`); check them against \`SHA256SUMS\`. The macOS ones (untested) are attached once GitHub's macOS runners have built them, and are missing if those runners never started.
+          - Native binaries for the service install (ADR 0012, \`docs/installation.md\`); check them against \`SHA256SUMS\`. The macOS ones (their install is untested) are attached once GitHub's macOS runners have built them, and are missing if those runners never started.
+          - \`-experimental\` in a name (\`win-arm64\`, \`osx-x64\`): built, never run by any check of this project.
           EOF
           mv ../notes.md .
           gh release create "v${VERSION}" --repo "$GITHUB_REPOSITORY" --title "v${VERSION}" \

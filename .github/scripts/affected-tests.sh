@@ -141,6 +141,8 @@ while IFS= read -r path || [ -n "$path" ]; do
     tests/Terroir.Tests/*.cs)
       name=${path##*/}
       add "${name%.cs}" ;;
+    tests/e2e/* | .github/scripts/e2e-verdicts.sh)
+      add EndToEndExpectationTests ;;
     .github/scripts/* | .github/workflows/*)
       add CiScriptTests AffectedTestsScriptTests DocTestsJobTests SkipHonestyTests ;;
     plugins/*)
