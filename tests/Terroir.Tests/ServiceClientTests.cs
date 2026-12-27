@@ -1516,7 +1516,7 @@ public sealed class WindowsUnelevatedFactAttribute : FactAttribute
         }
         else if (Environment.IsPrivilegedProcess)
         {
-            Skip = "needs an unelevated run: an elevated one may give a file to Administrators";
+            Skip = "needs an unelevated run: an elevated one is not held by owners and access lists";
         }
     }
 }

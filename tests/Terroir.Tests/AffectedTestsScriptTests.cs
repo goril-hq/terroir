@@ -39,6 +39,18 @@ public class AffectedTestsScriptTests
         Assert.Contains(Always, filter);
     }
 
+    [ScriptTheory]
+    [InlineData("Platform/FileLock.cs", "SecretStoreTests", "ProjectRulesTests", "BackupTests")]
+    [InlineData("Platform/Deadline.cs", "DispatcherFailClosedTests", "ProjectRulesTests")]
+    [InlineData("Shell/GitCallAnalysis.cs", "JoinContinuationsTests", "ConcurrencyTests")]
+    [InlineData("Shell/ShellWrites.cs", "JoinContinuationsTests", "ConcurrencyTests")]
+    public void A_shared_file_adds_the_tests_of_what_uses_it(string file, params string[] classes)
+    {
+        var (_, filter) = Run("src/Terroir.Core/" + file);
+
+        Assert.All(classes, name => Assert.Contains("FullyQualifiedName~" + name, filter));
+    }
+
     [ScriptFact]
     public void Two_files_add_both_sets_once_each()
     {
@@ -60,6 +72,7 @@ public class AffectedTestsScriptTests
     [InlineData("global.json")]
     [InlineData("tests/Terroir.Tests/Terroir.Tests.csproj")]
     [InlineData("tests/Terroir.Tests/HostFixture.cs")]
+    [InlineData("tests/Terroir.Tests/VectorCorpus.cs")]
     [InlineData("Dockerfile")]
     public void A_change_without_a_narrow_set_prints_full(string path)
     {

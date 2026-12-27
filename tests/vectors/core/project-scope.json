@@ -2,7 +2,7 @@
   "schema": "apdlc-vectors/1",
   "rule": "project-scope",
   "layer": "core",
-  "source": "written 2026-12-19 for SEC-A04 (the Project of a call from every target: the cwd, a linked worktree's main checkout, git -C, file targets; D3 narrow reading); generic names; registered roots {fixture-root}/proj and {fixture-root}/bare through GuardVectorTests.FileRegistered",
+  "source": "written 2026-12-19 for SEC-A04 (the Project of a call from every target: the cwd, a linked worktree's main checkout, git -C, file targets; D3 narrow reading); generic names; registered roots {fixture-root}/proj and {fixture-root}/bare through VectorCorpus.FileRegistered",
   "fixtures": [
     {
       "path": "proj/.agentic/project.json",

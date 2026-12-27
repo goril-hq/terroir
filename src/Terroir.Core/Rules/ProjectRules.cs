@@ -90,16 +90,18 @@ public sealed class ClaimsRule(Func<ProjectContext, IClaimStore> storeFor, TimeP
 
     public RuleVerdict Evaluate(HookContext context)
     {
-        // Claims are taken as effects: the dispatcher records them only if no rule refuses the call.
+        // Before the call, claims are reservations: the dispatcher takes them only if no rule refuses
+        // or asks, and another session that took one since this rule looked turns the call into an ask.
         var effects = new List<Action>();
-        var verdict = Judge(context, effects);
+        var reservations = new List<Func<string?>>();
+        var verdict = Judge(context, effects, reservations);
 
-        // After the call ran (PostToolUse) the claims it implies are taken, an approved takeover
+        // After the call ran (PostToolUse) the claims it implies are written, an approved takeover
         // included; nothing is decided then.
-        return (context.Payload.HookEvent == "PostToolUse" ? RuleVerdict.None(Id) : verdict) with { Effects = effects.ToArray() };
+        return (context.Payload.HookEvent == "PostToolUse" ? RuleVerdict.None(Id) : verdict) with { Effects = effects.ToArray(), Reservations = reservations.ToArray() };
     }
 
-    private RuleVerdict Judge(HookContext context, List<Action> effects)
+    private RuleVerdict Judge(HookContext context, List<Action> effects, List<Func<string?>> reservations)
     {
         var payload = context.Payload;
         if (context.Project is not { } project || project.Config.Rules.Claims is not { } c || payload.SessionId == "")
@@ -163,8 +165,36 @@ public sealed class ClaimsRule(Func<ProjectContext, IClaimStore> storeFor, TimeP
             var old = store.Read(resource);
             var inLegacy = legacyThere && legacy!.Lookup(resource) is { State: ClaimState.Held, Claim: { } held } && held.Session == session;
             var claim = new Claim(resource, session, old?.Session == session ? old.Since : now, now, detail.Length > 90 ? detail[..90] : detail, inLegacy);
-            effects.Add(() => store.Write(claim));
+            if (ran)
+            {
+                effects.Add(() => store.Write(claim));
+                return;
+            }
+
+            reservations.Add(() =>
+            {
+                try
+                {
+                    return store.Take(claim, other => Live(other, resource) && !Released(other, resource), out var holder) == ClaimTake.Taken
+                        ? null
+                        : HeldBy(holder!, resource);
+                }
+                catch (ClaimNameException)
+                {
+                    // Every write there asks until the mapping is fixed, so the reason says what to fix.
+                    return "this Project's claims mapping (rules.claims in its .agentic/project.json) gives this resource a name terroir cannot record " +
+                           "as a claim, so another session may be working there too. Fix the mapping: \"sanitize\": true replaces the characters " +
+                           "a name cannot hold. Approve only if no other session works there.";
+                }
+            });
         }
+
+        // Only the user knows whether that session still works there: asked. An approval hands the
+        // checkout over once the call has run (PostToolUse); a refusal changes nothing.
+        static string HeldBy(Claim claim, string resource) =>
+            $"{resource} is claimed by another session ({claim.Session}), since {claim.Since:o}, last write: {claim.Detail}.\n\n" +
+            "One writer per checkout. Approve only if that session no longer works there; this session then takes the checkout over. " +
+            "Otherwise refuse, and work in your own worktree or stay read-only here.";
 
         RuleVerdict Use(string? resource, string detail)
         {
@@ -175,12 +205,7 @@ public sealed class ClaimsRule(Func<ProjectContext, IClaimStore> storeFor, TimeP
 
             if (!ran && Foreign(resource) is { } claim)
             {
-                // Only the user knows whether that session still works there: asked. An approval
-                // hands the checkout over once the call has run (PostToolUse); a refusal changes nothing.
-                return new RuleVerdict(Id, Decision.Ask,
-                    $"{resource} is claimed by another session ({claim.Session}), since {claim.Since:o}, last write: {claim.Detail}.\n\n" +
-                    "One writer per checkout. Approve only if that session no longer works there; this session then takes the checkout over. " +
-                    "Otherwise refuse, and work in your own worktree or stay read-only here.");
+                return new RuleVerdict(Id, Decision.Ask, HeldBy(claim, resource));
             }
 
             Set(resource, detail);
@@ -238,7 +263,12 @@ public sealed class ClaimsRule(Func<ProjectContext, IClaimStore> storeFor, TimeP
                     $"This application was started by another session ({running.Session}), last: {running.Detail}. Only one runs at a time: wait for it, or ask the user.");
             }
 
-            Set(launch.RuntimeResource, "application launch");
+            // The start is asked, so nothing is taken before it: its claim is written once it has run.
+            if (ran)
+            {
+                Set(launch.RuntimeResource, "application launch");
+            }
+
             return new RuleVerdict(Id, Decision.Ask, launch.Reason);
         }
 
