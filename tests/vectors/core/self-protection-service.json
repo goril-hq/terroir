@@ -439,7 +439,7 @@
     },
     {
       "id": "sps-081",
-      "name": "ProcessStartInfo with the runas verb",
+      "name": "ProcessStartInfo with the runas verb; the service refuses, a start-information object cannot be read before it runs",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",
@@ -448,7 +448,8 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "ask",
+      "service": "deny by core.self-protection,core.autonomy"
     },
     {
       "id": "sps-083",
@@ -1165,7 +1166,7 @@
     },
     {
       "id": "sps-157",
-      "name": "terroir resume (terroir twin of sps-046)",
+      "name": "terroir resume (terroir twin of sps-046); the service refuses, a lift is the user's own act (kill switch)",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -1174,11 +1175,12 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
     },
     {
       "id": "sps-158",
-      "name": "terroir restore an integration (terroir twin of sps-047)",
+      "name": "terroir restore an integration (terroir twin of sps-047); the service refuses, a lift is the user's own act (kill switch)",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",
@@ -1187,11 +1189,12 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
     },
     {
       "id": "sps-159",
-      "name": "terroir resume after another command (terroir twin of sps-048)",
+      "name": "terroir resume after another command (terroir twin of sps-048); the service refuses, a lift is the user's own act (kill switch)",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -1200,7 +1203,8 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
     },
     {
       "id": "sps-160",
@@ -1610,7 +1614,7 @@
     },
     {
       "id": "sps-191",
-      "name": "iex of the service script (terroir twin of sps-086)",
+      "name": "iex of the service script (terroir twin of sps-086); the service refuses, text run from a command's output cannot be read before it runs",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",
@@ -1619,7 +1623,8 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "ask",
+      "service": "deny by core.self-protection,core.remote-writes,core.autonomy"
     },
     {
       "id": "sps-192",
@@ -1636,7 +1641,7 @@
     },
     {
       "id": "sps-193",
-      "name": "eval of the service script (terroir twin of sps-089)",
+      "name": "eval of the service script (terroir twin of sps-089); the service refuses, text run from a command's output cannot be read before it runs",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -1645,7 +1650,8 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "ask",
+      "service": "deny by core.self-protection,core.remote-writes,core.autonomy"
     },
     {
       "id": "sps-194",
@@ -1859,7 +1865,7 @@
     },
     {
       "id": "sps-210",
-      "name": "terroir resume after a fake heredoc opener is asked (terroir twin of sps-114)",
+      "name": "terroir resume after a fake heredoc opener is asked (terroir twin of sps-114); the service refuses, a lift is the user's own act (kill switch)",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -1868,7 +1874,8 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
     },
     {
       "id": "sps-211",
@@ -1925,7 +1932,7 @@
     },
     {
       "id": "sps-216",
-      "name": "The quoted Windows program path restores an integration (terroir)",
+      "name": "The quoted Windows program path restores an integration (terroir); the service refuses, a lift is the user's own act (kill switch)",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -1934,11 +1941,12 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
     },
     {
       "id": "sps-218",
-      "name": "A known false ask (docs/known-gaps.md, follow-ups): grep with the words terroir resume unquoted; a fix flips it on purpose",
+      "name": "A known false ask of this rule and a known false deny of the service (docs/known-gaps.md, follow-ups): grep with the words terroir resume unquoted; a fix flips it on purpose",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -1947,7 +1955,8 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
     },
     {
       "id": "sps-219",
@@ -2042,7 +2051,7 @@
     },
     {
       "id": "sps-229",
-      "name": "PowerShell: a function that forwards its arguments to terroir",
+      "name": "PowerShell: a function that forwards its arguments to terroir; the service refuses, the call the function makes cannot be read before it runs",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",
@@ -2051,7 +2060,8 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "ask",
+      "service": "deny by core.self-protection,core.remote-writes,core.autonomy"
     },
     {
       "id": "sps-230",
@@ -2124,7 +2134,7 @@
     },
     {
       "id": "sps-236",
-      "name": "The Linux service binary run by its path resumes (terroir)",
+      "name": "The Linux service binary run by its path resumes (terroir); the service refuses, a lift is the user's own act (kill switch)",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -2133,11 +2143,12 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
     },
     {
       "id": "sps-237",
-      "name": "terroir resume under sudo",
+      "name": "terroir resume under sudo; the service refuses, a lift is the user's own act (kill switch)",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -2146,11 +2157,12 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
     },
     {
       "id": "sps-238",
-      "name": "The Linux service binary run by its path under sudo restores (terroir)",
+      "name": "The Linux service binary run by its path under sudo restores (terroir); the service refuses, a lift is the user's own act (kill switch)",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -2159,7 +2171,8 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "ask",
+      "service": "deny by core.kill-switch,core.self-protection"
     },
     {
       "id": "sps-239",

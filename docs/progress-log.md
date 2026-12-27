@@ -1431,3 +1431,21 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     test set aside and no call of the replay.
     **Counts now:** 4756 vectors (unchanged); 2044 tests passed, 14 skipped, 0 failed
     (`Category!=Timing`); 104 timing tests passed.
+
+- **Audit P1, Task 7: every remote-write vector through the whole service, verdicts exact** (2026-12-27,
+  branch `test/end-to-end`; TEST-03, TEST-12). The `shell` vectors called one rule directly, no
+  remote-write vector met the other rules, and the whole-service pass took a `deny` for an `ask`. No rule changed.
+  - **Built:** `RemoteWritesVectorTests` sends every vector through the dispatcher, then through every rule
+    the service runs, except the injected `guard-failure`. Both vector classes want the exact verdict
+    unless the vector's `service` field states the service's own. `VectorCorpus` holds the packs and the comparison.
+  - **Found:** no vector changed under its own rule. 19 of the 4756 differ through the service: 4 tools of a server no
+    enabled pack covers, 9 kill-switch lifts, 5 calls that cannot be read before they run, and gf-414.
+    Each now carries `service` and its reason in its name: 82 annotations, 63 before.
+  - **A false deny recorded, not fixed:** in Bash, an array element or `+=` assignment holding a variable
+    (`files+=("$f")`) is refused as a program held in a variable (`docs/known-gaps.md`, follow-ups).
+  - **Renamed:** vector kind `e2e` is `dispatch` (8 vectors); it runs in process. `terroir vectors` reads both
+    names in a Project's own files, with a test for each.
+  - **Shown to catch:** three expectations flipped by hand (a push expected `ask`, a lift stated as `ask`, an
+    asked write stated as `deny`) each failed, then were restored.
+    **Counts now:** 4756 vectors (unchanged); 2046 tests passed, 14 skipped, 0 failed (`Category!=Timing`).
+    The timing tests were not run for this task.

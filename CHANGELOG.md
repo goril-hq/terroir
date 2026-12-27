@@ -24,6 +24,11 @@ a version as its release notes, so each release needs its section here before it
   sockets and devices are refused by name, and a failed backup leaves no archive. **A link inside the
   data root now fails the backup**: it used to be followed, out of the data root too.
 
+### Changed
+
+- **The vector kind `e2e` is now named `dispatch`**: it runs in process, not end to end. `terroir vectors`
+  still reads `e2e` in a Project's own files, so nothing has to change there.
+
 ## [0.4.0] - 2026-12-26
 
 **The product is now named `terroir`; up to v0.3.x it was `apdlc`. Every name changes and no alias is

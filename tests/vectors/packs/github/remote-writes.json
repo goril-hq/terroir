@@ -1813,7 +1813,7 @@
     },
     {
       "id": "gh-169",
-      "name": "MCP server the pack does not cover",
+      "name": "MCP server the pack does not cover; the service refuses, no pack and no Project map covers that server (core.tools)",
       "kind": "mcp",
       "input": {
         "Tool": "mcp__board__wit_update",
@@ -1821,11 +1821,12 @@
           "id": 1
         }
       },
-      "expect": "allow"
+      "expect": "allow",
+      "service": "deny by core.tools"
     },
     {
       "id": "gh-170",
-      "name": "MCP server with a longer name is not github",
+      "name": "MCP server with a longer name is not github; the service refuses, no pack and no Project map covers that server (core.tools)",
       "kind": "mcp",
       "input": {
         "Tool": "mcp__githubx__create_issue",
@@ -1834,7 +1835,8 @@
           "repo": "example"
         }
       },
-      "expect": "allow"
+      "expect": "allow",
+      "service": "deny by core.tools"
     },
     {
       "id": "gh-171",

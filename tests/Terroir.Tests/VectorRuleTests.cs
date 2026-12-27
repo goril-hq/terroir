@@ -21,7 +21,7 @@ public sealed class VectorRuleTests : IDisposable
     /// </summary>
     private static readonly Dictionary<string, (string NewVerdict, string Why)> DeliberateDeviations = new()
     {
-        ["e2e: unparsable input fails open"] = ("2", "ADR 0011: a payload the service cannot read fails closed (HTTP error, curl -f, exit 2)"),
+        ["dispatch: unparsable input fails open"] = ("2", "ADR 0011: a payload the service cannot read fails closed (HTTP error, curl -f, exit 2)"),
     };
 
     // {temp} in a vector is a host path (Windows form) whose files live in the fixture's folder.
@@ -116,7 +116,7 @@ public sealed class VectorRuleTests : IDisposable
 
         AssertAll(doc, v =>
         {
-            if (v.Kind == "e2e")
+            if (v.Kind == "dispatch")
             {
                 return ExitCode(Dispatch(v.Input.GetProperty("Json").GetString()!, "PreToolUse", requireCard: false));
             }
@@ -141,7 +141,7 @@ public sealed class VectorRuleTests : IDisposable
             {
                 case "stage":
                     return CommitAnalysis.CommitStages(command).Count.ToString();
-                case "e2e":
+                case "dispatch":
                     return ExitCode(Dispatch(Payload("Bash", ProjectRoot + @"\.claude", ToolInput(command)), "PreToolUse", requireCard: false));
                 default:
                     var requireCard = v.Input.GetProperty("Kind").GetString() == "card";
