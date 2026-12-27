@@ -1472,8 +1472,11 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     script. The release pushes the image after the checks of its binaries, no longer before. A `service`
     value that is empty or not a verdict fails its vector (it matched anything), and three vectors pin the
     rule that answers. The affected tests always include `RemoteWritesVectorTests` and `EndToEndExpectationTests`.
-  - **Not run yet:** the CI steps themselves, the emulated `linux-arm64` run and macOS. The suite has never
-    run on a Mac. The Windows `--installed` path was run against a scratch service, except the elevated
-    `secret set` and `resume`.
+  - **Found by the first CI run:** the verdicts passed on both systems, installed and not. The uninstall after
+    them was refused on Windows: an elevated `resume` leaves `control.json` owned by the runner's built-in
+    Administrator account. The step gives the file back to Administrators; the fault is older than this
+    task and recorded in the known gaps.
+  - **Not run yet:** the emulated `linux-arm64` run and macOS. The suite has never
+    run on a Mac.
     **Counts now:** 4756 vectors (unchanged); 2081 tests passed, 14 skipped, 0 failed (`Category!=Timing`).
     The timing tests were not run for this task.

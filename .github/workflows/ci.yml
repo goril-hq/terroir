@@ -199,6 +199,9 @@ jobs:
           set_mode enforce
           bash .github/scripts/e2e-verdicts.sh --installed enforce "$terroir"
           "$terroir" secret remove CI_TOKEN
+          # An elevated `resume` leaves control.json owned by the account that ran it. Here that is the built-in
+          # Administrator, which the uninstall below refuses (docs/known-gaps.md): Administrators owns it again.
+          MSYS_NO_PATHCONV=1 icacls "$(cygpath -w "$ProgramData")\\terroir\\data\\control.json" /setowner '*S-1-5-32-544'
           set_mode shadow
           for _ in $(seq 1 30); do
             health=$(curl -sS --max-time 5 --unix-socket "$sock" http://terroir/health 2>&1) && break
