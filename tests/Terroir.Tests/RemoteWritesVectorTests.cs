@@ -8,8 +8,10 @@ namespace Terroir.Tests;
 
 /// <summary>
 /// The remote-writes rule against its vectors (roadmap I1): core vectors with the core alone, pack
-/// vectors with the core plus their pack. Fixtures are written under a folder that is the working
-/// directory of every shell vector. Windows paths, as on the origin PC; these tests run on Windows.
+/// vectors with the core plus their pack (<see cref="VectorCorpus.Policy"/>), through the dispatcher;
+/// then every rule the service runs, which must give the same verdict. Fixtures are written under a
+/// folder that is the working directory of every shell vector. Windows paths, as on the origin PC;
+/// these tests run on Windows.
 /// </summary>
 public sealed class RemoteWritesVectorTests : IDisposable
 {
@@ -20,33 +22,31 @@ public sealed class RemoteWritesVectorTests : IDisposable
     public void Dispose() => _fixture.Dispose();
 
     [Fact]
-    public void Core_vectors_pass_with_the_core_alone() => Run("core/remote-writes.json", RemoteWritePolicy.Core);
+    public void Core_vectors_pass_with_the_core_alone() => Run("core/remote-writes.json");
 
     [Fact]
-    public void Azure_devops_vectors_pass_with_core_and_pack() => Run("packs/azure-devops/remote-writes.json", RemoteWritePolicy.With(AzureDevOpsPack.Pack));
+    public void Azure_devops_vectors_pass_with_core_and_pack() => Run("packs/azure-devops/remote-writes.json");
 
     [Fact]
-    public void Tfvc_vectors_pass_with_core_and_packs() =>
-        Run("packs/tfvc/remote-writes.json", RemoteWritePolicy.With(AzureDevOpsPack.Pack, TfvcPack.Pack));
+    public void Tfvc_vectors_pass_with_core_and_packs() => Run("packs/tfvc/remote-writes.json");
 
     [Fact]
-    public void Github_vectors_pass_with_core_and_pack() => Run("packs/github/remote-writes.json", RemoteWritePolicy.With(GitHubPack.Pack));
+    public void Github_vectors_pass_with_core_and_pack() => Run("packs/github/remote-writes.json");
 
     [Fact]
-    public void Posix_shell_vectors_pass_with_the_core_alone() => Run("core/posix-shell.json", RemoteWritePolicy.Core);
+    public void Posix_shell_vectors_pass_with_the_core_alone() => Run("core/posix-shell.json");
 
     [Fact]
-    public void Replay_regression_vectors_pass_with_the_core_alone() => Run("core/replay-regressions.json", RemoteWritePolicy.Core);
+    public void Replay_regression_vectors_pass_with_the_core_alone() => Run("core/replay-regressions.json");
 
     [Fact]
-    public void Guard_parity_vectors_pass_with_the_core_alone() => Run("core/guard-parity.json", RemoteWritePolicy.Core);
+    public void Guard_parity_vectors_pass_with_the_core_alone() => Run("core/guard-parity.json");
 
     [Fact]
-    public void Azure_devops_guard_parity_vectors_pass_with_core_and_pack() =>
-        Run("packs/azure-devops/guard-parity.json", RemoteWritePolicy.With(AzureDevOpsPack.Pack));
+    public void Azure_devops_guard_parity_vectors_pass_with_core_and_pack() => Run("packs/azure-devops/guard-parity.json");
 
     [Fact]
-    public void Gitlab_vectors_pass_with_core_and_pack() => Run("packs/gitlab/remote-writes.json", RemoteWritePolicy.FromList("gitlab"));
+    public void Gitlab_vectors_pass_with_core_and_pack() => Run("packs/gitlab/remote-writes.json");
 
     [Fact]
     public void Gitlab_pack_is_known_by_name_and_its_writes_pass_without_it()
@@ -108,15 +108,17 @@ public sealed class RemoteWritesVectorTests : IDisposable
     private static bool Ps(string relative) =>
         relative is "core/remote-writes.json" or "packs/azure-devops/remote-writes.json" or "packs/tfvc/remote-writes.json";
 
-    private void Run(string relative, RemoteWritePolicy policy)
+    private void Run(string relative)
     {
+        using var data = new TempDir();
+        var policy = VectorCorpus.Policy(relative);
         var doc = Load(relative);
         foreach (var f in doc.GetProperty("fixtures").EnumerateArray())
         {
             _fixture.Write(f.GetProperty("path").GetString()!, f.GetProperty("content").GetString()!);
         }
 
-        var resolver = _fixture.Paths;
+        var service = VectorCorpus.Service(relative, _fixture, data.Path);
         var rule = new RemoteWritesRule(policy);
         var broken = new RemoteWritesRule(policy, (_, _) => throw new InvalidOperationException("injected failure"));
         var failures = new List<string>();
@@ -129,34 +131,28 @@ public sealed class RemoteWritesVectorTests : IDisposable
             var expect = DeliberateDeviations.TryGetValue(v.GetProperty("id").GetString()!, out var deviation) && Ps(relative)
                 ? deviation.NewVerdict
                 : v.GetProperty("expect").GetString()!;
-            string got;
-            try
-            {
-                if (kind == "mcp")
-                {
-                    // A tool call with no command: Tool is the tool name, In its input as sent.
-                    got = ThroughTool(rule, input.GetProperty("Tool").GetString()!, input.GetProperty("In").GetRawText(), resolver);
-                }
-                else
-                {
-                    var cmd = input.GetProperty("Cmd").GetString()!;
-                    var shell = input.GetProperty("Shell").GetString()!;
-                    got = kind switch
-                    {
-                        "shell" => rule.Verdict(cmd, shell, p => resolver.Resolve(p, Root)) is null ? "allow" : "block",
-                        "guard-failure" => Through(broken, cmd, shell, resolver),
-                        _ => Through(rule, cmd, shell, resolver),
-                    };
-                }
-            }
-            catch (Exception e)
-            {
-                got = "exception: " + e.GetType().Name + ": " + e.Message;
-            }
-
+            // A tool call with no command (kind mcp): Tool is the tool name, In its input as sent.
+            var json = kind == "mcp"
+                ? ToolPayload(input.GetProperty("Tool").GetString()!, input.GetProperty("In").GetRawText())
+                : CommandPayload(input.GetProperty("Cmd").GetString()!, input.GetProperty("Shell").GetString()!);
+            var got = Dispatch(kind == "guard-failure" ? broken : rule, json);
             if (got != expect)
             {
                 failures.Add($"{v.GetProperty("id").GetString()} got [{got}] expect [{expect}] {v.GetProperty("name").GetString()}");
+            }
+
+            // The failure is injected in this rule alone, never in the service's.
+            if (kind == "guard-failure")
+            {
+                continue;
+            }
+
+            var whole = VectorCorpus.Verdict(service.Rules, json, service.Resolver, _fixture, annotate: true);
+            var wholeExpect = expect == "block" ? "deny" : expect;
+            var stated = VectorCorpus.ServiceField(v);
+            if (!VectorCorpus.ServiceGives(whole, wholeExpect, stated))
+            {
+                failures.Add($"{v.GetProperty("id").GetString()} through the service's rules got [{whole}] expect [{stated ?? wholeExpect}] {v.GetProperty("name").GetString()}");
             }
         }
 
@@ -164,32 +160,33 @@ public sealed class RemoteWritesVectorTests : IDisposable
         Assert.True(failures.Count == 0, $"{failures.Count} of {count} vectors failed:\n" + string.Join("\n", failures));
     }
 
-    // As the hook answers: through the dispatcher, where a rule error fails closed.
-    private string Through(RemoteWritesRule rule, string cmd, string shell, IPathResolver resolver)
-    {
-        var json = JsonSerializer.Serialize(new Dictionary<string, object>
+    private string CommandPayload(string cmd, string shell) =>
+        JsonSerializer.Serialize(new Dictionary<string, object>
         {
             ["session_id"] = "vector",
             ["tool_name"] = shell == "powershell" ? "PowerShell" : "Bash",
             ["cwd"] = Root,
             ["tool_input"] = new Dictionary<string, string> { ["command"] = cmd },
         }, RwJson.Default.DictionaryStringObject);
-        return Dispatch(rule, json, resolver);
-    }
 
-    private string ThroughTool(RemoteWritesRule rule, string tool, string inputJson, IPathResolver resolver)
-    {
-        var json = "{\"session_id\":\"vector\",\"tool_name\":\"" + JsonEncodedText.Encode(tool) + "\",\"cwd\":\"" +
+    private string ToolPayload(string tool, string inputJson) =>
+        "{\"session_id\":\"vector\",\"tool_name\":\"" + JsonEncodedText.Encode(tool) + "\",\"cwd\":\"" +
             JsonEncodedText.Encode(Root) + "\",\"tool_input\":" + inputJson + "}";
-        return Dispatch(rule, json, resolver);
-    }
 
-    private static string Dispatch(RemoteWritesRule rule, string json, IPathResolver resolver)
+    // As the hook answers: through the dispatcher, where a rule error fails closed.
+    private string Dispatch(RemoteWritesRule rule, string json)
     {
-        var context = new HookContext(HookPayload.Parse(json, "PreToolUse"), resolver,
-            new FixedSecretSource(new Dictionary<string, string>()), new RuleOptions());
-        var result = new Dispatcher([rule], new NullAuditSink()).Evaluate(context);
-        return result.Decision switch { Decision.Deny => "block", Decision.Ask => "ask", _ => "allow" };
+        try
+        {
+            var context = new HookContext(HookPayload.Parse(json, "PreToolUse"), _fixture.Paths,
+                new FixedSecretSource(new Dictionary<string, string>()), new RuleOptions());
+            var result = new Dispatcher([rule], new NullAuditSink()).Evaluate(context);
+            return result.Decision switch { Decision.Deny => "block", Decision.Ask => "ask", _ => "allow" };
+        }
+        catch (Exception e)
+        {
+            return "exception: " + e.GetType().Name + ": " + e.Message;
+        }
     }
 
     private static JsonElement Load(string relative)

@@ -216,8 +216,8 @@
     },
     {
       "id": "cm-022",
-      "name": "e2e: em dash in a -m",
-      "kind": "e2e",
+      "name": "dispatch: em dash in a -m",
+      "kind": "dispatch",
       "input": {
         "Cmd": "git commit -m \"Guard \u2014 docs\""
       },
@@ -225,8 +225,8 @@
     },
     {
       "id": "cm-023",
-      "name": "e2e: accented message, no em dash",
-      "kind": "e2e",
+      "name": "dispatch: accented message, no em dash",
+      "kind": "dispatch",
       "input": {
         "Cmd": "git commit -m \"Crit\u00e8res appliqu\u00e9s\""
       },
@@ -234,8 +234,8 @@
     },
     {
       "id": "cm-024",
-      "name": "e2e: Co-Authored-By",
-      "kind": "e2e",
+      "name": "dispatch: Co-Authored-By",
+      "kind": "dispatch",
       "input": {
         "Cmd": "git commit -m x -m \"Co-Authored-By: Claude <noreply@anthropic.com>\""
       },
@@ -243,8 +243,8 @@
     },
     {
       "id": "cm-025",
-      "name": "e2e: not a commit",
-      "kind": "e2e",
+      "name": "dispatch: not a commit",
+      "kind": "dispatch",
       "input": {
         "Cmd": "git status --short"
       },

@@ -1431,3 +1431,52 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     test set aside and no call of the replay.
     **Counts now:** 4756 vectors (unchanged); 2044 tests passed, 14 skipped, 0 failed
     (`Category!=Timing`); 104 timing tests passed.
+
+- **Audit P1, Task 7: every remote-write vector through the whole service, verdicts exact** (2026-12-27,
+  branch `test/end-to-end`; TEST-03, TEST-12). The `shell` vectors called one rule directly, no
+  remote-write vector met the other rules, and the whole-service pass took a `deny` for an `ask`. No rule changed.
+  - **Built:** `RemoteWritesVectorTests` sends every vector through the dispatcher, then through every rule
+    the service runs, except the injected `guard-failure`. Both vector classes want the exact verdict
+    unless the vector's `service` field states the service's own. `VectorCorpus` holds the packs and the comparison.
+  - **Found:** no vector changed under its own rule. 19 more of the 4756 differ through the service: 4 tools of a server no
+    enabled pack covers, 8 kill-switch lifts, the known false deny sps-218, 5 calls that cannot be read before
+    they run, and gf-414. Each now states its `service` verdict and its reason in its name: 82 in all, 63 before.
+  - **A false deny recorded, not fixed:** in Bash, an array element or `+=` assignment holding a variable
+    (`files+=("$f")`) is refused as a program held in a variable (`docs/known-gaps.md`, follow-ups).
+  - **Renamed:** vector kind `e2e` is `dispatch` (8 vectors); it runs in process. `terroir vectors` reads both
+    names in a Project's own files, with a test for each.
+  - **Shown to catch:** three expectations flipped by hand (a push expected `ask`, a lift stated as `ask`, an
+    asked write stated as `deny`) each failed, then were restored.
+    **Counts now:** 4756 vectors (unchanged); 2046 tests passed, 14 skipped, 0 failed (`Category!=Timing`).
+    The timing tests were not run for this task.
+
+- **Audit P1, Task 8: allow, ask, deny and block through the published binary, in CI** (2026-12-27, branch
+  `test/end-to-end`; TEST-01, TEST-07). CI ran the native binary for `version` and `help`, and one hook call
+  whose answer nobody checked. No rule changed.
+  - **Built:** `.github/scripts/e2e-verdicts.sh` and `tests/e2e/` (6 payloads, 8 expected files). Four cases are
+    compared byte for byte in each mode: a read (allow), `ssh` (ask), an em dash in a document (deny), a
+    registered secret in an output (block); shadow answers `{}` to all four. Then a payload that is not
+    JSON exits 2, and the kill switch refuses a write in both modes until it is lifted.
+  - **Where it runs:** job `test` (enforce), job `service-install` (the installed service, shadow then enforce),
+    the release (`linux-arm64`, emulated), and the new weekly workflow `e2e-macos`.
+  - **Never the installed service by default:** the script refuses a machine that has one, and an environment
+    that names another (`TERROIR_SOCKET`, `TERROIR_LISTEN`, `TERROIR_SERVICE_CONFIG`); it then waits for `/health` to show the expected
+    install, mode and version, and the kill switch off, before any case.
+  - **Kept true:** `EndToEndExpectationTests` compares the same files with the service in process, and tests
+    what the script refuses.
+  - **Renamed:** the release's `win-arm64` and `osx-x64` binaries end in `-experimental`; the release gate's
+    `assetName` follows, for versions after 0.4.0.
+  - **Shown to catch:** an expected `ask` changed to `deny` fails with a diff and exit 1; a data root that is
+    not the service's fails the kill-switch case. Both by hand on Windows, against the native binary.
+  - **After the reviews:** the script had stray lines above its shebang; a test now wants one first in every
+    script. The release pushes the image after the checks of its binaries, no longer before. A `service`
+    value that is empty or not a verdict fails its vector (it matched anything), and three vectors pin the
+    rule that answers. The affected tests always include `RemoteWritesVectorTests` and `EndToEndExpectationTests`.
+  - **Found by the first CI run:** the verdicts passed on both systems, installed and not. The uninstall after
+    them was refused on Windows: an elevated `resume` leaves `control.json` owned by the runner's built-in
+    Administrator account. The step gives the file back to Administrators; the fault is older than this
+    task and recorded in the known gaps.
+  - **Not run yet:** the emulated `linux-arm64` run and macOS. The suite has never
+    run on a Mac.
+    **Counts now:** 4756 vectors (unchanged); 2081 tests passed, 14 skipped, 0 failed (`Category!=Timing`).
+    The timing tests were not run for this task.

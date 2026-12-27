@@ -50,6 +50,14 @@ know what that script would do if it ran.
   must fail closed) describe behaviour, not shell parsing.
 - Kind `mcp` is a tool call with no command: `Tool` is the tool name (`mcp__<server>__<tool>`) and
   `In` its input as sent; it goes through the dispatcher like a hook call.
+- Kind `dispatch` (named `e2e` until 2026-12-27) is a payload or a command run through an in-process
+  dispatcher with the core rules; `expect` is the hook's exit code. It is not end to end: no program
+  and no HTTP call is involved. A Project's own files may still say `e2e`: `terroir vectors` reads both.
+- `service` (optional) is the start of the whole service's verdict (`deny`, `deny by core.tools`), given
+  where it differs from `expect`, or to pin which rules answer; the vector's `name` says why. It starts
+  with `allow`, `ask` or `deny`, or the vector fails. Without it the service must answer
+  exactly `expect` (`block` being `deny`). Every `call`, `shell`, `mcp` and `legacy-marker` vector runs
+  through the whole service too; `guard-failure` does not, its failure is injected in one rule.
 
 ## Origin
 
@@ -155,9 +163,9 @@ git runs itself (a hook under `.git/hooks`, `core.hooksPath`, a Makefile target)
 kind `call`: `input` holds `Tool`, `In` (the tool input as sent) and `Cwd`; `expect` is `allow`,
 `ask` or `deny`; `{fixture-root}` is a Project folder holding the file's fixtures. They run through
 the dispatcher twice (`GuardVectorTests`): with the file's own rule, against `expect`, and with every
-rule the service runs (`ServiceRules`, the kill switch included, the file's packs), where a vector
-expecting `allow` must still pass and one expecting `ask` or `deny` must never pass. A vector whose
-whole-service verdict rightly differs from its own rule's states it in an optional `service` field
+rule the service runs (`ServiceRules`, the kill switch included, the file's packs), which must give
+exactly the same verdict (since 2026-12-27; until then `ask` and `deny` were not told apart). A vector
+whose whole-service verdict differs from its own rule's states it in an optional `service` field
 (rx-037: the autonomy rule leaves an `az boards` delete to the remote-writes rule, which refuses it).
 A Project whose `project.json` does not load (`ProjectLocator.Find` throws) is judged as the
 service answers it when enforcing: HTTP 500, the shim exits 2, so the vector's `expect` is `deny`
@@ -1199,3 +1207,14 @@ one is refused. Each fails under the mutation that had survived.
 
 Counts: `self-protection-service.json` 283, `self-protection.json` 74, `guard-files.json` 430,
 `here-strings.json` 172, all files 4756.
+
+**Every verdict exact through the whole service, 2026-12-27.** The remote-write files (kinds `shell`, `mcp`
+and `legacy-marker`) now run through every rule the service runs, and an `ask` answered as `deny` no
+longer passes. 19 vectors gave another verdict than their own rule and now state it, with the reason in
+their `name`: 82 vectors carry `service` (63 before). No `expect` changed and no vector was added or removed.
+
+- a server no enabled pack covers, refused by `core.tools`: gh-169, gh-170, gl-148, gl-149;
+- a lift of the kill switch, asked by self-protection and refused by the kill switch: sps-157 to 159, 210,
+  216, 236 to 238, and the known false deny sps-218;
+- a call that cannot be read before it runs, refused beside the question: sps-081, 191, 193, 229, ip-341;
+- a known false deny, a bash array element assignment read as a program: gf-414 (`docs/known-gaps.md`).

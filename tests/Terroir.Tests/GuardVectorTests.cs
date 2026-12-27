@@ -145,19 +145,28 @@ public sealed class GuardVectorTests : IDisposable
                 failures.Add($"{v.Id} got [{got}] expect [{v.Expect}] {v.Name}");
             }
 
-            // The same call through every rule the service runs: what the file's rule passes must
-            // not be refused or asked by another (the kill switch acts in shadow mode too), and
-            // what it asks or refuses is never passed.
+            // The same call through every rule the service runs (the kill switch acts in shadow mode
+            // too) gives the same verdict exactly, unless the vector's "service" states another.
             var whole = VectorCorpus.Verdict(service.Rules, v.Json, service.Resolver, _fixture, annotate: true);
-            // A vector whose whole-service verdict differs from its own rule's says so in "service".
-            if (v.Service is { } expected ? !whole.StartsWith(expected, StringComparison.Ordinal) :
-                v.Expect == "allow" ? whole != "allow" : !(whole.StartsWith("ask", StringComparison.Ordinal) || whole.StartsWith("deny", StringComparison.Ordinal)))
+            if (!VectorCorpus.ServiceGives(whole, v.Expect, v.Service))
             {
-                failures.Add($"{v.Id} through the service's rules got [{whole}] expect [{v.Expect}] {v.Name}");
+                failures.Add($"{v.Id} through the service's rules got [{whole}] expect [{v.Service ?? v.Expect}] {v.Name}");
             }
         }
 
         Assert.True(count > 0, "no vectors");
         Assert.True(failures.Count == 0, $"{failures.Count} of {count} vectors failed:\n" + string.Join("\n", failures));
     }
+
+    // A stated service verdict is a prefix, so an empty or a cut word would match anything.
+    [Theory]
+    [InlineData("deny by core.tools", "deny", true)]
+    [InlineData("deny by core.tools", "deny by core.tools", true)]
+    [InlineData("deny by core.tools", "ask", false)]
+    [InlineData("deny by core.tools", "", false)]
+    [InlineData("deny by core.tools", "d", false)]
+    [InlineData("exception: broken", "exception", false)]
+    [InlineData("allow", "allow", true)]
+    public void A_stated_service_verdict_starts_with_allow_ask_or_deny(string whole, string service, bool matches) =>
+        Assert.Equal(matches, VectorCorpus.ServiceGives(whole, "allow", service));
 }

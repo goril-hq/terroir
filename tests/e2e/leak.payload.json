@@ -1,0 +1,1 @@
+{"session_id":"e2e","hook_event_name":"PostToolUse","tool_name":"Bash","cwd":"/e2e","tool_input":{"command":"example"},"tool_response":{"stdout":"not-a-real-token-for-terroir-e2e","stderr":""}}

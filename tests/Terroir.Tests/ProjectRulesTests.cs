@@ -70,6 +70,24 @@ public sealed class ProjectRulesTests : IDisposable
     public void Host_paths_are_normalised_without_the_file_system(string path, string? cwd, string expected) =>
         Assert.Equal(expected, HostPath.Normalise(path, cwd));
 
+    [Theory]
+    [InlineData("dispatch")]
+    [InlineData("e2e")] // the kind's name before 2026-12-27, still in Projects' own files
+    public void A_Projects_own_vectors_may_name_the_dispatch_kind_either_way(string kind)
+    {
+        var dash = (char)0x2014;
+        string Vector(string id, string json, string expect) =>
+            $$"""{ "id": "{{id}}", "name": "{{id}}", "kind": "{{kind}}", "input": { "Json": {{JsonSerializer.Serialize(json)}} }, "expect": "{{expect}}" }""";
+        string Edit(string text) =>
+            JsonSerializer.Serialize(new { session_id = "s", tool_name = "Edit", cwd = _root.HostRoot, tool_input = new { file_path = _root.Host("notes.md"), old_string = "a", new_string = text } });
+        var file = $$"""{ "rule": "written-text", "vectors": [ {{Vector("dash", Edit("a " + dash + " b"), "2")}}, {{Vector("plain", Edit("a, b"), "0")}}, {{Vector("unreadable", "{", "2")}} ] }""";
+
+        var outcomes = ProjectVectors.Run("written-text.json", file, _project, _paths)!;
+
+        Assert.Equal(["2", "0", "2"], outcomes.Select(o => o.Got));
+        Assert.All(outcomes, o => Assert.True(o.Ok));
+    }
+
     [Fact]
     public void A_write_onto_an_existing_write_once_file_is_refused()
     {

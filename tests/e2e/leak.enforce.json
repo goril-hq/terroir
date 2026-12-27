@@ -1,0 +1,1 @@
+{"decision":"block","reason":"[core.secret-leak] SECRET LEAK: the value of CI_TOKEN appeared in this Bash call, so it is now in the conversation and in the transcript. Stop and tell the user now: which secret, which call, and that the leak must be reported. Recommend revoking that token, which is the user\u0027s act. Never repeat the value."}

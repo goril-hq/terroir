@@ -8,7 +8,7 @@ public class AffectedTestsScriptTests
 {
     private const string Script = ".github/scripts/affected-tests.sh";
 
-    private const string Always = "FullyQualifiedName~GuardVectorTests|FullyQualifiedName~VectorFileTests";
+    private const string Always = "FullyQualifiedName~GuardVectorTests|FullyQualifiedName~RemoteWritesVectorTests|FullyQualifiedName~VectorFileTests|FullyQualifiedName~EndToEndExpectationTests";
 
     private static (int Exit, string Stdout) Run(params string[] paths)
     {
@@ -117,6 +117,16 @@ public class AffectedTestsScriptTests
         var (_, filter) = Run(".github/scripts/affected-tests.sh");
 
         Assert.Contains("FullyQualifiedName~CiScriptTests", filter);
+    }
+
+    [ScriptTheory]
+    [InlineData("tests/e2e/ssh.enforce.json")]
+    [InlineData(".github/scripts/e2e-verdicts.sh")]
+    public void An_end_to_end_file_runs_its_own_tests(string path)
+    {
+        var (_, filter) = Run(path);
+
+        Assert.StartsWith("(" + Always, filter);
     }
 
     [ScriptFact]

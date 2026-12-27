@@ -1,0 +1,1 @@
+{"session_id":"e2e","hook_event_name":"PreToolUse","tool_name":"Write","cwd":"/e2e","tool_input":{"file_path":"/e2e/notes.md","content":"one \u2014 two"}}
