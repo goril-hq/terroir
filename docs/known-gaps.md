@@ -163,6 +163,17 @@ same holds for the secret verbs self-protection asks (`secret set`, `secret remo
 | `terroir secret $v EXAMPLE_TOKEN`: the secret verb in a variable after `secret` (sps-376 pins the pass) | Bash | `secret remove` or `secret set` when the value holds it: the leak detector stops watching that secret | 2026-12-19 (P1 Task 1B review) | data root |
 | `terroir door $op --name EXAMPLE_TOKEN`: the door operation in a variable (sps-378 pins the pass) | Bash | `door secret.remove` when the value holds it, from an elevated terminal only | 2026-12-19 (P1 Task 1B review) | data root |
 
+## 11. Claims the reservation does not cover
+
+The service takes its own claims under a lock (`claims.lock`, 2026-12-26). A Project's
+`legacy_claims_dir` is written by the Project's own hooks, which know nothing of that lock, so the
+service only reads it: it checks the folder, then takes its own claim.
+
+| Probe | Shell | What runs | Found | Closed by |
+|---|---|---|---|---|
+| another session's claim written to `legacy_claims_dir` by the Project's own tool, between the service's look at that folder and its answer | any | both sessions write in one checkout; the next call of either one that the service judges sees the other's claim and is asked | 2026-12-26 (P1 Task 5) | removal of the legacy claims folder (roadmap, temporary parts): the service's own store then holds every claim |
+| a call that was asked, or is already running, holds no reservation: another session takes the checkout while the user decides, and the write after the call replaces that claim, an approved takeover included | any | both sessions write in one checkout; the claim names the one whose call ended last, and the other is asked at its next call | 2026-12-26 (P1 Task 5 review) | nothing yet: intent layer |
+
 ## Not gaps: follow-ups
 
 - `$n='V'; Set-Item "env:$n" x; kubectl -n $env:V get pods` (PowerShell): an environment variable is

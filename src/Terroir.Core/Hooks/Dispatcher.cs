@@ -88,6 +88,11 @@ public sealed class Dispatcher(IReadOnlyList<IRule> rules, IAuditSink audit)
 
         // Only a call that goes ahead records anything. An asked call may still be refused by the
         // user, so it records nothing either; what it implies is recorded once it has run (PostToolUse).
+        if (decision == Decision.None && !Reserve(verdicts))
+        {
+            decision = Decision.Ask;
+        }
+
         if (decision == Decision.None)
         {
             foreach (var effect in verdicts.SelectMany(v => v.Effects))
@@ -104,6 +109,38 @@ public sealed class Dispatcher(IReadOnlyList<IRule> rules, IAuditSink audit)
         }
 
         return new DispatchResult(decision, verdicts);
+    }
+
+    // Takes what the rules must hold before the call goes ahead, in rule order. The first one lost
+    // (or that throws: nothing proves it was taken) replaces its rule's verdict with an ask, and the
+    // later ones are not tried. What was taken before it stays: it is the session's own.
+    private static bool Reserve(List<RuleVerdict> verdicts)
+    {
+        for (var i = 0; i < verdicts.Count; i++)
+        {
+            foreach (var reserve in verdicts[i].Reservations)
+            {
+                string? lost;
+                try
+                {
+                    lost = reserve();
+                }
+                catch (Exception e) when (e is not OutOfMemoryException)
+                {
+                    // The message may hold a path: only the kind of error is said.
+                    lost = $"the claim this call needs could not be recorded ({e.GetType().Name}), so another session may be working there too. " +
+                           "Approve only if no other session works there; otherwise refuse, and try again.";
+                }
+
+                if (lost is not null)
+                {
+                    verdicts[i] = new RuleVerdict(verdicts[i].RuleId, Decision.Ask, lost);
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     // The rules that act in shadow mode, run on an early exit so shadow still answers with their

@@ -23,6 +23,14 @@ public sealed record RuleVerdict(string RuleId, Decision Decision, string Reason
     /// refused call leaves no trace that could refuse someone else.
     /// </summary>
     public IReadOnlyList<Action> Effects { get; init; } = [];
+
+    /// <summary>
+    /// What the rule must hold before the call may go ahead (a claim on a checkout). Each one takes
+    /// something and returns null, or the reason it could not. The dispatcher runs them only when no
+    /// rule refuses or asks; the first one lost turns the call into an ask, and the later ones and
+    /// every effect are skipped. One that throws counts as lost.
+    /// </summary>
+    public IReadOnlyList<Func<string?>> Reservations { get; init; } = [];
 }
 
 /// <summary>The dispatcher's combined answer: the strongest decision, with every reason.</summary>

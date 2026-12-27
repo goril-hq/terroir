@@ -1367,3 +1367,26 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   container, as decided on 2026-12-26 (decision log). The hook's tests say so: an `apdlc` install left on
   the machine is never used. They failed on the old hook and pass on the new one. The wording for a machine
   not migrated yet is gone from `CLAUDE.md` and the skills.
+
+- **Audit P1, Task 5: a claim is a compare-and-set reservation** (2026-12-26, branch
+  `fix/concurrent-state`; SEC-A05, CTRL-07). `core.claims` read a claim while judging and wrote it later,
+  so two sessions racing for one checkout both passed: the new race test failed in its first round.
+  - **Built:** a verdict can carry reservations, which the dispatcher runs before it answers and only when
+    no rule refuses or asks. `FileClaimStore.Take` reads the claim again and writes it under `claims.lock`;
+    the first reservation lost makes the call an ask and skips the later ones and every effect. One that
+    throws is an ask too. The lock is waited for 2 seconds, or what is left of the request when less
+    (`Deadline.Left`). The write after the call and the release at session end take the same lock; claim
+    files are replaced whole; reads take no lock. A start is still recorded only once it has run.
+  - **After its review:** `terroir backup` archives file by file. A held `claims.lock` or a temp file that
+    vanished made it fail (3 to 14 of 100 in the reviewer's probe) and left an archive that opened as valid
+    with files missing. Lock and temp files are left out, an unreadable data file fails the backup by name,
+    a failed one leaves no archive, and a link in the data root is refused: the framework's method followed
+    it. A claims mapping whose name cannot be a file name asks with a reason that says so.
+  - **Not covered:** the Project's own claims folder, written by another tool, and a call that was asked or
+    is already running, which holds no reservation (known gaps, section 11).
+  - **Tests:** 15 of the 21 cases first written failed on the old behaviour; two more came from the
+    mutations. 16 mutations run by hand, 14 caught at once; the other two (an unreadable claim file taken
+    over, a lapsed claim that still blocks) are caught by those two tests. No vector: a vector is one call,
+    and this is about two. The backup tests: 5 of 7 failed on the old method.
+    **Counts now:** 4756 vectors (unchanged); 2023 tests passed, 11 skipped,
+    0 failed (`Category!=Timing`); 104 timing tests passed.

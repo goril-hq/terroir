@@ -4,6 +4,26 @@ What changes for me in each version, newest first. The release workflow publishe
 a version as its release notes, so each release needs its section here before it is tagged
 (`docs/development.md`, Releases).
 
+## [Unreleased]
+
+### Fixed
+
+- **Two sessions racing for one checkout no longer both pass** (audit SEC-A05, CTRL-07). The claims
+  rule read the claim while judging and wrote it later, with nothing holding the two together. A claim
+  is now taken by compare-and-set, under a lock that holds across processes, before the call is
+  answered: one session gets the checkout, the other is asked. A claim that cannot be recorded (the
+  lock is held too long, the folder or the file cannot be reached) is now asked too; it used to pass
+  and record nothing. An edit can therefore wait up to 2 seconds when another call holds the lock, and is
+  then asked. So is a write whose `claims` mapping gives a name that cannot be a file name
+  (one with a `/`, for example): the question says to fix the mapping, `sanitize` does it. A claim file is
+  replaced whole, so a reader never sees a part of one. The Project's own `legacy_claims_dir` cannot
+  be locked: `docs/known-gaps.md`, section 11.
+- **`terroir backup` works beside a service that writes.** A lock or temp file met at the wrong moment
+  made it fail and left an archive that opened as valid with files missing. The service's `*.lock` and
+  `*.tmp` files are now left out, a data file that cannot be read fails the backup and is named, pipes,
+  sockets and devices are refused by name, and a failed backup leaves no archive. **A link inside the
+  data root now fails the backup**: it used to be followed, out of the data root too.
+
 ## [0.4.0] - 2026-12-26
 
 **The product is now named `terroir`; up to v0.3.x it was `apdlc`. Every name changes and no alias is

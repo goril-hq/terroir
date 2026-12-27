@@ -40,7 +40,8 @@ Before a tool call runs, the hook sends it to the service, which answers with on
 - **ask**: put to you in Claude Code's own prompt, which a session cannot answer. For what only you
   can judge: another session's claim on a checkout, work nobody can get back (`reset --hard`,
   `clean -f`), a shell or mail leaving the PC, a change to what decides the guard (a Project's
-  `.agentic/`, Claude Code settings, the service's files, elevation).
+  `.agentic/`, Claude Code settings, the service's files, elevation). An edit can wait up to 2 seconds
+  while another call records a claim, and is then asked.
 - **pass**: everything else, including what git can undo.
 
 Every verdict is recorded in the audit, as hashes, never the command's text.
@@ -246,7 +247,9 @@ install (a container, a hand-run `serve`) it reads the audit files directly, as 
 
 ### `terroir backup`
 
-Archives the data root into a folder.
+Archives the data root into a folder. It can run while the service writes: lock and temp files are left
+out. A file it cannot read, or a link, fails the backup, which then leaves no archive; pipes, sockets and
+devices are refused by name.
 
 ```
 terroir backup --to D:\backups\terroir
