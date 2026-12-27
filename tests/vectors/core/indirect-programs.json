@@ -4437,7 +4437,7 @@
     },
     {
       "id": "ip-341",
-      "name": "powershell: C2, self-protection twin of the hoisted trap; the service refuses, with a trap every call is judged at its call site, as a deploy the guard cannot read too",
+      "name": "powershell: C2, self-protection twin of the hoisted trap; the service also refuses: with a trap every call is judged at its call site, and this one may be a deploy",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",

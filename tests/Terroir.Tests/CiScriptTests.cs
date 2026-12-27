@@ -442,6 +442,28 @@ public class CiScriptTests
         }
     }
 
+    // A line above the shebang makes the kernel, and a reader, take the script for something else.
+    [Fact]
+    public void Every_script_starts_with_its_shebang()
+    {
+        var scripts = Directory.GetFiles(Path.Combine(CiScripts.RepoRoot(), ".github", "scripts"), "*.sh");
+
+        Assert.NotEmpty(scripts);
+        Assert.All(scripts, s => Assert.True(File.ReadAllText(s).StartsWith("#!/usr/bin/env bash", StringComparison.Ordinal), Path.GetFileName(s)));
+    }
+
+    // Nothing is published before the image's binaries passed their checks.
+    [Fact]
+    public void The_release_pushes_the_image_after_its_checks()
+    {
+        var text = File.ReadAllText(Path.Combine(CiScripts.RepoRoot(), ".github", "workflows", "release.yml"));
+        string[] steps = ["- name: Build the image and extract its Linux binaries", "- name: Smoke test of both binaries", "- name: End-to-end verdicts through the arm64 binary (emulated)", "- uses: docker/login-action@", "id: push"];
+        var positions = steps.Select(s => text.IndexOf(s, StringComparison.Ordinal)).ToList();
+
+        Assert.DoesNotContain(-1, positions);
+        Assert.Equal(positions.Order(), positions);
+    }
+
     // The one scheduled workflow (macOS, weekly): apart from ci, so that a runner that never comes
     // cannot hold the run a release waits for. Its end-to-end steps are those of ci's test job.
     [Fact]
@@ -452,7 +474,7 @@ public class CiScriptTests
         var triggers = macos.Split("\non:\n")[1].Split("\npermissions:")[0];
 
         Assert.Equal("  schedule:\n    - cron: \"0 5 * * 1\"\n  workflow_dispatch:\n", triggers);
-        Assert.Contains("    if: github.event_name != 'schedule' || !github.event.repository.private\n", macos);
+        Assert.Contains("    if: github.event_name != 'schedule' || github.event.repository.visibility == 'public'\n", macos);
         var ci = File.ReadAllText(Path.Combine(dir, "ci.yml")).ReplaceLineEndings("\n");
         Assert.Equal(EndToEndSteps(ci), EndToEndSteps(macos));
 

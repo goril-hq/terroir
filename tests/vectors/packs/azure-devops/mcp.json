@@ -433,7 +433,7 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "allow",
-      "service": "deny"
+      "service": "deny by core.tools"
     }
   ]
 }

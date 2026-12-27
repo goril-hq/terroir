@@ -1,7 +1,8 @@
 # macOS, weekly on main and on request (audit TEST-07): the suite, and the verdicts of the native binary
 # through the hook script. A workflow of its own: in ci, a macOS runner that never comes would hold the
 # dispatched run a release waits for, and the schedule would start or cancel every other job. No pull
-# request needs it. On a private repository the weekly run skips (macOS minutes count ten times).
+# request needs it. On a private repository the weekly run skips (macOS minutes count ten times): it
+# runs only when the event says public, so an event without the repository's visibility skips too.
 name: e2e-macos
 
 on:
@@ -19,7 +20,7 @@ concurrency:
 jobs:
   e2e-macos:
     name: e2e (macos)
-    if: github.event_name != 'schedule' || !github.event.repository.private
+    if: github.event_name != 'schedule' || github.event.repository.visibility == 'public'
     runs-on: macos-latest
     timeout-minutes: 60
     defaults:

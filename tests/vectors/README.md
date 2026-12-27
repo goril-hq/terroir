@@ -54,7 +54,8 @@ know what that script would do if it ran.
   dispatcher with the core rules; `expect` is the hook's exit code. It is not end to end: no program
   and no HTTP call is involved. A Project's own files may still say `e2e`: `terroir vectors` reads both.
 - `service` (optional) is the start of the whole service's verdict (`deny`, `deny by core.tools`), given
-  only where it differs from `expect`; the vector's `name` says why. Without it the service must answer
+  where it differs from `expect`, or to pin which rules answer; the vector's `name` says why. It starts
+  with `allow`, `ask` or `deny`, or the vector fails. Without it the service must answer
   exactly `expect` (`block` being `deny`). Every `call`, `shell`, `mcp` and `legacy-marker` vector runs
   through the whole service too; `guard-failure` does not, its failure is injected in one rule.
 

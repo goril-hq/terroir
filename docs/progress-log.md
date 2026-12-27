@@ -1438,9 +1438,9 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   - **Built:** `RemoteWritesVectorTests` sends every vector through the dispatcher, then through every rule
     the service runs, except the injected `guard-failure`. Both vector classes want the exact verdict
     unless the vector's `service` field states the service's own. `VectorCorpus` holds the packs and the comparison.
-  - **Found:** no vector changed under its own rule. 19 of the 4756 differ through the service: 4 tools of a server no
-    enabled pack covers, 9 kill-switch lifts, 5 calls that cannot be read before they run, and gf-414.
-    Each now carries `service` and its reason in its name: 82 annotations, 63 before.
+  - **Found:** no vector changed under its own rule. 19 more of the 4756 differ through the service: 4 tools of a server no
+    enabled pack covers, 8 kill-switch lifts, the known false deny sps-218, 5 calls that cannot be read before
+    they run, and gf-414. Each now states its `service` verdict and its reason in its name: 82 in all, 63 before.
   - **A false deny recorded, not fixed:** in Bash, an array element or `+=` assignment holding a variable
     (`files+=("$f")`) is refused as a program held in a variable (`docs/known-gaps.md`, follow-ups).
   - **Renamed:** vector kind `e2e` is `dispatch` (8 vectors); it runs in process. `terroir vectors` reads both
@@ -1468,8 +1468,12 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     `assetName` follows, for versions after 0.4.0.
   - **Shown to catch:** an expected `ask` changed to `deny` fails with a diff and exit 1; a data root that is
     not the service's fails the kill-switch case. Both by hand on Windows, against the native binary.
+  - **After the reviews:** the script had stray lines above its shebang; a test now wants one first in every
+    script. The release pushes the image after the checks of its binaries, no longer before. A `service`
+    value that is empty or not a verdict fails its vector (it matched anything), and three vectors pin the
+    rule that answers. The affected tests always include `RemoteWritesVectorTests` and `EndToEndExpectationTests`.
   - **Not run yet:** the CI steps themselves, the emulated `linux-arm64` run and macOS. The suite has never
     run on a Mac. The Windows `--installed` path was run against a scratch service, except the elevated
     `secret set` and `resume`.
-    **Counts now:** 4756 vectors (unchanged); 2072 tests passed, 14 skipped, 0 failed (`Category!=Timing`).
+    **Counts now:** 4756 vectors (unchanged); 2081 tests passed, 14 skipped, 0 failed (`Category!=Timing`).
     The timing tests were not run for this task.

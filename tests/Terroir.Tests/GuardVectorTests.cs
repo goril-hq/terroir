@@ -157,4 +157,16 @@ public sealed class GuardVectorTests : IDisposable
         Assert.True(count > 0, "no vectors");
         Assert.True(failures.Count == 0, $"{failures.Count} of {count} vectors failed:\n" + string.Join("\n", failures));
     }
+
+    // A stated service verdict is a prefix, so an empty or a cut word would match anything.
+    [Theory]
+    [InlineData("deny by core.tools", "deny", true)]
+    [InlineData("deny by core.tools", "deny by core.tools", true)]
+    [InlineData("deny by core.tools", "ask", false)]
+    [InlineData("deny by core.tools", "", false)]
+    [InlineData("deny by core.tools", "d", false)]
+    [InlineData("exception: broken", "exception", false)]
+    [InlineData("allow", "allow", true)]
+    public void A_stated_service_verdict_starts_with_allow_ask_or_deny(string whole, string service, bool matches) =>
+        Assert.Equal(matches, VectorCorpus.ServiceGives(whole, "allow", service));
 }

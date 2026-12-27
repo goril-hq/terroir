@@ -1,10 +1,10 @@
 # Release (docs/development.md, Releases; ADR 0008). A tag vX.Y.Z, equal to <Version> in
 # Directory.Build.props, publishes:
 #   - the image ghcr.io/<owner>/terroir for linux/amd64 and linux/arm64, with its build provenance
-#     and SBOM attached in the registry;
+#     and SBOM attached in the registry, pushed once its binaries passed their checks;
 #   - a GitHub release with the native binaries of the service install (ADR 0012) and their
 #     SHA-256 sums. The release waits for the Linux and Windows binaries only: the macOS ones
-#     (untested) are attached afterwards, when GitHub's macOS runners have built both, and a
+#     (their install is untested) are attached afterwards, when GitHub's macOS runners have built both, and a
 #     release stays without them when those runners never start (decision log, 2026-12-10).
 # Manual dispatch is a dry run. Native builds are opt-in for dry runs.
 # A tag waits for a green `ci` on the tagged commit (job `gate`).
@@ -106,26 +106,7 @@ jobs:
           labels: |
             org.opencontainers.image.title=terroir
             org.opencontainers.image.vendor=GoRil
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        if: env.PUBLISH == 'true'
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build (and on a tag, push) the image
-        id: push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: ${{ env.PUBLISH == 'true' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          provenance: mode=max
-          sbom: true
-          cache-from: type=gha,scope=release
-          cache-to: type=gha,scope=release,mode=max
-      - name: Extract the Linux binaries from the same build
+      - name: Build the image and extract its Linux binaries
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -159,6 +140,27 @@ jobs:
           chmod +x "$terroir"
           bash .github/scripts/e2e-verdicts.sh --fake-token | "$terroir" secret set CI_TOKEN
           bash .github/scripts/e2e-verdicts.sh enforce "$terroir"
+      # Published last: the steps above ran the binaries of these same layers (the builder keeps them), so
+      # a binary that fails them reaches no registry.
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: env.PUBLISH == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build (and on a tag, push) the image
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=release
+          cache-to: type=gha,scope=release,mode=max
       # No GitHub artifact attestation yet: GitHub refused it for the earlier private repository of a
       # user account; the public repository allows it (decision log, 2026-12-18, a follow-up).
       # The image carries its own provenance and SBOM (above), stored with it in the registry.

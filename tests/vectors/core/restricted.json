@@ -490,7 +490,7 @@
         "Cwd": "{fixture-root}\\none"
       },
       "expect": "allow",
-      "service": "deny"
+      "service": "deny by core.remote-writes"
     },
     {
       "id": "rx-038",

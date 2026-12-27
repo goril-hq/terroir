@@ -95,7 +95,8 @@ public sealed class EndToEndExpectationTests : IDisposable
     [ScriptFact]
     public void The_script_prints_the_fake_token_of_the_leak_payload()
     {
-        var (exit, output) = CiScripts.Run(Script, null, "--fake-token");
+        // Without ProgramData, as on Linux: nothing may look for an install before the options are read.
+        var (exit, output) = CiScripts.Run("-c", null, "unset PROGRAMDATA ProgramData; exec bash " + Script + " --fake-token");
 
         Assert.Equal(0, exit);
         Assert.Equal(FakeToken(), output.TrimEnd('\r', '\n'));

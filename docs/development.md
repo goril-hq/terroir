@@ -248,12 +248,12 @@ and defer hosted checks and publishing. Avoid attaching a persistent runner to a
     the binary. On Linux the path-based tests see Windows host paths through a path map, as the
     container does (`tests/Terroir.Tests/HostFixture.cs`). Skipped tests are pinned per job in
     `tests/expected-skips/<rid>.txt` and checked by `.github/scripts/expected-skips.sh` after the
-    Tests step. The end-to-end verdicts (above) then run in enforce mode against that binary.
-    A test that starts or stops skipping on a runner goes into or out of that file under
+    Tests step. A test that starts or stops skipping on a runner goes into or out of that file under
     a `#` reason line, with the names taken from the `test-results-<rid>` artifact (uploaded on
     every run). Both lists are confirmed by CI run 49875463796 (2026-12-16). The five
     `Category=WindowsUnelevated` tests skip on the elevated Windows runner and run in every local
-    `dotnet test` on the development PC (decision log 2026-12-16).
+    `dotnet test` on the development PC (decision log 2026-12-16). Last, the end-to-end verdicts (above)
+    run in enforce mode against the native binary.
   - **timing** on Windows and Linux: the tests tagged `Category=Timing` (they assert elapsed time:
     median-of-five budgets, deadlines), alone, with test collections run one at a time and a runner
     of their own, so a loaded machine does not fail them. Thresholds are unchanged. A run that ran
@@ -290,8 +290,8 @@ the new digests the same way (decision log, 2026-11-28).
   taken from the image build itself, `win-x64` and `win-arm64` built on their runners, and
   `SHA256SUMS`. Each binary is smoke-tested where the runner can run it, and `linux-arm64` also gives the
   end-to-end verdicts, emulated, in a dry run too. `win-arm64` and `osx-x64` are never run, so their
-  names end in `-experimental`. The release waits for
-  those only: `osx-arm64` and `osx-x64` (the macOS install is untested) are built on GitHub's macOS runners and
+  names end in `-experimental`. The image is pushed after the checks of its Linux binaries. The release waits
+  for the Linux and Windows binaries only: `osx-arm64` and `osx-x64` (the macOS install is untested) are built on GitHub's macOS runners and
   attached with their sums once both have built, so a release stays without them when those runners
   never start (decision log, 2026-12-10).
 
@@ -306,7 +306,9 @@ known limits), followed by the artifacts and the list of merged pull requests, g
 To release: in one pull request, raise `<Version>` and turn `[Unreleased]` in `CHANGELOG.md` into
 `[X.Y.Z] - <date>`; then dispatch full CI on main. Verify the successful run's
 head SHA matches the intended merge commit before tagging that exact SHA. Check the remaining
-budget first. Push the version tag only when ready to publish. The release waits for a green `ci` run on the tagged commit (job `gate`,
+budget first. **Before the next tag, do a manual dry run of the release workflow**
+(`gh workflow run release.yml --ref main`): the emulated `linux-arm64` verdicts have never run, and one that
+fails on the tag stops the release. Push the version tag only when ready to publish. The release waits for a green `ci` run on the tagged commit (job `gate`,
 `.github/scripts/require-green-ci.sh`: it waits up to 90 minutes for a run in progress, fails after
 five minutes with the command to start one when there is none, and fails after five minutes of
 listing errors with the last error). If needed, dispatch `gh workflow run ci.yml --ref vX.Y.Z`

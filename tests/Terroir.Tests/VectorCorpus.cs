@@ -120,10 +120,13 @@ internal static class VectorCorpus
     /// <summary>
     /// True when the whole service's annotated verdict is the one the vector states: it starts with
     /// <paramref name="service"/> when the vector has that field, and its first word is exactly
-    /// <paramref name="expect"/> (<c>allow</c>, <c>ask</c> or <c>deny</c>) otherwise.
+    /// <paramref name="expect"/> (<c>allow</c>, <c>ask</c> or <c>deny</c>) otherwise. A stated verdict
+    /// whose first word is none of the three (an empty one included) is a mistake, never a match.
     /// </summary>
     public static bool ServiceGives(string whole, string expect, string? service) =>
-        service is null ? whole.Split(' ')[0] == expect : whole.StartsWith(service, StringComparison.Ordinal);
+        service is null
+            ? whole.Split(' ')[0] == expect
+            : service.Split(' ')[0] is "allow" or "ask" or "deny" && whole.StartsWith(service, StringComparison.Ordinal);
 
     /// <summary>The verdict on one call: <c>allow</c>, <c>ask</c> or <c>deny</c>, with the rules that gave it when <paramref name="annotate"/>.</summary>
     public static string Verdict(IReadOnlyList<IRule> rules, string json, ProjectResolver resolver, HostFixture fixture, bool annotate = false) =>
@@ -159,8 +162,8 @@ internal static class VectorCorpus
         }
     }
 
-    /// <summary>The vector's optional <c>service</c> field: the start of the whole service's verdict, where it differs from its own rule's.</summary>
-    public static string? ServiceField(JsonElement vector) => vector.TryGetProperty("service", out var service) ? service.GetString() : null;
+    /// <summary>The vector's optional <c>service</c> field: the start of the whole service's verdict, where it differs from its own rule's or to pin the rules that give it. A <c>null</c> is a mistake, read as empty.</summary>
+    public static string? ServiceField(JsonElement vector) => vector.TryGetProperty("service", out var service) ? service.GetString() ?? "" : null;
 
     private static string Subst(string text, HostFixture fixture, bool json = false) =>
         text.Replace("{fixture-root}", json ? JsonEncodedText.Encode(fixture.HostRoot).ToString() : fixture.HostRoot, StringComparison.Ordinal);

@@ -42,7 +42,8 @@ inside a quoted argument, PowerShell and Bash forms. Use only generic names (own
    ```
    `.github/scripts/affected-tests.sh <base>` reads the files changed since `<base>` (the branch's
    commits, the uncommitted changes and the new files) and prints one line: a `--filter`
-   expression, or `full`. The vectors always run (`GuardVectorTests`, `VectorFileTests`): they are
+   expression, or `full`. The vectors always run (`GuardVectorTests`, `RemoteWritesVectorTests`,
+   `VectorFileTests`): they are
    the rules' proof. A source file adds the test classes the script's map gives it (its `cover`
    function: add a line there when you add a source file or a test class). A change to the
    dispatcher, `ServiceRules`, the service, the Project layer, a build file, or a source file the map

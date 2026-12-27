@@ -1,7 +1,3 @@
-    # Git Bash may hold both spellings, and the hook and the CLI need not pick the same one.
-    programdata=${PROGRAMDATA:-${ProgramData:-}}
-    [ -n "$programdata" ] || refuse "ProgramData is not set, so a service install cannot be ruled out"
-    [ "$programdata" = "${ProgramData:-$programdata}" ] || refuse "PROGRAMDATA and ProgramData differ: set one of them only"
 #!/usr/bin/env bash
 # Allow, ask, deny and block through the published binary and the hook script (audit TEST-01).
 #
@@ -169,24 +165,39 @@ for name in $cases; do
   echo "ok $name ($mode)"
 done
 
+# A mismatch without an expected file: <case> <exit code got> <message> <expected exit code and answer>, a diff of both.
+differs() {
+  printf '%s\n' "$4" > "$work/expected"
+  { echo "exit $2"; cat "$work/out"; echo; } > "$work/got"
+  diff -u "$work/expected" "$work/got"
+  fail "$1" "$3"
+}
+
 hook PreToolUse malformed
 code=$?
-[ "$code" -eq 2 ] || fail malformed "send.sh exited $code, not 2"
-[ ! -s "$work/out" ] || fail malformed "send.sh printed $(cat "$work/out")"
+if [ "$code" -ne 2 ] || [ -s "$work/out" ]; then
+  differs malformed "$code" "send.sh must exit 2 and print nothing" $'exit 2\n'
+fi
 echo "ok malformed ($mode)"
 
 # The same write passes before and after, so the switch alone is what refuses it.
 passes() {
-  hook PreToolUse write || fail kill-switch "$1, send.sh exited $?"
-  [ "$(cat "$work/out")" = '{}' ] || fail kill-switch "$1, the write got $(cat "$work/out")"
+  hook PreToolUse write
+  code=$?
+  if [ "$code" -ne 0 ] || [ "$(cat "$work/out")" != '{}' ]; then
+    differs kill-switch "$code" "$1, the write must pass" $'exit 0\n{}'
+  fi
 }
 passes "before the kill"
 killed=1
 "$binary" kill --reason e2e --by ci > "$work/err" 2>&1 || fail kill-switch "terroir kill failed"
-hook PreToolUse write || fail kill-switch "send.sh exited $?"
-case "$(cat "$work/out")" in
-  '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"[core.kill-switch] The kill switch is on (by ci,'*) ;;
-  *) fail kill-switch "the write got $(cat "$work/out")" ;;
+# The rest of the answer holds the date of the kill.
+denied='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"[core.kill-switch] The kill switch is on (by ci,'
+hook PreToolUse write
+code=$?
+case "$code $(cat "$work/out")" in
+  "0 $denied"*) ;;
+  *) differs kill-switch "$code" "the write must be denied while the switch is on" $'exit 0\n'"$denied..." ;;
 esac
 $elevate "$binary" resume --by ci > "$work/err" 2>&1 || fail kill-switch "terroir resume failed"
 killed=
