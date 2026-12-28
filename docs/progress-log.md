@@ -1541,3 +1541,6 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     after an approval by presence (designed).
   - **Corrected:** state is JSON files today, not SQLite; the audit is one file per day for every Project; a
     backup holds the data root only.
+  - **After the reviews:** the document says what the kill switch, the tiers and the approvals do not cover.
+    Recorded, not closed: in shadow, a Project's own kill is missed when the Project of a call cannot be told
+    (`docs/known-gaps.md`, section 13).
