@@ -4630,6 +4630,110 @@
         "Cwd": "{fixture-root}\\none"
       },
       "expect": "deny"
+    },
+    {
+      "id": "dp-354",
+      "name": "name-first test: a program called by an absolute path is that program",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "/usr/local/bin/terraform apply"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-355",
+      "name": "name-first test: a program called by a relative path is that program",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cd infra && ./kubectl delete pod x"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-356",
+      "name": "name-first test: PowerShell, a program called by a drive path is that program",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "C:\\tools\\helm.exe upgrade a b"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-357",
+      "name": "name-first test: PowerShell, a program called by a path with forward slashes is that program",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "D:/tools/az.exe webapp deploy --name x"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "dp-358",
+      "name": "name-first test: a program whose name only ends like kubectl after a dash is another program",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "my-kubectl apply -f a.yaml"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-359",
+      "name": "name-first test: a program whose name only ends like terraform after a dot is another program",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "my.terraform apply"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-360",
+      "name": "name-first test: a program whose name only ends like helm, beside a helm read, is another program",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "helm list; myhelm upgrade a b"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "dp-361",
+      "name": "name-first test: a path whose last part only ends like terraform after a dash is another program",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "./bin/fake-terraform apply"
+        },
+        "Cwd": "{fixture-root}\\none"
+      },
+      "expect": "allow"
     }
   ]
 }

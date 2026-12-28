@@ -1243,4 +1243,7 @@ to cm-054, cm-057, cm-061, cm-062). The body of `<<\EOF` stays read as commands,
 messages that hold an opener, pass (cm-040 to cm-048, cm-055, cm-058 to cm-060, cm-063). The claims rule reads the same way:
 `CarriedHeredocsTests`.
 
-Counts: `commit-message.json` 63, `indirect-programs.json` 608 (ip-530 and ip-531, 2026-12-28: `+=` is not `=`), `git-config.json` 333, `gate-false-blocks.json` 111, all files 4977.
+**A program's name read before its path, 2026-12-28 (dp-354 to dp-361).** A program called by an absolute, relative or
+drive path is that program (dp-354 to dp-357); a name that only ends like one is not (dp-358 to dp-361).
+
+Counts: `commit-message.json` 63, `indirect-programs.json` 608 (ip-530 and ip-531, 2026-12-28: `+=` is not `=`), `git-config.json` 333, `gate-false-blocks.json` 111, `deploy.json` 361, all files 4985.

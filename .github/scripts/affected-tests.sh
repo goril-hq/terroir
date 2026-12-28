@@ -65,7 +65,7 @@ cover() {
     src/Terroir.Core/Rules/RemoteWritesRule.cs | src/Terroir.Core/Rules/ForgePacks.cs)
       add RemoteWritesVectorTests RefusalAuditTests AnalyzerTimeoutTests PsIndirectionTests HereStringWriteTests ;;
     src/Terroir.Core/Rules/AutonomyRule.cs)
-      add AutonomyDryRunReasonTests RefusalAuditTests ;;
+      add AutonomyDryRunReasonTests AutonomyPatternTests RefusalAuditTests ;;
     src/Terroir.Core/Rules/KillSwitchRule.cs | src/Terroir.Core/Control/*)
       add KillSwitchTests RouteTierTests ;;
     src/Terroir.Core/Rules/ProjectAccessRule.cs)
