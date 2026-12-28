@@ -64,6 +64,12 @@ a version as its release notes, so each release needs its section here before it
   read `control.json` and the kill markers as root with a plain open: a pipe there, or a link to a device that
   never ends, kept the command waiting or filled its memory. A lift now stops at such a `control.json`, or at one
   over 16 MB, and says why. Such a kill marker counts as unreadable: `resume` for everything removes it.
+- **On Linux and macOS, a pipe in place of a Project's configuration no longer holds the service.** The files of
+  `.agentic` were read with a plain open on every call there: a program run in the Project could put a pipe in
+  place of `project.json`, and each call then kept a thread of the service, a `kill` too. Such a file, or one over
+  16 MB on any system, is now unreadable at once: an enforcing service refuses the calls there (changes only, for the policy
+  files) until it is repaired, and `terroir doctor` says so. A policy file that cannot be read also puts each of
+  its rows at the strictest level: a local commit then asks. A `kill` or `resume` of everything no longer reads any Project's file.
 
 - **The refusal of a lift no longer names a control tower that does not exist yet.** It says to run
   `terroir resume` or `terroir restore` in a terminal, elevated on a service install. The templates no

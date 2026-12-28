@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Terroir.Core.Hooks;
+using Terroir.Core.Platform;
 
 namespace Terroir.Core.Projects;
 
@@ -32,7 +33,8 @@ public static class AutonomyPolicy
     /// The level of row <paramref name="row"/>. A row split in an object (R7 by action, R3 by field)
     /// gives the value of its property whose name starts with <paramref name="part"/>; with no part,
     /// or no such property, the strictest value it holds, since the guard cannot tell which part a
-    /// call touches. A level outside <paramref name="allowed"/> gives <paramref name="fallback"/>.
+    /// call touches. A level outside <paramref name="allowed"/> gives <paramref name="fallback"/>. A file
+    /// that is there and cannot be read gives the strictest: a loose default is for a row nobody set.
     /// </summary>
     public static string Level(HookContext context, string row, string fallback, string? part, IReadOnlyCollection<string> allowed)
     {
@@ -45,7 +47,7 @@ public static class AutonomyPolicy
 
         try
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(local), Options);
+            using var doc = JsonDocument.Parse(PlainFile.ReadText(local), Options);
             if (doc.RootElement.TryGetProperty("matrix", out var matrix) && matrix.ValueKind == JsonValueKind.Object)
             {
                 foreach (var p in matrix.EnumerateObject())
@@ -60,7 +62,8 @@ public static class AutonomyPolicy
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
-            return fallback;
+            // Not left to core.project-access alone: its own reading of this file may be an earlier one.
+            return Stricter(fallback, Order.First(allowed.Contains));
         }
 
         return fallback;

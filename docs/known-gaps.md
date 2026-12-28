@@ -302,12 +302,11 @@ the global `terroir kill` (read in the code, not run).
   `control-log.jsonl` in a data root the service account owns, and stops at a symbolic link there, but a hard
   link looks like the file itself. A compromised service that can make one to a file of root would get a log
   line added to it. Linux refuses that by default (`fs.protected_hardlinks`); macOS was not checked.
-- A Project's own files can make terroir wait, on Linux and macOS (2026-12-28, read in the code, not run): the
-  `.agentic/project.json` of each registered Project is read with a plain open, by a lift and by the service, which
-  reads them before it applies a `kill` too. A pipe put there by a program run in the Project holds that command, or
-  that request, until a program writes to the pipe or the process is stopped (removing the pipe frees only later
-  calls); a link to a device that never ends fills its memory. The rules refuse a tool call that writes in that folder, not what a
-  program does by itself. Follow-up: read a Project's files without waiting, and a kill that never needs them.
+- The files the rules read can make terroir wait, on Linux and macOS (2026-12-28, read in the code, not run):
+  scripts a command runs, a commit's message file, an edited file, git configuration, `.git` files and compose files
+  are read with a plain open, and so are a Project's `.claude` settings by `terroir doctor`. A pipe put there by a program holds a thread of the service on each such call; a link
+  to a device that never ends fills its memory. Follow-up: read them as a Project's `.agentic` files are, and decide
+  for each rule what a file that cannot be read means: several take it for nothing to check.
 - A lift reads every kill marker, however many (2026-12-28, read in the code, not run): a compromised service that
   leaves very many of them makes `sudo terroir resume` slow and large. Not cut at a number: a marker removed unread
   could be a revocation, lost without a word.
