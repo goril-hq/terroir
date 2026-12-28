@@ -201,9 +201,9 @@ maps states to the board (C08); the verification gate (§7.7) is recorded before
 **The kill switch** (built for tool calls). `terroir kill [--project p]` sets the switch in
 `control.json`. From the next tool call on, the dispatcher denies every call that is not a read, in the
 Project or everywhere, in shadow mode too. A control state that cannot be read counts as stopped.
-`terroir revoke` refuses one integration for one Project, reads included. A Project's own kill or
-revocation needs the call's Project: in shadow, a call whose Project cannot be told meets only the
-global switch (`docs/known-gaps.md`, section 13). Any local caller may tighten; `resume` and `restore`
+`terroir revoke` refuses one integration for one Project, reads included. When the Project of a
+call cannot be told, its own kill and revocations are looked up for every Project the call may belong to
+(`docs/known-gaps.md`, section 13, has the limits). Any local caller may tighten; `resume` and `restore`
 are the user's act, elevated on a service install. Ending the processes of system-started runs within
 60 s is planned (I3), as no such run exists yet.
 
@@ -304,6 +304,6 @@ The rules do not see every spelling of a command, and are not meant to: `docs/kn
 known ones, each with what closes it. Its section 12 is about the mode: a call that reaches an enforced
 Project without naming it (a redirect, a `cd`, a directory built at run time) keeps the mode of its
 working directory. That gap closes when the global mode is enforce and no Project is in shadow. Its
-section 13 is about a Project's own kill or revocation, missed when the Project cannot be told.
+section 13 is about a Project's own kill or revocation, missed when a call reaches the Project without naming it.
 
 See `docs/requirements.md` for the status of every requirement.

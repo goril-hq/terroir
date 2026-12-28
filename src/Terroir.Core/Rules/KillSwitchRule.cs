@@ -9,7 +9,9 @@ namespace Terroir.Core.Rules;
 /// (ADR 0005). While the switch is on, for every session or for the call's Project, a tool call is
 /// refused unless it only reads: the read tools, or a shell command the analysis proves read-only.
 /// A revoked integration (a pack, or an MCP server as <c>mcp:&lt;server&gt;</c>) is refused for the
-/// Project that revoked it. Lifting the switch or restoring an integration is the user's own act,
+/// Project that revoked it. A call whose Project cannot be told is judged for every Project it may
+/// belong to (<see cref="Projects.ProjectScope"/>); a refusal for a Project it is not known to touch
+/// says neither which one nor why that one was stopped. Lifting the switch or restoring an integration is the user's own act,
 /// never a session's: those commands, and any change to the control files, are refused here.
 /// Ending the processes of system-started runs comes with them (I3). A rule error refuses the call.
 /// </summary>
@@ -58,18 +60,32 @@ public sealed class KillSwitchRule(Func<ControlState> control) : IRule, IEnforce
         }
 
         var state = control();
-        var project = context.Project?.Config.Id;
+        var scope = context.ProjectScope;
 
-        foreach (var (integration, entry) in state.RevokedFor(project))
+        // The Projects the call touches for certain come first: their refusal says who stopped them and why.
+        foreach (var project in state.Revoked.Keys.Where(scope.MayBe).OrderBy(id => scope.Touched(id) is null))
         {
-            if (UsesIntegration(integration, payload, command, shell, analyser, context.Project?.Config.McpServers))
+            var touched = scope.Touched(project);
+            foreach (var (integration, entry) in state.RevokedFor(project))
             {
-                return new RuleVerdict(Id, Decision.Deny,
-                    $"The integration {integration} is revoked for this Project (by {entry.SetBy}, {entry.SetAt:o}: {entry.Reason}). It may not be used until the user restores it.");
+                if (UsesIntegration(integration, payload, command, shell, analyser, touched?.Config.McpServers) ||
+                    (touched is null && scope.Unidentified && MayBeMapped(integration, payload)))
+                {
+                    return new RuleVerdict(Id, Decision.Deny, touched is not null
+                        ? $"The integration {integration} is revoked for this Project (by {entry.SetBy}, {entry.SetAt:o}: {entry.Reason}). It may not be used until the user restores it."
+                        : $"The integration {integration} is revoked for a Project this call may belong to. {CannotTell}");
+                }
             }
         }
 
-        if (state.KillFor(project) is { } kill && !OnlyReads(payload, command, shell, analyser))
+        var kill = state.KillAll ?? state.KillProjects.Where(k => scope.Touched(k.Key) is not null).Select(k => k.Value).FirstOrDefault();
+        if (kill is null && state.KillProjects.Keys.Any(scope.MayBe) && !OnlyReads(payload, command, shell, analyser))
+        {
+            return new RuleVerdict(Id, Decision.Deny,
+                $"The kill switch is on for a Project this call may belong to: only reads are allowed there. {CannotTell}");
+        }
+
+        if (kill is not null && !OnlyReads(payload, command, shell, analyser))
         {
             return new RuleVerdict(Id, Decision.Deny,
                 kill.SetAt == DateTimeOffset.MinValue
@@ -79,6 +95,16 @@ public sealed class KillSwitchRule(Func<ControlState> control) : IRule, IEnforce
 
         return RuleVerdict.None(Id);
     }
+
+    // What to do about a refusal for a Project the call is not known to touch.
+    private const string CannotTell =
+        "terroir cannot tell which Project the call works in: write the directory of a git -C literally; if there is none to write, ask the user to run terroir doctor.";
+
+    // The configuration that maps MCP servers to packs cannot be read: a server no pack knows may be
+    // one the revoked pack covers.
+    private static bool MayBeMapped(string integration, HookPayload payload) =>
+        RemoteWritePolicy.KnownPacks.ContainsKey(integration) && McpTool.Split(payload.ToolName) is var (server, _) &&
+        !RemoteWritePolicy.KnownPacks.Values.Any(p => Ps.In(server, p.McpServers));
 
     private static bool OnlyReads(HookPayload payload, string command, string shell, RemoteWriteAnalyzer analyser) =>
         ReadTools.Contains(payload.ToolName, StringComparer.Ordinal) ||

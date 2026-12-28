@@ -1583,3 +1583,20 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     session, as v0.4.0. p50 8 ms, p90 22, p99 32, max 244; no `core.deadline` refusal. Gate: pass.
     **Counts now:** 4860 vectors (4756 before), 81 with a `service` verdict; 2154 tests passed, 17 skipped, 0 failed
     (`Category!=Timing`), and 104 timing tests passed.
+- **A Project's own kill acts when the Project cannot be told** (2026-12-28, branch `fix/shadow-project-kill`; the
+  gap recorded by audit P1, Task 11, `docs/known-gaps.md`, section 13).
+  - **Proved first:** each row was run against a scratch service in shadow: 10 cases of 10 went through, and the
+    same calls in a Project that can be told were refused.
+  - **Built:** `ProjectScope.cs` holds every Project a call may belong to, `ProjectResolver.Look` fills it without
+    throwing, and the kill switch rule judges them all (decision log, 2026-12-28). The other rules' verdicts and the
+    HTTP 500 of a broken configuration in enforce are unchanged.
+  - **Closed on the way:** a nested root that lost its configuration was read as the outer Project; a worktree in
+    one Project's folder whose checkout is in another was read as the first alone; a `project.json` with no id.
+  - **After the review:** three misses in the cases called closed, each now a test: a worktree whose checkout is
+    in a root the service cannot read, a readable Project dropped when its worktree's checkout cannot be listed,
+    and a git call that cannot be read. What stays open is in `docs/known-gaps.md`.
+  - **Shown to catch:** 28 mutations of the changed lines, then 7 of the lines the review changed, each caught
+    by at least one test. Four survivors of the first round each gave a test; one condition of the second did nothing
+    and was removed.
+    **Counts now:** 4860 vectors (unchanged); 2200 tests passed, 18 skipped, 0 failed (`Category!=Timing`, in parts),
+    and 104 timing tests passed, run alone.
