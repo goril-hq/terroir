@@ -485,6 +485,25 @@ jobs:
           set_mode enforce
           sg terroir-clients -c 'bash .github/scripts/e2e-verdicts.sh --installed enforce /opt/terroir/terroir'
           sudo /opt/terroir/terroir secret remove CI_TOKEN
+          # The service account owns this folder and could put a link there: root must stop at it, and
+          # neither write nor create the file it names.
+          echo keep | sudo tee /etc/terroir-ci-target > /dev/null
+          for f in control.lock control-log.jsonl; do
+            for target in /etc/terroir-ci-target /etc/terroir-ci-absent; do
+              sudo mv "/var/lib/terroir/$f" "/var/lib/terroir/$f.kept"
+              sudo -u terroir ln -s "$target" "/var/lib/terroir/$f"
+              if sudo /opt/terroir/terroir resume --by ci > lift.txt 2>&1; then
+                echo "::error::a lift went through a link at $f"
+                exit 1
+              fi
+              cat lift.txt
+              grep -q "$f could not be opened (it is a link)" lift.txt
+              sudo mv -f "/var/lib/terroir/$f.kept" "/var/lib/terroir/$f"
+            done
+          done
+          test "$(cat /etc/terroir-ci-target)" = keep
+          test ! -e /etc/terroir-ci-absent
+          sudo rm /etc/terroir-ci-target
           # A lift under root's strictest usual umask, which creates all three files: they must be the
           # service's. The restart below makes it read control.json again: closed to it, that is a kill.
           sudo rm /var/lib/terroir/control.lock /var/lib/terroir/control-log.jsonl

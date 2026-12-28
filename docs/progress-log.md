@@ -1583,3 +1583,20 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     session, as v0.4.0. p50 8 ms, p90 22, p99 32, max 244; no `core.deadline` refusal. Gate: pass.
     **Counts now:** 4860 vectors (4756 before), 81 with a `service` verdict; 2154 tests passed, 17 skipped, 0 failed
     (`Category!=Timing`), and 104 timing tests passed.
+- **A lift run as root stops at a symbolic link** (2026-12-28, branch `fix/control-lift-links`; the gap recorded
+  by the slice before). No rule changed.
+  - **Fault:** on Linux and macOS root opened `control.lock` and `control-log.jsonl` by path in a folder of the
+    service account. A link there made it write to, or create, the file it named.
+  - **Built:** `NoFollow` opens a file that is there, never through a symbolic link, and never waits on a pipe. The
+    log is opened before the state is replaced and kept open until its line is added. Windows, a hand-run service
+    and `kill` or `revoke` open their files as before.
+  - **CI:** on the installed Linux service, a lift meets a link at each of the two files, to a file and to nothing:
+    it must stop, and the target stays as it was.
+  - **Not run here:** the link and pipe tests need POSIX, so they were not seen to fail first; they run in CI (Linux
+    x64). The constants for macOS run in the weekly `e2e-macos` job only; those for Linux arm64 run nowhere. The new
+    lines run on no Windows machine, so no mutation of them was tried.
+  - **After the review:** a log that was there was no longer passed on to get its owner on POSIX (three tests would
+    have failed there), the pipe test could hang, and a pipe with a reader stopped the lift after the state was
+    replaced. That a lift can be made to wait on what it reads is recorded, not fixed.
+    **Counts now:** 2160 tests passed, 20 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
+    alone (Windows).

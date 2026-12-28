@@ -56,6 +56,10 @@ a version as its release notes, so each release needs its section here before it
   hands `control.json` to the service.
   A `control.lock` or `control-log.jsonl` an older lift left to root stays so: `docs/known-gaps.md`, "Control
   files left to root".
+- **On Linux and macOS, a lift no longer writes through a symbolic link.** `sudo terroir resume` and `restore`
+  opened the control lock and log as root in a folder the service account owns. A compromised service could
+  put a link there and have root add a line to another file, or create one. The lift now stops, names the file
+  and changes nothing: look at the link, remove it, and run the command again.
 
 - **A Bash array assignment that stands alone no longer gets a command refused.** `files+=("$f")`,
   `a[1]=$PWD`, `a[$i]=x` and `a=("$f" "$g")` were refused as "a program held in a variable"; they run no
