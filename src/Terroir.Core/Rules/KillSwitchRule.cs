@@ -144,7 +144,7 @@ public sealed class KillSwitchRule(Func<ControlState> control) : IRule, IEnforce
             {
                 try
                 {
-                    if (Ps.Match(PlainFile.ReadText(local), pattern))
+                    if (Ps.Match(PlainFile.ReadChecked(local), pattern))
                     {
                         return true;
                     }
@@ -153,9 +153,17 @@ public sealed class KillSwitchRule(Func<ControlState> control) : IRule, IEnforce
                 {
                     // Gone since: nothing runs.
                 }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                catch (UnauthorizedAccessException)
                 {
                     return true; // there and not read: it may use the integration (fail closed)
+                }
+                catch (IOException)
+                {
+                    // The same, unless it is a program, or data another program holds.
+                    if (!RemoteWritesRule.TryNamedText(local, out _))
+                    {
+                        return true;
+                    }
                 }
             }
         }

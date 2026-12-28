@@ -304,9 +304,9 @@ the global `terroir kill` (read in the code, not run).
   line added to it. Linux refuses that by default (`fs.protected_hardlinks`); macOS was not checked.
 - `terroir doctor` reads a Project's `.claude/settings*.json` with a plain open (2026-12-28, read in the code, not
   run): on Linux and macOS a pipe there makes that command wait until it is stopped. The service does not read them.
-- A script that a command only names, in a folder the service has no right to read, is not judged (2026-12-28, as
-  before): the refusal of a script that cannot be read covers one the command runs, and one that is there and gives
-  no text. A commit message given by `/dev/stdin` or a descriptor is not checked either: it is not in the call.
+- A script that a command only names and the service has no right to read is not judged (2026-12-28, as before); one
+  the command runs is refused. Nor is a data file that another program holds while the command uses its content. A
+  commit message given by `/dev/stdin` or a descriptor is not checked either: it is not in the call.
 - A lift reads every kill marker, however many (2026-12-28, read in the code, not run): a compromised service that
   leaves very many of them makes `sudo terroir resume` slow and large. Not cut at a number: a marker removed unread
   could be a revocation, lost without a word.

@@ -538,16 +538,8 @@ public sealed class RemoteWritesRule(RemoteWritePolicy policy, Func<string, stri
             }
 
             var local = analyser.ExistingFile(p);
-            string body;
-            try
-            {
-                body = local is null ? "" : ScriptText(local);
-            }
-            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or UnauthorizedAccessException)
-            {
-                body = "";
-            }
-            catch (IOException)
+            var body = "";
+            if (local is not null && !TryNamedText(local, out body))
             {
                 return Unread(leaf);
             }
@@ -647,11 +639,11 @@ public sealed class RemoteWritesRule(RemoteWritePolicy policy, Func<string, stri
             {
                 body = local is null ? "" : ScriptText(local);
             }
-            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or UnauthorizedAccessException)
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
             {
                 body = "";
             }
-            catch (IOException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 return Unread(Leaf(p));
             }
@@ -739,7 +731,7 @@ public sealed class RemoteWritesRule(RemoteWritePolicy policy, Func<string, stri
 
             if (body is null)
             {
-                return $"this command runs {leaf}, a script the guard cannot read before it runs: it is not there, is no plain file, is over 16 MB, or the service has no right to read its folder. " +
+                return $"this command runs {leaf}, a script the guard cannot read before it runs: it is not there, is no plain file, is over 256 MB, or the service has no right to read its folder. " +
                        "Keep the scripts you run in the Project or in a session scratch folder the service reads.";
             }
 
@@ -784,12 +776,32 @@ public sealed class RemoteWritesRule(RemoteWritePolicy policy, Func<string, stri
             return "";
         }
 
-        return PlainFile.ReadRest(file, head.AsSpan(0, read));
+        return PlainFile.ReadRest(file, head.AsSpan(0, read), PlainFile.MaxCheckedBytes);
     }
 
-    // A script that is there and gives no text (a pipe, a device, too big, held) may hold any write.
+    // The text of a file the command names, "" where there is none to judge; false when it is there, gives no
+    // text (a pipe, a device, too big) and may hold any write. Not only scripts are named: a data file whose
+    // content the command uses later is too, and a log is held by its writer every day.
+    internal static bool TryNamedText(string path, out string text)
+    {
+        text = "";
+        try
+        {
+            text = ScriptText(path);
+            return true;
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+        catch (IOException e)
+        {
+            return !Ps.Match(path, ScriptExtension) && (PlainFile.IsHeld(e) || PlainFile.IsOwnStream(path));
+        }
+    }
+
     private static string Unread(string leaf) =>
-        $"this command names {leaf}, a script the guard cannot read before it runs: it is no plain file, is over 16 MB, or another program holds it. Put the script in a plain file.";
+        $"this command uses {leaf}, which the guard cannot read before it runs: it is no plain file, is over 256 MB, another program holds it, or the service has no right to it. Put what the command needs in a plain file.";
 
     private const string ScriptExtension = @"(?i)\.(?:ps1|psm1|psd1|sh|bash|zsh|ksh|cmd|bat)$";
 

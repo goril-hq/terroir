@@ -93,7 +93,7 @@ public sealed class CommitMessageRule : IRule
             }
 
             var text = ReadFile(context, path, directory, payload.Cwd, out var failed);
-            unread = failed ? path : unread;
+            unread = failed && !CommitAnalysis.IsOtherCommandsFile(command, path) ? path : unread;
             return text;
         });
         if (network)
@@ -106,7 +106,7 @@ public sealed class CommitMessageRule : IRule
         if (unread is not null)
         {
             return new RuleVerdict(Id, Decision.Deny,
-                $"This commit reads its message from {unread}, which is there and cannot be read (no plain file, over 16 MB, or held by another program), " +
+                $"This commit reads its message from {unread}, which is there and cannot be read (no plain file, over 256 MB, or held by another program), " +
                 "so terroir cannot check the message. Write the message to a plain file, or pass it with -m.");
         }
 
@@ -193,8 +193,7 @@ public sealed class CommitMessageRule : IRule
     }
 
     // A relative -F path resolves against the commit's directory, itself relative to the working directory.
-    // Failed: there, and it gives no text. /dev/stdin and its like are not: here they are the service's own,
-    // not the call's, and a message on the standard input is not checked.
+    // Failed: there, and it gives no text. A standard stream has not: a message on the standard input is not checked.
     private static string? ReadFile(HookContext context, string path, string directory, string cwd, out bool failed)
     {
         failed = false;
@@ -203,12 +202,12 @@ public sealed class CommitMessageRule : IRule
         var local = context.Paths.Resolve(path, baseDirectory);
         try
         {
-            return local is not null && File.Exists(local) ? PlainFile.ReadText(local) : null;
+            return local is not null && File.Exists(local) ? PlainFile.ReadChecked(local) : null;
         }
         catch (IOException e)
         {
             failed = e is not (FileNotFoundException or DirectoryNotFoundException) &&
-                !(local!.StartsWith("/dev/", StringComparison.Ordinal) || local.StartsWith("/proc/", StringComparison.Ordinal));
+                !PlainFile.IsOwnStream(local!);
             return null;
         }
     }

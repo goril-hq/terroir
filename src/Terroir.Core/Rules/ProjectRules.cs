@@ -355,12 +355,12 @@ public sealed class CommitForbiddenRule : IRule
                 string text;
                 try
                 {
-                    text = PlainFile.ReadText(local);
+                    text = PlainFile.ReadChecked(local);
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
                     return new RuleVerdict(Id, Decision.Deny,
-                        $"{file} is there and cannot be read (no plain file, over 16 MB, held by another program, or no right to it), so terroir cannot check that this commit may carry it. Repair it and commit again.");
+                        $"{file} is there and cannot be read (no plain file, over 256 MB, held by another program, or no right to it), so terroir cannot check that this commit may carry it. Repair it and commit again.");
                 }
 
                 var n = 0;
