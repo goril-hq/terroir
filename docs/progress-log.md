@@ -1506,6 +1506,8 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     before its outer one, one folder registered under two spellings, access given before the content is written);
     one is equivalent; one (the owner of `service.json`) is for the elevated test, which only CI runs.
     **Counts now:** 4756 vectors (unchanged); 2141 tests passed, 16 skipped, 0 failed (`Category!=Timing`, in three
-    parts), and 104 timing tests passed, run alone. In an earlier full run
-    `BackupTests.A_file_held_for_a_moment_is_waited_for` failed once, then passed alone three times: it frees a file
-    from a 100 ms timer against a 1 s wait, which a loaded machine can miss (likely, not proved).
+    parts), and 104 timing tests passed, run alone. In an earlier full run, and then in this pull request's
+    first CI run (Windows), `BackupTests.A_file_held_for_a_moment_is_waited_for` failed once: it freed a file from
+    a 100 ms timer against a 1 s wait, and a timer waits for the thread pool, which other tests can keep busy
+    (likely, not proved: with the pool kept busy it took about 900 ms, but did not fail). It now frees the file
+    from its own thread; the backup tests then passed three times out of three.

@@ -195,20 +195,27 @@ public sealed class BackupTests : IDisposable
     {
         var path = _data.Write("a.json", "a");
         FileStream? held = null;
-        Timer? letGo = null;
+        Thread? letGo = null;
         try
         {
             var archive = Backup.CreateArchive(_data.Path, _target.Path, DateTimeOffset.UtcNow, () =>
             {
                 held = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-                letGo = new Timer(_ => held.Dispose(), null, 100, Timeout.Infinite);
+                // Its own thread: a timer runs on the thread pool, which the other tests can keep busy for longer
+                // than the backup waits.
+                letGo = new Thread(() =>
+                {
+                    Thread.Sleep(100);
+                    held.Dispose();
+                });
+                letGo.Start();
             });
 
             Assert.Equal([("a.json", "a")], Entries(archive).Select(e => (e.Name, e.Text)));
         }
         finally
         {
-            letGo?.Dispose();
+            letGo?.Join();
             held?.Dispose();
         }
     }
