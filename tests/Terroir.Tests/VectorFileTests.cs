@@ -22,7 +22,7 @@ public class VectorFileTests
         ["core/restricted.json"] = 106,
         ["core/restricted-extensions.json"] = 50,
         ["core/commit-forbidden.json"] = 9,
-        ["core/commit-message.json"] = 25,
+        ["core/commit-message.json"] = 63,
         ["core/destructive-local.json"] = 30,
         ["core/egress.json"] = 29,
         ["core/em-dash-documents.json"] = 36,
