@@ -1665,3 +1665,25 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     beside it: p50 8 ms, p90 23, p99 33, max 344. Gate: pass.
     **Counts now:** 4939 vectors (4862 before); 2208 tests passed, 18 skipped, 0 failed (`Category!=Timing`), and 104
     timing tests passed.
+- **The commit message, commit content and claims rules read heredocs as the parser does** (2026-12-28, branch
+  `fix/commit-message-heredoc`; the follow-up recorded by the heredoc slice). After `n=$((1 << bits))` or
+  `cat <<END-OF` ... `END-OF`, a `git commit` on the next line was taken for text and its message not checked.
+  - **Cause, proved:** the rules kept two copies of a pattern that took any `<<name` for an opener and only the first
+    name of a delimiter. Wider than recorded: a here-string (`<<<word`), an opener quoted on its own line
+    (`grep "<<EOF" f`) and a conflict marker (`sed '/^<<<<<<< HEAD$/d'`) did the same. Three clean commits were
+    refused for it, a message that names `<<EOF` among them.
+  - **Built:** `CarriedHeredocs.cs`, one reader for the three rules, on the parser's shifts, quotes and delimiters.
+  - **After the review:** the first version no longer took `bash -c 'cat > f <<'EOF'` for a heredoc (a false refusal and
+    a missed message), and was slow on one long line of openers. Both fixed, the first pinned by cm-059 to cm-062.
+  - **Old and new reading compared** on the 38,230 distinct commands of the gate's calls: the same commits and the same
+    messages everywhere; the claims rule's text differs in 11, each a conflict marker, each now read whole.
+  - **Mutations:** 16 of the first 23 were caught; the survivors gave three direct tests, two vectors and a simpler
+    test of the quotes. Second round, on the final lines: 25 of 25.
+  - **Release gate:** replay of 83,115 calls (316 sessions, packs `azure-devops,tfvc`, enforce): v0.4.0 and the new
+    code both allow 76209, deny 2878, ask 4028; no verdict changed. Questions 12.75 per session, as v0.4.0. p50 8 ms,
+    p90 23, p99 35, max 257; no `core.deadline` refusal. Gate: pass.
+  - **For the next run by hand:** started from PowerShell 7 through Bash, 20 tests of the install scripts fail
+    (`Get-FileHash` is not found: Windows PowerShell inherits the module path of PowerShell 7). Started from Bash, they
+    pass.
+    **Counts now:** 4977 vectors (4939 before); 2225 tests passed, 20 skipped, 0 failed (`Category!=Timing`), and 104
+    timing tests passed.

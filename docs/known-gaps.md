@@ -263,10 +263,12 @@ the global `terroir kill` (read in the code, not run).
   not start with a name (`<<\EOF`, `<<12`) or whose opening quotes hold more than a name (`<<'E x'`, `<<'END-OF'`) has its
   body read as commands, so a `$x` opening a line of it is refused as a program. Taking that body as data would let
   `bash <<\EOF` through with a program held in a variable, as `bash <<'EOF'` is (section 6): that gap comes first.
-- The commit message rule has a heredoc pattern of its own (`CommitAnalysis.Heredoc`; 2026-12-28, the review of the
-  heredoc slice), with the two faults that slice fixed in the parser: after `n=$((1 << bits))`, or after
-  `cat <<END-OF` ... `END-OF`, the message of a `git commit` on the next line is not checked for an em dash or a
-  signature. `ClaimsAnalysis` has the same pattern, read and not probed. Older than the slice.
+- Openers the commit message, commit content and claims rules still misread (`CarriedHeredocs`; 2026-12-28), a missed
+  check each. A `<<` with a name after it takes the lines that follow for a body when it stands in a comment
+  (`# mask is 1 << n`), a `let`, a PowerShell here-string, a single-quoted text (`grep '$((1<<k))' f`) or the program
+  text of a `python -c` or `node -e` over several lines. So does a heredoc in a `bash -c '...'` text whose closing
+  line also ends the text (`EOF'`). A message given by a here-string (`git commit -F - <<<"..."`), a pipe or
+  `<<\EOF` is not read. Older than the slice.
 - False denies, not bypasses (2026-12-27, the array assignment slice), left as they were: an array list
   opening on a substitution (`a+=("$(date)")`, `a=($(ls))`) is read as a subshell whose program a
   substitution builds; a list written over several lines (`files=(`, then `"$a"` on a line of its own) is

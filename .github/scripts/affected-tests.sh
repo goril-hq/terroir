@@ -84,6 +84,8 @@ cover() {
       add JoinContinuationsTests ShellNestingTests RemoteWritesVectorTests GuardPathsTests VectorRuleTests ProjectResolverTests ConcurrencyTests ;;
     src/Terroir.Core/Shell/BitShifts.cs)
       add BitShiftsTests JoinContinuationsTests ShellNestingTests RemoteWritesVectorTests GuardPathsTests VectorRuleTests ProjectResolverTests ;;
+    src/Terroir.Core/Shell/CarriedHeredocs.cs)
+      add CarriedHeredocsTests VectorRuleTests GuardVectorTests LegacyClaimsTests ProjectRulesTests ;;
     src/Terroir.Core/Shell/ShellParser.cs | src/Terroir.Core/Shell/CommitAnalysis.cs)
       add JoinContinuationsTests ShellNestingTests RemoteWritesVectorTests GuardPathsTests VectorRuleTests ProjectResolverTests ;;
     src/Terroir.Core/Shell/ShellNesting.cs)

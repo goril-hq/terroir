@@ -81,6 +81,11 @@ a version as its release notes, so each release needs its section here before it
   `$[1<<k]` and `${x:1<<k}` were read as the start of a heredoc, and `<<E'O'F`, `<<E\OF` or `<<E.x` as one that
   never closes, so a push through a variable on the lines after them passed. It is now refused.
 
+- **A commit after a bit shift, a conflict marker or a heredoc is checked again.** After `n=$((1 << bits))`,
+  `sed -i '/^<<<<<<< HEAD$/d' f`, `grep x <<<word` or `cat <<END-OF` ... `END-OF`, the commit message, commit
+  content and claims rules took the lines that follow for text. Some clean commits were refused for the same
+  reason, and now pass: a message that names `<<EOF`, a shift on the commit's line.
+
 - **A Bash array assignment that stands alone no longer gets a command refused.** `files+=("$f")`,
   `a[1]=$PWD`, `a[$i]=x` and `a=("$f" "$g")` were refused as "a program held in a variable"; they run no
   program and now pass.

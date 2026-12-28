@@ -28,7 +28,7 @@ public static class ClaimsAnalysis
     /// <summary>The command with the text it only carries, never runs, taken out (Remove-ProseText).</summary>
     public static string RemoveProseText(string cmd)
     {
-        var s = Ps.RxReplace(cmd, @"(?ms)<<-?[ \t]*(['""]?)([A-Za-z_]\w*)\1([^\r\n]*)\r?\n.*?(?:^[ \t]*\2[ \t]*\r?$|\z)", "<<$2$3");
+        var s = CarriedHeredocs.Without(cmd);
         s = Ps.RxReplace(s, @"(?s)@(['""])\r?\n.*?\r?\n\1@", "''");
         s = Ps.RxReplace(s, @"(?i)(\b(?:echo|printf|Write-Host|Write-Output)\b(?:\s+-\w+)*|(?:^|\s)(?:-m|--message)(?:\s+|=))\s*(""(?:[^""\\]|\\.)*""|'[^']*')", "$1 ''");
         return s;
