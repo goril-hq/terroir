@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Terroir.Cli;
+using Terroir.Core.Control;
 using Terroir.Core.Platform;
 
 namespace Terroir.Tests;
@@ -148,6 +150,306 @@ public sealed class ServiceTests : IAsyncLifetime
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
             Assert.DoesNotContain("passwd", await response.Content.ReadAsStringAsync());
         }
+    }
+
+    // ---- one Project in enforce, the rest in shadow (CTRL-06) -------------------------------------
+
+    private sealed record Modes(WebApplication App, HttpClient Client, string Data) : IAsyncDisposable
+    {
+        public string LastAuditMode()
+        {
+            var line = File.ReadAllLines(Directory.GetFiles(Path.Combine(Data, "audit"), "audit-*.jsonl").Single()).Last();
+            using var doc = JsonDocument.Parse(line);
+            return doc.RootElement.GetProperty("mode").GetString()!;
+        }
+
+        /// <summary>The answer to an edit that writes an em dash, and the mode its audit line gives.</summary>
+        public async Task<(string Answer, string Mode)> Edit(string cwd, string file)
+        {
+            using var response = await Post(cwd, file);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.Content.ReadAsStringAsync(), LastAuditMode());
+        }
+
+        public Task<HttpResponseMessage> Post(string cwd, string file) =>
+            Send("Edit", cwd, new() { ["file_path"] = file, ["old_string"] = "a", ["new_string"] = "a " + EmDash });
+
+        public async Task<string> Bash(string cwd, string command)
+        {
+            using var response = await Send("Bash", cwd, new() { ["command"] = command });
+            return await response.Content.ReadAsStringAsync();
+        }
+
+        private Task<HttpResponseMessage> Send(string tool, string cwd, Dictionary<string, string> input) =>
+            Client.PostAsync("/hook/PreToolUse", Json(JsonSerializer.Serialize(new { session_id = "t", tool_name = tool, cwd, tool_input = input })));
+
+        public async ValueTask DisposeAsync()
+        {
+            Client.Dispose();
+            await App.StopAsync();
+            await App.DisposeAsync();
+        }
+    }
+
+    private async Task<Modes> StartModes(string global, string[] roots, Dictionary<string, string> modes)
+    {
+        var data = Path.Combine(_data.Path, "data-" + Guid.NewGuid().ToString("N"));
+        var port = FreePort();
+        var host = new FakeHost(OperatingSystem.IsWindows() ? HostOs.Windows : HostOs.Linux, "/home/someone", new()
+        {
+            [DataRoot.OverrideVariable] = data,
+            [Service.ModeVariable] = global,
+        });
+        var app = Service.Build(host, new ServiceListen(null, $"http://127.0.0.1:{port}"), ServiceInstall.Manual, roots, projectModes: modes);
+        await app.StartAsync();
+        return new Modes(app, new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") }, data);
+    }
+
+    // A Project root with its own configuration; returns its path.
+    private string Project(string name, string config = "{ \"project\": { \"id\": \"example\" } }")
+    {
+        _data.Write($"{name}/.agentic/project.json", config);
+        return Path.Combine([_data.Path, .. name.Split('/')]);
+    }
+
+    private static void AssertDenied((string Answer, string Mode) call)
+    {
+        Assert.Contains("\"permissionDecision\":\"deny\"", call.Answer);
+        Assert.Equal("enforce", call.Mode);
+    }
+
+    private static void AssertRecordedOnly((string Answer, string Mode) call) => Assert.Equal(("{}", "shadow"), call);
+
+    [Fact]
+    public async Task An_enforced_Project_is_enforced_while_the_rest_is_shadow()
+    {
+        var (a, b) = (Project("a"), Project("b"));
+        var outside = Path.Combine(_data.Path, "outside");
+        await using var service = await StartModes("shadow", [a, b], new() { [a] = "enforce" });
+
+        AssertDenied(await service.Edit(a, Path.Combine(a, "x.md")));
+        AssertRecordedOnly(await service.Edit(b, Path.Combine(b, "x.md")));
+        AssertRecordedOnly(await service.Edit(outside, Path.Combine(outside, "x.md")));
+    }
+
+    [Fact]
+    public async Task A_shadow_Project_under_global_enforce_answers_nothing()
+    {
+        var (a, b) = (Project("a"), Project("b"));
+        var outside = Path.Combine(_data.Path, "outside");
+        await using var service = await StartModes("enforce", [a, b], new() { [a] = "shadow" });
+
+        AssertRecordedOnly(await service.Edit(a, Path.Combine(a, "x.md")));
+        AssertDenied(await service.Edit(b, Path.Combine(b, "x.md")));
+        AssertDenied(await service.Edit(outside, Path.Combine(outside, "x.md")));
+
+        // The kill switch acts in shadow too.
+        new ControlStore(service.Data).Change("kill", null, null, "someone", "test");
+        var (answer, mode) = await service.Edit(a, Path.Combine(a, "x.md"));
+        Assert.Contains("core.kill-switch", answer);
+        Assert.Equal("shadow", mode);
+    }
+
+    [Fact]
+    public async Task A_worktree_of_an_enforced_Project_is_enforced()
+    {
+        var a = Project("a");
+        var wt = Path.Combine(_data.Path, "wt");
+        _data.Write("a/repos/example/.git/HEAD", "ref: refs/heads/main\n");
+        _data.Write("a/repos/example/.git/worktrees/wt/commondir", "../..\n");
+        _data.Write("wt/.git", "gitdir: " + Path.Combine(a, "repos", "example", ".git", "worktrees", "wt") + "\n");
+        await using var service = await StartModes("shadow", [a], new() { [a] = "enforce" });
+
+        AssertDenied(await service.Edit(wt, Path.Combine(wt, "x.md")));
+        AssertDenied(await service.Edit(Path.Combine(_data.Path, "outside"), Path.Combine(wt, "x.md")));
+    }
+
+    // The resolver finds two Projects and names none: the call still touches the enforced one.
+    [Fact]
+    public async Task An_edit_from_a_shadow_Project_into_an_enforced_one_is_enforced()
+    {
+        var (a, b) = (Project("a"), Project("b"));
+        await using var service = await StartModes("shadow", [a, b], new() { [a] = "enforce" });
+
+        AssertDenied(await service.Edit(b, Path.Combine(a, "x.md")));
+        Assert.Contains("core.project-scope", await service.Bash(b, $"git -C '{a}' add x"));
+        Assert.Equal("enforce", service.LastAuditMode());
+    }
+
+    // A project.json that cannot be parsed makes the resolver throw, on the working directory first.
+    [Fact]
+    public async Task A_broken_configuration_fails_closed_only_when_the_call_touches_an_enforced_Project()
+    {
+        var (a, b, broken) = (Project("a"), Project("b", "{ broken"), Project("c", "{ broken"));
+        await using var service = await StartModes("shadow", [a, b, broken], new() { [a] = "enforce", [broken] = "enforce" });
+
+        AssertRecordedOnly(await service.Edit(b, Path.Combine(b, "x.md")));
+        using var into = await service.Post(b, Path.Combine(a, "x.md"));
+        Assert.Equal(HttpStatusCode.InternalServerError, into.StatusCode);
+        using var own = await service.Post(broken, Path.Combine(broken, "x.md"));
+        Assert.Equal(HttpStatusCode.InternalServerError, own.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_most_specific_root_decides_when_roots_nest()
+    {
+        var (outer, inner, plain) = (Project("outer"), Project("outer/inner"), Project("outer/plain"));
+        await using var service = await StartModes("shadow", [outer, inner, plain], new() { [outer] = "enforce", [inner] = "shadow" });
+
+        AssertDenied(await service.Edit(outer, Path.Combine(outer, "x.md")));
+        AssertRecordedOnly(await service.Edit(inner, Path.Combine(inner, "x.md")));
+        AssertRecordedOnly(await service.Edit(plain, Path.Combine(plain, "x.md"))); // no mode of its own: the global one
+        AssertDenied(await service.Edit(outer, Path.Combine(inner, "x.md"))); // two roots: the strictest
+    }
+
+    [Fact]
+    public async Task The_most_specific_root_decides_whatever_the_registration_order()
+    {
+        var (outer, inner) = (Project("outer"), Project("outer/inner"));
+        await using var service = await StartModes("shadow", [inner, outer], new() { [inner] = "enforce", [outer] = "shadow" });
+
+        AssertDenied(await service.Edit(inner, Path.Combine(inner, "x.md")));
+        AssertRecordedOnly(await service.Edit(outer, Path.Combine(outer, "x.md")));
+    }
+
+    [Fact]
+    public async Task A_root_registered_under_two_spellings_has_the_strictest_mode()
+    {
+        var a = Project("a");
+        await using var service = await StartModes("shadow", [a, a + Path.DirectorySeparatorChar], new() { [a] = "enforce" });
+
+        AssertDenied(await service.Edit(a, Path.Combine(a, "x.md")));
+    }
+
+    // A folder link: a junction on Windows (no privilege needed), a symbolic link elsewhere.
+    private string Link(string name, string target)
+    {
+        var link = Path.Combine(_data.Path, name);
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(link, target);
+            return link;
+        }
+
+        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", link, target]) { RedirectStandardOutput = true, CreateNoWindow = true })!;
+        p.WaitForExit();
+        Assert.Equal(0, p.ExitCode);
+        return link;
+    }
+
+    [Fact]
+    public async Task An_enforced_Project_reached_through_a_link_is_enforced()
+    {
+        var (a, b) = (Project("a"), Project("b"));
+        var link = Link("link", a);
+        var plain = Link("plain", b);
+        await using var service = await StartModes("shadow", [a, b], new() { [a] = "enforce" });
+
+        AssertDenied(await service.Edit(link, Path.Combine(link, "x.md")));
+        AssertDenied(await service.Edit(b, Path.Combine(link, "sub", "x.md"))); // not there yet
+        AssertRecordedOnly(await service.Edit(plain, Path.Combine(plain, "x.md")));
+    }
+
+    // Outside every root by its text, the call has the global mode: where the link leads only tightens.
+    [Fact]
+    public async Task A_link_into_a_Project_in_shadow_does_not_loosen_global_enforce()
+    {
+        var (a, b) = (Project("a"), Project("b"));
+        var link = Link("link", b);
+        await using var service = await StartModes("enforce", [a, b], new() { [b] = "shadow" });
+
+        AssertDenied(await service.Edit(link, Path.Combine(link, "x.md")));
+        AssertRecordedOnly(await service.Edit(b, Path.Combine(b, "x.md")));
+    }
+
+    [Fact]
+    public async Task A_root_registered_through_a_link_is_enforced_at_its_real_place()
+    {
+        var (a, b) = (Project("a"), Project("b"));
+        var link = Link("link", a);
+        await using var service = await StartModes("shadow", [link, b], new() { [link] = "enforce" });
+
+        AssertDenied(await service.Edit(a, Path.Combine(a, "x.md")));
+        AssertDenied(await service.Edit(b, Path.Combine(link, "x.md")));
+        AssertRecordedOnly(await service.Edit(b, Path.Combine(b, "x.md")));
+    }
+
+    // The link leads below the worktree's top, so the .git file is seen from its real place only.
+    [Fact]
+    public async Task A_link_into_a_worktree_of_an_enforced_Project_is_enforced()
+    {
+        var a = Project("a");
+        _data.Write("a/repos/example/.git/HEAD", "ref: refs/heads/main\n");
+        _data.Write("a/repos/example/.git/worktrees/wt/commondir", "../..\n");
+        _data.Write("wt/.git", "gitdir: " + Path.Combine(a, "repos", "example", ".git", "worktrees", "wt") + "\n");
+        _data.Write("wt/src/a.cs", "");
+        var link = Link("link", Path.Combine(_data.Path, "wt", "src"));
+        await using var service = await StartModes("shadow", [a], new() { [a] = "enforce" });
+
+        AssertDenied(await service.Edit(link, Path.Combine(link, "x.md")));
+    }
+
+    // Windows drops a trailing dot: the same folder.
+    [WindowsFact]
+    public async Task An_enforced_root_written_with_a_trailing_dot_is_enforced()
+    {
+        var (a, b) = (Project("a"), Project("b"));
+        await using var service = await StartModes("shadow", [a, b], new() { [a] = "enforce" });
+
+        AssertDenied(await service.Edit(b, a + @".\x.md"));
+    }
+
+    // docs/known-gaps.md, section 12: such a path is never opened.
+    [WindowsFact]
+    public async Task A_device_or_share_spelling_of_an_enforced_root_is_not_looked_up()
+    {
+        var (a, b) = (Project("a"), Project("b"));
+        await using var service = await StartModes("shadow", [a, b], new() { [a] = "enforce" });
+
+        AssertRecordedOnly(await service.Edit(b, @"\\?\" + a + @"\x.md"));
+        AssertRecordedOnly(await service.Edit(b, "//?/" + a.Replace('\\', '/') + "/x.md"));
+        AssertRecordedOnly(await service.Edit(b, @"\\localhost\" + a.Replace(':', '$') + @"\x.md"));
+    }
+
+    // docs/known-gaps.md: such a directory names no root, so the working directory decides.
+    [Fact]
+    public async Task A_directory_built_at_run_time_leaves_the_mode_to_the_working_directory()
+    {
+        var (a, b) = (Project("a"), Project("b"));
+        await using var service = await StartModes("shadow", [a, b], new() { [a] = "enforce" });
+
+        Assert.Equal("{}", await service.Bash(b, "git -C \"$D\" add x"));
+        Assert.Contains("core.project-scope", await service.Bash(a, "git -C \"$D\" add x"));
+    }
+
+    [Theory]
+    [InlineData("shadow", 1)]
+    [InlineData("enforce", 2)]
+    public async Task Health_counts_enforced_Projects(string global, int count)
+    {
+        var (a, b, c) = (Project("a"), Project("b"), Project("c"));
+        await using var service = await StartModes(global, [a, b, c], new() { [a] = "enforce", [b] = "shadow" });
+
+        var health = await service.Client.GetStringAsync("/health");
+
+        Assert.Contains($"\"enforcedProjects\":{count}", health);
+        Assert.Contains($"\"mode\":\"{global}\"", health);
+        Assert.DoesNotContain(Path.GetFileName(_data.Path), health);
+    }
+
+    [Theory]
+    [InlineData("--shadow-project /work/example")]
+    [InlineData("--default-project /work/example")]
+    [InlineData("--mode shadow")]
+    public async Task A_session_that_switches_a_mode_is_asked(string flags)
+    {
+        var a = Project("a");
+        await using var service = await StartModes("shadow", [a], new() { [a] = "enforce" });
+
+        var answer = await service.Bash(a, "terroir service config --file /tmp/x.json " + flags);
+
+        Assert.Contains("\"permissionDecision\":\"ask\"", answer);
+        Assert.Contains("core.self-protection", answer);
     }
 
     private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Terroir.Core.Hooks;
+using Terroir.Core.Platform;
 using Terroir.Core.Projects;
 
 namespace Terroir.Tests;
@@ -333,5 +334,65 @@ public sealed class ProjectResolverTests : IDisposable
         Assert.Equal("repos/example/sheets/a.md",
             ProjectResolver.ProjectRelative(project, HostPath.Normalise(_root.Host("proj", "repos", "example", ".worktrees", "x", "sheets", "a.md"), null), _root.Paths));
         Assert.Equal("repos/example/src/a.cs", ProjectResolver.ProjectRelative(project, HostPath.Normalise(_root.Host("proj", "repos", "example", "src", "a.cs"), null), _root.Paths));
+    }
+
+    // A resolver that records what it is asked to place, or fails.
+    private sealed class RecordingPaths(IPathResolver inner) : IPathResolver
+    {
+        public List<string> Asked { get; } = [];
+
+        public Exception? Error { get; set; }
+
+        public string? Resolve(string hostPath, string? baseHostDirectory)
+        {
+            Asked.Add(HostPath.Normalise(hostPath, null) ?? hostPath);
+            return Error is null ? inner.Resolve(hostPath, baseHostDirectory) : throw Error;
+        }
+    }
+
+    // The hook route is the hot path: a slow or absent root must cost the start, never a call.
+    [Fact]
+    public void The_mode_of_a_call_looks_up_its_own_targets_and_never_the_roots()
+    {
+        var paths = new RecordingPaths(_root.Paths);
+        string[] roots = [_root.Host("proj"), _root.Host("other")];
+        var normal = roots.Select(r => HostPath.Normalise(r, null)!).ToArray();
+        var modes = new ProjectModes(DispatchMode.Shadow, roots, new Dictionary<string, string> { [roots[0]] = "enforce" }, paths);
+        Assert.Equal(normal.Order(), paths.Asked.Order()); // once each, at the start
+
+        paths.Asked.Clear();
+        var target = HostPath.Normalise(_root.Host("elsewhere"), null)!;
+        Assert.Equal(DispatchMode.Shadow, modes.Of([new CallTarget(target, true, _root.Paths), new CallTarget(target, false, _root.Paths)]));
+        Assert.Single(paths.Asked, target); // two targets at one place: one look-up
+        Assert.Empty(paths.Asked.Intersect(normal));
+
+        paths.Asked.Clear();
+        _ = new ProjectModes(DispatchMode.Shadow, roots, null, paths).Of([new CallTarget(target, true, _root.Paths)]);
+        Assert.Empty(paths.Asked); // one mode everywhere
+    }
+
+    [Fact]
+    public void A_deadline_that_passes_while_a_target_is_looked_up_stops_the_call()
+    {
+        var paths = new RecordingPaths(_root.Paths);
+        var root = _root.Host("proj");
+        var modes = new ProjectModes(DispatchMode.Shadow, [root], new Dictionary<string, string> { [root] = "enforce" }, paths);
+        CallTarget[] targets = [new(HostPath.Normalise(_root.Host("elsewhere"), null), true, _root.Paths)];
+
+        paths.Error = new IOException("not there");
+        Assert.Equal(DispatchMode.Shadow, modes.Of(targets));
+        paths.Error = new DeadlineExceededException();
+        Assert.Throws<DeadlineExceededException>(() => modes.Of(targets));
+    }
+
+    // Its disk was not there when the service started: the text of the root still counts.
+    [Fact]
+    public void A_root_that_cannot_be_looked_up_at_the_start_is_matched_by_its_text()
+    {
+        var paths = new RecordingPaths(_root.Paths) { Error = new IOException("not there") };
+        var root = _root.Host("proj");
+        var modes = new ProjectModes(DispatchMode.Shadow, [root], new Dictionary<string, string> { [root] = "enforce" }, paths);
+
+        Assert.Equal(DispatchMode.Enforce, modes.Of([new CallTarget(HostPath.Normalise(_root.Host("proj", "a.md"), null), false, _root.Paths)]));
     }
 }

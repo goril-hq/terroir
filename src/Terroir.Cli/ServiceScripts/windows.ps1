@@ -113,8 +113,8 @@ function Confirm-Sha256 {
 
 # A file written by an elevated user may be owned by that user, and an owner may rewrite a file's
 # access even when not elevated. The file is given to the administrators and its access reset to
-# what its folder passes down (this also undoes the temp file's access that a write by rename,
-# as service.json's, leaves behind).
+# what its folder passes down. (`service config` keeps the owner and access service.json had; this
+# sets them right, whatever they were.)
 function Protect-File {
     param([Parameter(Mandatory = $true)][string]$Path)
     Invoke-Native icacls.exe @($Path, '/setowner', $admins, '/q') | Out-Null

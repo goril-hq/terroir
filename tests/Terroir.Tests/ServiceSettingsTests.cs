@@ -1,3 +1,5 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Terroir.Core.Platform;
 
 namespace Terroir.Tests;
@@ -146,6 +148,305 @@ public class ServiceSettingsTests
         Assert.Equal(s.Packs, back.Packs);
         Assert.Equal(s.Socket, back.Socket);
         Assert.Equal(s.Projects, back.Projects);
+    }
+
+    // ---- the mode of one Project ----------------------------------------------------------------
+
+    private const string Registered = "\"projects\": [\"C:\\\\Work\\\\Example\", \"/work/other\"]";
+
+    [Fact]
+    public void Project_modes_round_trip()
+    {
+        using var dir = new TempDir();
+        var path = Path.Combine(dir.Path, "service.json");
+        var s = LoadText("{ " + Registered + ", \"projectModes\": { \"c:\\\\work\\\\example\": \"enforce\" } }")
+            .WithProjectMode("/work/other", "shadow");
+
+        s.Save(path);
+        var back = ServiceSettings.Load(path);
+
+        // The key is the root as registered, whatever its case in the file.
+        Assert.Equal(new Dictionary<string, string> { [@"C:\Work\Example"] = "enforce", ["/work/other"] = "shadow" }, back.ProjectModes);
+        Assert.Equal("shadow", back.Mode);
+    }
+
+    [Theory]
+    [InlineData("{ \"/work/absent\": \"enforce\" }", "/work/absent")]
+    [InlineData("{ \"/WORK/other\": \"enforce\" }", "/WORK/other")]
+    public void A_mode_for_an_unregistered_root_is_refused(string modes, string named)
+    {
+        var error = Assert.Throws<InvalidDataException>(() => LoadText("{ " + Registered + ", \"projectModes\": " + modes + " }"));
+        Assert.Contains(named, error.Message);
+
+        Assert.Throws<InvalidDataException>(() => ServiceSettings.Default.WithProjectMode("/work/absent", "enforce"));
+        Assert.Throws<InvalidDataException>(() => ServiceSettings.Default.WithProjectMode("/work/absent", null));
+    }
+
+    [Fact]
+    public void Two_modes_for_one_root_are_refused()
+    {
+        var error = Assert.Throws<InvalidDataException>(() => LoadText(
+            "{ " + Registered + ", \"projectModes\": { \"C:\\\\Work\\\\Example\": \"enforce\", \"c:\\\\work\\\\example\": \"shadow\" } }"));
+        Assert.Contains("two modes", error.Message);
+    }
+
+    // The reader alone would keep the last one, in silence.
+    [Fact]
+    public void One_root_named_twice_in_the_same_spelling_is_refused()
+    {
+        var error = Assert.Throws<InvalidDataException>(() => LoadText(
+            "{ " + Registered + ", \"projectModes\": { /* c */ \"/work/other\": \"enforce\", \"/work/other\": \"shadow\", } }"));
+        Assert.Contains("two modes", error.Message);
+
+        Assert.Equal(2, LoadText("{ \"port\": 1, \"port\": 2 }").Port); // the rest of the file loads as before
+    }
+
+    [Theory]
+    [InlineData("{ \"/work/other\": \"enforce\" }", "{ \"/work/other\": \"shadow\" }")]
+    [InlineData("{ \"/work/other\": \"enforce\" }", "{ \"/work/example\": \"enforce\" }")]
+    [InlineData("{ \"/work/other\": \"enforce\" }", "null")]
+    public void The_modes_written_twice_are_refused(string first, string second)
+    {
+        var error = Assert.Throws<InvalidDataException>(() => LoadText(
+            "{ " + Registered + ", \"projectModes\": " + first + ", \"projectModes\": " + second + " }"));
+        Assert.Contains("projectModes is written twice", error.Message);
+    }
+
+    // Such a root holds no path a call can name, so its mode would act on nothing.
+    [Theory]
+    [InlineData("work/example")]
+    [InlineData("~/example")]
+    public void A_mode_for_a_root_that_is_not_a_full_path_is_refused(string root)
+    {
+        var s = ServiceSettings.Default.WithProject(root);
+
+        Assert.Contains("full path", Assert.Throws<InvalidDataException>(() => s.WithProjectMode(root, "enforce")).Message);
+        Assert.Null(s.WithProjectMode(root, null).ProjectModes);
+    }
+
+    // The grant and revoke scripts show this line: a mode never changes without a word.
+    [Fact]
+    public void Service_config_says_the_modes_when_the_list_of_Projects_changes_them()
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("service.json", "{ " + Registered + ", \"projectModes\": { \"/work/other\": \"enforce\" } }");
+
+        Assert.Contains("mode shadow, 1 Project(s) with a mode of their own", Config(file, HostOs.Linux, "--add-project", "/work/new").Output);
+        Assert.Contains("mode shadow, 0 Project(s) with a mode of their own", Config(file, HostOs.Linux, "--remove-project", "/work/other").Output);
+        Assert.DoesNotContain("mode", Config(file, HostOs.Linux, "--add-project", "/work/other").Output);
+    }
+
+    [Theory]
+    [InlineData("\"loud\"")]
+    [InlineData("\"Enforce\"")]
+    [InlineData("\" enforce\"")]
+    [InlineData("\"\"")]
+    [InlineData("null")]
+    public void A_bad_mode_value_is_refused(string value)
+    {
+        var error = Assert.Throws<InvalidDataException>(() => LoadText("{ " + Registered + ", \"projectModes\": { \"/work/other\": " + value + " } }"));
+        Assert.Contains("'shadow' or 'enforce'", error.Message);
+    }
+
+    [Fact]
+    public void Removing_a_Project_drops_its_mode()
+    {
+        var s = LoadText("{ " + Registered + ", \"projectModes\": { \"/work/other\": \"enforce\", \"C:\\\\Work\\\\Example\": \"shadow\" } }");
+
+        Assert.Equal(new Dictionary<string, string> { ["/work/other"] = "enforce" }, s.WithoutProject(@"c:\work\EXAMPLE").ProjectModes);
+    }
+
+    // v0.4.0 refuses a field it does not know: a service that never used the feature can go back to it.
+    [Fact]
+    public void Without_a_Project_mode_the_file_does_not_name_the_field()
+    {
+        using var dir = new TempDir();
+        var path = Path.Combine(dir.Path, "service.json");
+        var s = LoadText("{ " + Registered + ", \"projectModes\": {} }");
+
+        s.Save(path);
+        Assert.DoesNotContain("projectModes", File.ReadAllText(path));
+        s.WithProjectMode("/work/other", "enforce").Save(path);
+        Assert.Contains("projectModes", File.ReadAllText(path));
+        ServiceSettings.Load(path).WithProjectMode("/work/other", null).Save(path);
+        Assert.DoesNotContain("projectModes", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Terroir_mode_replaces_the_global_mode_only()
+    {
+        var host = new FakeHost(HostOs.Linux, "/home/someone", new() { ["TERROIR_MODE"] = "shadow" });
+
+        var s = LoadText("{ \"mode\": \"enforce\", " + Registered + ", \"projectModes\": { \"/work/other\": \"enforce\" } }").WithEnvironment(host);
+
+        Assert.Equal("shadow", s.Mode);
+        Assert.Equal("enforce", s.ProjectModes?["/work/other"]);
+    }
+
+    private static (int Code, string Output, string Error) Config(string file, HostOs os, params string[] flags)
+    {
+        var (output, error) = (new StringWriter { NewLine = "\n" }, new StringWriter { NewLine = "\n" });
+        var code = Terroir.Cli.Program.Run(["service", "config", "--file", file, .. flags], output, error, new FakeHost(os, "/nowhere"));
+        return (code, output.ToString(), error.ToString());
+    }
+
+    [Theory]
+    [InlineData(HostOs.Windows, "Restart-Service terroir")]
+    [InlineData(HostOs.Linux, "sudo systemctl restart terroir")]
+    [InlineData(HostOs.MacOS, "sudo launchctl kickstart -k system/terroir")]
+    public void Service_config_switches_one_Project_and_says_when_it_takes_effect(HostOs os, string restart)
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("service.json", "{ " + Registered + " }");
+
+        var (code, output, _) = Config(file, os, "--enforce-project", "/work/other");
+
+        Assert.Equal(0, code);
+        Assert.Contains("mode shadow, 1 Project(s) with a mode of their own", output);
+        Assert.Contains("next restart", output);
+        Assert.Contains(restart, output);
+        Assert.Equal("enforce", ServiceSettings.Load(file).ProjectModes?["/work/other"]);
+    }
+
+    [Fact]
+    public void Service_config_applies_its_flags_in_order()
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("service.json", "{ " + Registered + " }");
+
+        Assert.Equal(0, Config(file, HostOs.Linux, "--mode", "enforce", "--add-project", "/work/new", "--enforce-project", "/work/new", "--shadow-project", "/work/new",
+            "--enforce-project", "/work/other", "--default-project", "/work/other").Code);
+        var s = ServiceSettings.Load(file);
+        Assert.Equal("enforce", s.Mode);
+        Assert.Equal(new Dictionary<string, string> { ["/work/new"] = "shadow" }, s.ProjectModes);
+
+        // Removed, then registered again: the mode it had is gone.
+        Assert.Equal(0, Config(file, HostOs.Linux, "--remove-project", "/work/new", "--add-project", "/work/new").Code);
+        Assert.Null(ServiceSettings.Load(file).ProjectModes);
+    }
+
+    [Theory]
+    [InlineData(1, "/work/late", "--enforce-project", "/work/late", "--add-project", "/work/late")]
+    [InlineData(1, "/work/absent", "--mode", "enforce", "--shadow-project", "/work/absent")]
+    [InlineData(1, "/work/absent", "--default-project", "/work/absent")]
+    [InlineData(2, "--mode", "--mode", "Enforce")]
+    public void Service_config_refuses_and_writes_nothing(int code, string named, params string[] flags)
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("service.json", "{ " + Registered + " }");
+
+        var result = Config(file, HostOs.Linux, flags);
+
+        Assert.Equal(code, result.Code);
+        Assert.Contains(named, result.Error);
+        Assert.Equal("{ " + Registered + " }", File.ReadAllText(file));
+    }
+
+    // Undoing a migration reads the settings of terroir itself this way.
+    [Fact]
+    public void Import_keeps_the_Project_modes()
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("service.json", "{ " + Registered + ", \"projectModes\": { \"/work/other\": \"enforce\" } }");
+
+        Assert.Equal("enforce", ServiceSettings.Import(file, []).Settings.ProjectModes?["/work/other"]);
+    }
+
+    // ---- the file's access survives a write -------------------------------------------------------
+
+    [WindowsFact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void Save_keeps_the_owner_and_the_access_list_of_the_file()
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("service.json", "{}");
+        var security = new FileInfo(file).GetAccessControl();
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: true);
+        security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier("S-1-5-32-545"), FileSystemRights.ReadAndExecute, AccessControlType.Allow));
+        new FileInfo(file).SetAccessControl(security);
+        var before = Sddl();
+
+        ServiceSettings.Default.WithProject("/work/other").Save(file);
+
+        Assert.Contains(";BU)", before);
+        Assert.Equal(before, Sddl());
+        Assert.Single(ServiceSettings.Load(file).Projects);
+
+        string Sddl() => new FileInfo(file).GetAccessControl().GetSecurityDescriptorSddlForm(AccessControlSections.Owner | AccessControlSections.Access);
+    }
+
+    // The case the ruling is for: the caller's token makes new files its own, the file is Administrators'.
+    [WindowsElevatedFact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void Save_gives_the_new_file_the_owner_of_the_old_one()
+    {
+        var administrators = new SecurityIdentifier("S-1-5-32-544");
+        using var dir = new TempDir();
+        var file = dir.Write("service.json", "{}");
+        var security = new FileInfo(file).GetAccessControl();
+        security.SetOwner(administrators);
+        new FileInfo(file).SetAccessControl(security);
+
+        ServiceSettings.Default.Save(file);
+
+        Assert.Equal(administrators, new FileInfo(file).GetAccessControl().GetOwner(typeof(SecurityIdentifier)));
+    }
+
+    [PosixTheory]
+    [InlineData("644")]
+    [InlineData("640")]
+    [InlineData("666")]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void Save_keeps_the_mode_of_the_file(string mode)
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("service.json", "{}");
+        File.SetUnixFileMode(file, (UnixFileMode)Convert.ToInt32(mode, 8));
+
+        ServiceSettings.Default.WithProject("/work/other").Save(file);
+
+        Assert.Equal((UnixFileMode)Convert.ToInt32(mode, 8), File.GetUnixFileMode(file));
+        Assert.Single(ServiceSettings.Load(file).Projects);
+    }
+
+    [Theory]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    [InlineData(typeof(InvalidOperationException))] // Windows: an owner this account may not give
+    public void A_file_whose_access_cannot_be_kept_is_not_written(Type failure)
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("service.json", "{ }");
+
+        var error = Assert.Throws<IOException>(() => ServiceSettings.Default.WithProject("/work/other")
+            .Save(file, (_, _) => throw (Exception)Activator.CreateInstance(failure, "no right")!));
+
+        Assert.Contains("nothing was written", error.Message);
+        Assert.Contains("no right", error.Message);
+        Assert.Equal("{ }", File.ReadAllText(file));
+        Assert.Equal([file], Directory.GetFiles(dir.Path));
+    }
+
+    [Fact]
+    public void The_access_is_carried_before_the_content_is_written()
+    {
+        using var dir = new TempDir();
+        var file = dir.Write("service.json", "{ }");
+        long? length = null;
+
+        ServiceSettings.Default.WithProject("/work/other").Save(file, (_, to) => length = new FileInfo(to).Length);
+
+        Assert.Equal(0, length);
+    }
+
+    [Fact]
+    public void A_new_file_has_no_access_to_keep()
+    {
+        using var dir = new TempDir();
+        var file = Path.Combine(dir.Path, "service.json");
+
+        ServiceSettings.Default.Save(file, (_, _) => throw new UnauthorizedAccessException());
+
+        Assert.True(File.Exists(file));
     }
 
     // ---- an install from before the rename (migrate) ---------------------------------------------

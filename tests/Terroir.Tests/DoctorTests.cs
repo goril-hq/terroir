@@ -59,10 +59,10 @@ public sealed class DoctorTests : IAsyncLifetime
         return path;
     }
 
-    private async Task Start(ServiceListen listen, ServiceInstall install, IReadOnlyList<string>? projects = null, string? transcripts = null, NonceDoor? door = null)
+    private async Task Start(ServiceListen listen, ServiceInstall install, IReadOnlyList<string>? projects = null, string? transcripts = null, NonceDoor? door = null, Dictionary<string, string>? modes = null)
     {
         var host = new FakeHost(HostOs.Linux, "/home/someone", new() { [DataRoot.OverrideVariable] = Path.Combine(_dir.Path, "data-" + install) });
-        var app = Service.Build(host, listen, install, projects, transcripts, door);
+        var app = Service.Build(host, listen, install, projects, transcripts, door, modes);
         _apps.Add(app);
         await app.StartAsync();
     }
@@ -111,6 +111,28 @@ public sealed class DoctorTests : IAsyncLifetime
         Assert.True(code == Program.Ok, output);
         Assert.Contains($"hooks      socket {socket}", output);
         Assert.Contains($"terroir {Terroir.Core.ProductInfo.Version} answers (install service, transport socket", output);
+    }
+
+    [Fact]
+    public async Task Doctor_counts_the_enforced_Projects_and_names_none_of_them()
+    {
+        var socket = SocketPath();
+        await Start(new ServiceListen(socket, null), ServiceInstall.Service, ["/work/one", "/work/two"], modes: new() { ["/work/one"] = "enforce" });
+
+        var (_, output) = Doctor(Host(extra: new() { ["TERROIR_SOCKET"] = socket }, serviceInstall: true));
+
+        Assert.Contains("enforced   1 registered Project(s), global mode shadow", output);
+        Assert.DoesNotContain("/work/one", output);
+    }
+
+    [Fact]
+    public void Doctor_says_when_an_older_service_does_not_count_the_enforced_Projects()
+    {
+        using var older = new FakeHttpService("{\"product\":\"terroir\",\"version\":\"0.4.0\",\"mode\":\"shadow\",\"secrets\":0}");
+
+        var (_, output) = Doctor(Host(extra: new() { ["TERROIR_PORT"] = Port(older.Port) }));
+
+        Assert.Contains("enforced   not reported: the service is older than this client", output);
     }
 
     [Fact]
