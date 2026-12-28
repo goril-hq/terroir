@@ -19,7 +19,7 @@ namespace Terroir.Core.Shell;
 public sealed partial class RemoteWriteAnalyzer
 {
     // An assignment at a statement start: the name; its value is read by AssignedValue.
-    private const string PosixAssignment = @"(?m)(?:^|[;&|(]\s*|\b(?:then|do|else)\s+)(?<name>[A-Za-z_]\w*)=";
+    private const string PosixAssignment = @"(?m)(?:^|[;&|(]\s*|\b(?:then|do|else)\s+)(?<name>[A-Za-z_]\w*)" + ShellPatterns.BashSetTail;
 
     // Any other way a name is set: read, for, export, declare, local, typeset, readonly, printf -v, mapfile.
     private const string PosixOtherSet =
@@ -162,7 +162,7 @@ public sealed partial class RemoteWriteAnalyzer
 
         var counts = Ps.RxMatches(command, LoopFor).GroupBy(m => m.Groups["name"].Value, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
-        var assigned = Ps.RxMatches(command, @"(?<![\w$])(?<name>[A-Za-z_]\w*)=").Select(m => m.Groups["name"].Value).ToHashSet(StringComparer.Ordinal);
+        var assigned = Ps.RxMatches(command, @"(?<![\w$])(?<name>[A-Za-z_]\w*)" + ShellPatterns.BashSetTail).Select(m => m.Groups["name"].Value).ToHashSet(StringComparer.Ordinal);
         assigned.UnionWith(OtherwiseSet(command));
         foreach (Match m in Ps.RxMatches(command, PlainLoop))
         {

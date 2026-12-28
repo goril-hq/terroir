@@ -48,6 +48,15 @@ a version as its release notes, so each release needs its section here before it
   killed: it lifts nothing and corrects the owners. For data kept after an uninstall, run
   `icacls <file> /setowner *S-1-5-32-544`, elevated, on each file the install names.
 
+- **A Bash array assignment that stands alone no longer gets a command refused.** `files+=("$f")`,
+  `a[1]=$PWD`, `a[$i]=x` and `a=("$f" "$g")` were refused as "a program held in a variable"; they run no
+  program and now pass.
+  Some forms are still refused, a list over several lines among them: `docs/known-gaps.md`, follow-ups.
+  Three forms that hid a program are refused in turn: `p=ls; p[0]=git; $p push`, `p=gi; p+=t; $p push`,
+  and the same on a loop's variable. An index that is not a number stays refused in a command that also
+  holds a quoted `$(...)`, since bash evaluates an index. A variable git runs a program from
+  (`GIT_SSH_COMMAND`) is asked when set with `+=` or as an element, as it is with `=`.
+
 ### Changed
 
 - **The vector kind `e2e` is now named `dispatch`**: it runs in process, not end to end. `terroir vectors`
