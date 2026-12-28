@@ -360,7 +360,8 @@ public static class Service
                 integration = canonical;
             }
 
-            var ids = projects is null ? null : ReadProjectIds(projects, locator).Select(p => p.Id).OfType<string>().ToArray();
+            // A kill of everything names no Project: it reads no Project's file, which could keep it waiting.
+            var ids = projects is null || change.Project is null ? null : ReadProjectIds(projects, locator).Select(p => p.Id).OfType<string>().ToArray();
             if (ControlTargets.ProjectProblem(change.Project, ids) is { } projectProblem)
             {
                 return Results.Text($"{projectProblem} {GlobalStopHint}", "text/plain", statusCode: 400);

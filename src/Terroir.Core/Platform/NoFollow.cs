@@ -7,13 +7,17 @@ namespace Terroir.Core.Platform;
 /// <summary>
 /// Opens a file that is there, and only that file: never what a link in its place leads
 /// to, which .NET cannot ask for. For root in a folder another account owns, on Linux and macOS.
-/// It never creates a file, and never waits on a pipe put there.
+/// It never creates a file, and never waits on a pipe put there. One method follows links, for a
+/// folder where they are legitimate and only the wait is not.
 /// </summary>
 [UnsupportedOSPlatform("windows")]
 internal static partial class NoFollow
 {
     /// <summary>The file for reading, from its start.</summary>
     public static FileStream OpenRead(string path) => Regular(Handle(path, 0), FileAccess.Read);
+
+    /// <summary>The file for reading, or the one a link there leads to.</summary>
+    public static FileStream OpenReadThroughLinks(string path) => Regular(Handle(path, 0, followLinks: true), FileAccess.Read);
 
     /// <summary>
     /// The file for writing, at its end; null when <paramref name="exclusive"/> is asked and another holder has
@@ -38,10 +42,10 @@ internal static partial class NoFollow
         return Regular(handle, FileAccess.Write);
     }
 
-    private static SafeFileHandle Handle(string path, int access)
+    private static SafeFileHandle Handle(string path, int access, bool followLinks = false)
     {
         var mac = OperatingSystem.IsMacOS();
-        var noFollow = mac ? 0x100 : RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? 0x8000 : 0x20000;
+        var noFollow = followLinks ? 0 : mac ? 0x100 : RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? 0x8000 : 0x20000;
         var nonBlock = mac ? 0x4 : 0x800;
         var closeOnExec = mac ? 0x1000000 : 0x80000;
 

@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Terroir.Core.Hooks;
 using Terroir.Core.Rules;
 using Terroir.Core.Shell;
+using Terroir.Core.Platform;
 
 namespace Terroir.Core.Projects;
 
@@ -406,7 +407,7 @@ public sealed class ProjectLocator(IPathResolver paths)
             }
             else
             {
-                config = ProjectConfig.Parse(File.ReadAllText(local));
+                config = ProjectConfig.Parse(PlainFile.ReadText(local));
                 _cache[local] = (stamp, config);
             }
 

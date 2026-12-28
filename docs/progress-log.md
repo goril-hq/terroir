@@ -1704,3 +1704,19 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     two messages say what is wrong and what to do; a lift still reads every marker, however many (known gaps).
   - **Counts now:** 2226 tests passed, 22 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
     alone (Windows).
+@@COUNTS@@
+- **A Project's own files cannot hold the service** (2026-12-28, branch `fix/project-file-reads`; the gap recorded by
+  the slice before). No rule changed.
+  - **Fault:** `project.json` and the policies beside it were read with a plain open, on every call in the Project, by
+    a lift and before a `kill`. On Linux and macOS a pipe there kept a thread of the service each time.
+  - **Built:** `PlainFile.ReadText`, for the three `.agentic` files: links followed, no wait on a pipe, 16 MB at most
+    on every system. `kill` and `resume` of everything no longer read a Project's file.
+  - **CI:** on the installed Linux service, a pipe as a registered Project's `project.json`: three calls there, a `kill`
+    and a `resume` of everything all answer in time.
+  - **Not run here:** the pipe and link tests need POSIX, so they were not seen to fail first. That a kill of everything
+    reads no Project's file has no test of its own: with the reader fixed, the answer is the same either way.
+  - **After the review:** an unreadable `autonomy-policy.json` gave a local commit its default, AUTONOMOUS, when the
+    restricted list had been read before it changed behind a link: it now gives the strictest level of each row.
+    `terroir doctor` and `check-names` read these files the same way, and doctor reports one it cannot read.
+  - **Found, not fixed:** the rules read other files the same way (known gaps).
+@@COUNTS2@@

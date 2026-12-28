@@ -210,7 +210,8 @@ public static class Program
             var store = new Terroir.Core.Control.ControlStore(root, own: ControlOwner.For(host, root));
             // A Project id the control state already holds stays liftable, whatever the registry says
             // (a switch set before ids were checked must not become permanent).
-            var ids = RegisteredProjectIds(host);
+            // Read only to check a Project's id: a lift of everything needs no Project's file.
+            var ids = project is null ? null : RegisteredProjectIds(host);
             if (ids is not null && project is not null)
             {
                 var held = store.Read();
@@ -1303,7 +1304,7 @@ public static class Program
                 return UsageError(error, $"no {ProjectConfig.RelativePath} under {project}");
             }
 
-            names.UnionWith(PrivateNames.ParseProjectJson(File.ReadAllText(config)));
+            names.UnionWith(PrivateNames.ParseProjectJson(PlainFile.ReadText(config)));
         }
 
         List<string>? only = null;
