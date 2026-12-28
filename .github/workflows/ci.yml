@@ -485,6 +485,14 @@ jobs:
           set_mode enforce
           sg terroir-clients -c 'bash .github/scripts/e2e-verdicts.sh --installed enforce /opt/terroir/terroir'
           sudo /opt/terroir/terroir secret remove CI_TOKEN
+          # A lift under root's strictest usual umask, which creates all three files: they must be the
+          # service's. The restart below makes it read control.json again: closed to it, that is a kill.
+          sudo rm /var/lib/terroir/control.lock /var/lib/terroir/control-log.jsonl
+          sudo sh -c 'umask 077 && /opt/terroir/terroir resume --by ci'
+          for f in control.json control.lock control-log.jsonl; do
+            sudo stat -c '%n %U %a' "/var/lib/terroir/$f"
+            test "$(sudo stat -c '%U %a' "/var/lib/terroir/$f")" = "terroir 600"
+          done
           set_mode shadow
           sudo systemctl reset-failed terroir
           for _ in $(seq 1 30); do
@@ -493,6 +501,7 @@ jobs:
           done
           echo "$health"
           grep -q '"mode":"shadow"' <<< "$health"
+          grep -q '"kill":"off"' <<< "$health"
       - name: Grant and revoke the checkout (Linux)
         if: runner.os == 'Linux'
         run: |

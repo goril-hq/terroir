@@ -1529,3 +1529,20 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     a 100 ms timer against a 1 s wait, and a timer waits for the thread pool, which other tests can keep busy
     (likely, not proved: with the pool kept busy it took about 900 ms, but did not fail). It now frees the file
     from its own thread; the backup tests then passed three times out of three.
+- **The files of a lift belong to the service account on Linux and macOS** (2026-12-28, branch
+  `fix/control-lift-umask`; the gap recorded on 2026-12-27). No rule changed.
+  - **Fault:** `resume` and `restore` run as root on a service install, and the service does not. Under a umask of
+    077 it could not read the new `control.json`, which acts as the kill switch on: a lift that did not lift.
+  - **Built:** `ControlStore` creates each missing file itself, never through a link, and passes its open handle;
+    `ControlOwner` sets 0600 and the service account on it. A file that was there is not touched. A file that
+    cannot be given is removed, the lift stops and the state stays. On Windows the owner is set as before.
+  - **CI:** the Linux install step lifts under `umask 077` with no lock nor log there, checks the three files, and
+    asks the restarted service whether the switch is off.
+  - **Shown to fail first:** 5 test cases, with the signatures in place and no behaviour.
+  - **After the review:** an unelevated lift on Windows was told an owner could not be set, not to run elevated,
+    when the lock was there; a file that was there is now opened first, with a test that failed before. The
+    changelog's repair no longer lifts other kills. That root writes through links is recorded, not fixed.
+  - **Not run here:** the mode test needs POSIX and the real change of owner needs root: both run in CI only
+    (Linux). macOS runs neither.
+  - **Mutations:** 15, 14 caught; the survivor removed a flush that did nothing, which is gone.
+    **Counts now:** 2158 tests passed, 18 skipped, 0 failed (`Category!=Timing`, in five parts at once).

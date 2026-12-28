@@ -72,7 +72,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
         var output = new StringWriter();
         var error = new StringWriter();
         DoorClient.ElevationOverride.Value ??= false;
-        ControlOwner.Override.Value ??= _ => { };
+        ControlOwner.Override.Value ??= (_, _) => { };
         ServiceTestKit.DoorAt(host);
         var code = Program.Run(args, output, error, host);
         return (code, output.ToString(), error.ToString());
@@ -1184,7 +1184,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
         var (host, _, _, data) = WindowsLayout();
         new Terroir.Core.Control.ControlStore(data).Change("revoke", "example", "github", "user", "test");
         var owned = new List<string>();
-        ControlOwner.Override.Value = owned.Add;
+        ControlOwner.Override.Value = (path, _) => owned.Add(path);
 
         var (code, _, error) = Cli(host, command);
 
@@ -1198,7 +1198,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
     {
         var (host, _, _, data) = WindowsLayout();
         new Terroir.Core.Control.ControlStore(data).Change("kill", null, null, "user", "test");
-        ControlOwner.Override.Value = _ => throw new UnauthorizedAccessException("refused");
+        ControlOwner.Override.Value = (_, _) => throw new UnauthorizedAccessException("refused");
 
         var (code, output, error) = Cli(host, "resume");
 
@@ -1210,16 +1210,71 @@ public sealed class ServiceClientTests : IAsyncLifetime
 
     // Only the layout's own data root: a hand-run service's files stay the user's, who is not elevated.
     [Fact]
-    public void Only_the_data_root_of_a_windows_install_gets_an_owner()
+    public void Only_the_data_root_of_an_install_gets_an_owner()
     {
-        ControlOwner.Override.Value = _ => { };
+        ControlOwner.Override.Value = (_, _) => { };
         var (windows, _, _, data) = WindowsLayout();
-        var linux = new FakeHost(HostOs.Linux, "/home/someone");
 
         Assert.NotNull(ControlOwner.For(windows, data));
         Assert.Null(ControlOwner.For(windows, Path.Combine(_dir.Path, "user-data")));
         Assert.Null(ControlOwner.For(new FakeHost(HostOs.Windows, @"C:\Users\someone"), data));
-        Assert.Null(ControlOwner.For(linux, InstallLayout.ServicePaths(linux)!.Value.DataRoot));
+        foreach (var posix in new[] { new FakeHost(HostOs.Linux, "/home/someone"), new FakeHost(HostOs.MacOS, "/Users/someone") })
+        {
+            Assert.NotNull(ControlOwner.For(posix, InstallLayout.ServicePaths(posix)!.Value.DataRoot));
+            Assert.Null(ControlOwner.For(posix, "/home/someone/data"));
+        }
+    }
+
+    // The data root belongs to the service account, which could put a link where a file is expected:
+    // root gives away only the file it has just created, on its descriptor, never what a path leads to.
+    [Fact]
+    public void On_linux_and_macos_a_file_that_was_there_is_never_given_away()
+    {
+        var asked = 0;
+
+        ControlOwner.GiveToService(null, () => { asked++; return 998; });
+
+        Assert.Equal(0, asked);
+    }
+
+    [Fact]
+    public void Without_a_known_service_account_the_lift_stops_and_changes_nothing()
+    {
+        var data = Path.Combine(_dir.Path, "no-account");
+        new Terroir.Core.Control.ControlStore(data).Change("kill", null, null, "user", "test");
+        var before = File.ReadAllText(Path.Combine(data, "control.json"));
+
+        var stopped = Assert.Throws<Terroir.Core.Control.ControlStateException>(() =>
+            new Terroir.Core.Control.ControlStore(data, own: (_, handle) => ControlOwner.GiveToService(handle, () => null)).Change("resume", null, null, "user", ""));
+
+        Assert.Contains("the service account is unknown", stopped.Message);
+        Assert.Equal(before, File.ReadAllText(Path.Combine(data, "control.json")));
+    }
+
+    // Whatever root's umask is, the service must read control.json and write the lock and the log. The
+    // test is not root: it can only hand a file to its own account, which stands for the service's.
+    [PosixFact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void A_lift_hands_the_files_it_creates_to_the_service_account_readable_by_it()
+    {
+        var data = Path.Combine(_dir.Path, "handed");
+        var self = SystemDoctorProbes.AccountUid(Environment.UserName)!.Value;
+        var given = new List<uint>();
+        DoorClient.FchownOverride.Value = (_, uid) => { given.Add(uid); return 0; };
+        try
+        {
+            new Terroir.Core.Control.ControlStore(data, own: (_, handle) => ControlOwner.GiveToService(handle, () => self)).Change("resume", null, null, "user", "");
+        }
+        finally
+        {
+            DoorClient.FchownOverride.Value = null;
+        }
+
+        Assert.Equal([self, self, self], given);
+        foreach (var name in new[] { "control.json", "control.lock", "control-log.jsonl" })
+        {
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(data, name)));
+        }
     }
 
     // The access the data root hands down (the service's Modify) must survive the change of owner.
@@ -1240,18 +1295,45 @@ public sealed class ServiceClientTests : IAsyncLifetime
         Assert.Equal(me.User, new FileInfo(file).GetAccessControl().GetOwner(typeof(System.Security.Principal.SecurityIdentifier)));
     }
 
-    // The lift holds control.lock open, closed to every other open, while it sets the lock's owner: Windows allows it.
+    // The lift holds each file it creates open while it sets the file's owner: Windows allows it.
     [WindowsFact]
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    public void A_lift_can_set_the_owner_of_the_lock_it_holds()
+    public void A_lift_can_set_the_owner_of_a_file_it_holds_open()
     {
         var data = Path.Combine(_dir.Path, "lifted-for-me");
         using var me = System.Security.Principal.WindowsIdentity.GetCurrent();
 
-        var state = new Terroir.Core.Control.ControlStore(data, own: path => ControlOwner.SetOwner(path, me.User!)).Change("resume", null, null, "user", "");
+        var state = new Terroir.Core.Control.ControlStore(data, own: (path, _) => ControlOwner.SetOwner(path, me.User!)).Change("resume", null, null, "user", "");
 
         Assert.Null(state.KillAll);
         Assert.True(File.Exists(Path.Combine(data, "control.json")));
+    }
+
+    // The data root of an install is closed to the user, its lock usually there. The caller turns this
+    // exception, and no other, into "run this command elevated".
+    [WindowsFact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void A_lift_without_rights_is_told_apart_when_the_lock_is_there()
+    {
+        var folder = new DirectoryInfo(Path.Combine(_dir.Path, "closed"));
+        new Terroir.Core.Control.ControlStore(folder.FullName).Change("kill", null, null, "user", "test");
+        var closed = new System.Security.AccessControl.DirectorySecurity();
+        closed.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        folder.SetAccessControl(closed);
+        try
+        {
+            Assert.Throws<UnauthorizedAccessException>(() =>
+                new Terroir.Core.Control.ControlStore(folder.FullName, own: (_, _) => throw new UnauthorizedAccessException("refused")).Change("resume", null, null, "user", ""));
+        }
+        finally
+        {
+            // The owner may always change the access: the folder is given back so that it can be deleted.
+            var open = new System.Security.AccessControl.DirectorySecurity();
+            open.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
+            folder.SetAccessControl(open);
+        }
+
+        Assert.NotNull(new Terroir.Core.Control.ControlStore(folder.FullName).Read().KillAll);
     }
 
     // The whole lift, elevated (CI): Administrators own all three files, whose access is still inherited.

@@ -47,6 +47,15 @@ a version as its release notes, so each release needs its section here before it
   upgrade it, then run `terroir resume --project <id>` once, elevated, for a registered Project that is not
   killed: it lifts nothing and corrects the owners. For data kept after an uninstall, run
   `icacls <file> /setowner *S-1-5-32-544`, elevated, on each file the install names.
+- **On Linux and macOS, a lift under a strict umask no longer leaves the kill switch on.** On a service
+  install, `sudo terroir resume` and `restore` left `control.json` to root. With a umask of 077 (`sudo`
+  adds yours to its own) the service could not read it, which acts as the switch on. The files a lift creates
+  now go to the service account, whatever the umask; if that cannot be done, the lift stops, names the file and
+  changes nothing. To repair an install where it happened, upgrade it, then run
+  `sudo terroir resume --project <id>` once, for a registered Project that is not killed: it lifts nothing and
+  hands `control.json` to the service.
+  A `control.lock` or `control-log.jsonl` an older lift left to root stays so: `docs/known-gaps.md`, "Control
+  files left to root".
 
 ### Changed
 
