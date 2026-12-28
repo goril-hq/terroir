@@ -194,6 +194,20 @@ name and a trailing dot are followed to the real place (2026-12-27).
 | `git -C <link>/.. add x` on Linux and macOS: `..` is removed as text before links are followed, so the call is read at the folder that holds the link, not at the parent of its target (read in the code, not run) | Bash | the git call, in the enforced Project | 2026-12-27 (P1 Task 9 review) | the global mode in enforce and no Project in shadow |
 | an enforced root spelled in another case on macOS: paths are compared with their case there, while the default disk ignores it (read in the code, not run) | any | the call, in the enforced Project | 2026-12-27 (P1 Task 9 review) | the global mode in enforce and no Project in shadow |
 
+## 13. A Project's own kill or revocation when the Project cannot be told
+
+`terroir kill --project` and `terroir revoke` act on the calls of one Project, so the kill switch rule needs
+the call's Project. When it cannot be told, only the global switch is looked at. In enforce, a change is
+then refused for another reason (`core.project-scope`, `core.project-access`, or HTTP 500). In shadow
+those refusals are only recorded, so the call goes through. A call through an integration counts as a
+change here, a read included. The global `terroir kill` always acts. All rows were read in the code, not run.
+
+| Probe | Shell | What runs | Found | Closed by |
+|---|---|---|---|---|
+| a change in a killed Project whose `project.json` can no longer be parsed or found, or whose root the service can no longer read, in shadow | any | the change, and any use of a revoked integration | 2026-12-28 (P1 Task 11 review) | the Project in enforce, or the global `terroir kill` |
+| a change whose targets lie in two Projects, one of them killed (an edit of its file from the other Project), both in shadow | any | the change, and any use of an integration that either one revoked | 2026-12-28 (P1 Task 11 review) | one of the two in enforce, or the global `terroir kill` |
+| `git -C "$D" push` with the directory built at run time, reaching a killed Project from outside it, in shadow | any | the push, and any use of an integration revoked there | 2026-12-28 (P1 Task 11 review) | the mode of the working directory in enforce, or the global `terroir kill` |
+
 ## Not gaps: follow-ups
 
 - `$n='V'; Set-Item "env:$n" x; kubectl -n $env:V get pods` (PowerShell): an environment variable is
