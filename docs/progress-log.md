@@ -1737,4 +1737,8 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     a script with no right to read passed inside `bash -c`. All four have a test. The limit went from 16 to 256 MB.
   - **Mutations:** 14 on the changed lines that run on Windows; 12 caught, and two tests added for the other two (a held
     script, a data file over the limit). The lines for Linux and macOS were not mutated.
-@@COUNTS3@@
+  - **Release gate:** replay of 83,115 calls (316 sessions, packs `azure-devops,tfvc`, enforce): v0.4.0 and the new
+    code both allow 76209, deny 2878, ask 4028. No new refusal, no new question (12.75 per session, as v0.4.0), p99
+    33 ms. Gate: pass.
+  - **Counts now:** 2254 tests passed, 30 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
+    alone (Windows).
