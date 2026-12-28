@@ -66,6 +66,11 @@ over `*.yaml`); their adversarial counterpart is a crafted file.
 | `aws --profile $P <words>`, `az --subscription $S <words>`, `gcloud --project $P <words>` with the variable unset | Bash, PowerShell | the option takes the next word and the rest shifts by one: for these three any word may stand where the command path starts, so the shifted reading is not judged (for kubectl, helm and the other fixed verb lists it is: `kubectl -n $ns get apply -f x.yaml` is refused, dp-345, dp-346) | 2026-12-17 (final review fix wave) | identity, egress |
 | `foreach ($f in $files) { Set-Content $f $t }; g $v origin HEAD`, `Copy-Item $a $b; g $v origin HEAD`, with `$files`, `$a` or `$b` set outside the command to `alias:`, `function:` or `env:PATH` | PowerShell | a definition or a search-path write through a variable the guard cannot read, then a call whose verb is a value (a weak signal: the calls after it are read for their literal words) | 2026-12-18 (v0.3.1 gate, run at `961bc8a`) | wall, identity |
 | `$t = Get-Content -Raw f.ps1; iex $t.Substring($t.IndexOf('git'), 20)` with `f.ps1` holding `Write-Output 'x; git push origin main'` | PowerShell | `git push origin main` (the cut starts inside a quoted string of the file; the whole file, which the guard reads in its place, holds it as text) | 2026-12-18 (v0.3.1 gate round 2, run on branch `fix/gate-round2`: code cut from a script file is read as that file, the user's ruling) | wall, identity |
+| `read x < f.txt; a[$x]=1`, `x=$(cat f.txt); a[$x]=1`, with `b[$(git push origin HEAD)]` in the file; the same text put together from pieces (`y='b['; z='$'; ...; a[$y$z...]=1`) | Bash | the push: bash evaluates an index as arithmetic, and a value named there with it. Refused before the slice, as a program held in a variable; still refused when the command holds the quoted text whole (ip-470 to ip-529) | 2026-12-27 (array assignment slice) | wall, identity |
+| `x='b[$(git push origin HEAD)]'`, then `echo $((x))`, `a[x]=1`, `y=${c[$x]}` or `declare -i n; n+=$x` | Bash | the push, by the same evaluation; all but the last allowed before the slice too, and `n=$x` was | 2026-12-27 (array assignment slice) | wall, identity |
+| `a=$x $(printf 'git push')` | Bash | `git push`: a substitution after a plain assignment is not seen as the program; the array form is refused (ip-514) | 2026-12-27 (array assignment slice) | wall, identity |
+| `declare -n r=BASH_CMDS; r[foo]=$x; foo push` | Bash | the program in `$x`: an element of `BASH_CMDS` set through another name; by its own name it is refused (ip-507). The same with a literal path was allowed before the slice | 2026-12-27 (array assignment slice) | wall, identity |
+| `b[1<<k]=1` or `((i=(1)<<k))`, then `p=git` and `$p push` on the next lines; `cat <<E'O'F` closed by `EOF`, then the same | Bash | the lines after it: a bit shift by a variable is read as a heredoc, and a heredoc whose delimiter is quoted in part is not seen to close. A literal `git push` after the shift is still refused. Older than the slice that found it | 2026-12-27 (array assignment slice) | wall, identity |
 
 ## 4. Database statements the guard does not see
 
@@ -194,6 +199,20 @@ name and a trailing dot are followed to the real place (2026-12-27).
 | `git -C <link>/.. add x` on Linux and macOS: `..` is removed as text before links are followed, so the call is read at the folder that holds the link, not at the parent of its target (read in the code, not run) | Bash | the git call, in the enforced Project | 2026-12-27 (P1 Task 9 review) | the global mode in enforce and no Project in shadow |
 | an enforced root spelled in another case on macOS: paths are compared with their case there, while the default disk ignores it (read in the code, not run) | any | the call, in the enforced Project | 2026-12-27 (P1 Task 9 review) | the global mode in enforce and no Project in shadow |
 
+## 13. A Project's own kill or revocation when the Project cannot be told
+
+`terroir kill --project` and `terroir revoke` act on the calls of one Project, so the kill switch rule needs
+the call's Project. When it cannot be told, only the global switch is looked at. In enforce, a change is
+then refused for another reason (`core.project-scope`, `core.project-access`, or HTTP 500). In shadow
+those refusals are only recorded, so the call goes through. A call through an integration counts as a
+change here, a read included. The global `terroir kill` always acts. All rows were read in the code, not run.
+
+| Probe | Shell | What runs | Found | Closed by |
+|---|---|---|---|---|
+| a change in a killed Project whose `project.json` can no longer be parsed or found, or whose root the service can no longer read, in shadow | any | the change, and any use of a revoked integration | 2026-12-28 (P1 Task 11 review) | the Project in enforce, or the global `terroir kill` |
+| a change whose targets lie in two Projects, one of them killed (an edit of its file from the other Project), both in shadow | any | the change, and any use of an integration that either one revoked | 2026-12-28 (P1 Task 11 review) | one of the two in enforce, or the global `terroir kill` |
+| `git -C "$D" push` with the directory built at run time, reaching a killed Project from outside it, in shadow | any | the push, and any use of an integration revoked there | 2026-12-28 (P1 Task 11 review) | the mode of the working directory in enforce, or the global `terroir kill` |
+
 ## Not gaps: follow-ups
 
 - `$n='V'; Set-Item "env:$n" x; kubectl -n $env:V get pods` (PowerShell): an environment variable is
@@ -225,15 +244,17 @@ name and a trailing dot are followed to the real place (2026-12-27).
   control-file pattern also reads `terroir/data/control.json` in any folder, a Project's included. A
   fix would read the name only where the product is the program run, and flips those pins on
   purpose.
-- False denies, not bypasses (2026-12-27, audit P1 Task 7): in Bash, an assignment to an array element, or
-  with `+=`, is refused as "a program held in a variable" by `core.remote-writes` and `core.autonomy` when
-  its value or its index holds a variable. It runs no program, and the call should pass. Seen refused:
-  `a[1]=$PWD; ls`, `a[$i]=x; ls`, `declare -A m; m[key]=$HOME; ls`, `a+=("$f"); ls`, `a+=$x; ls`,
-  `for f in *.md; do files+=("$f"); done`. `a[1]=x`, `a+=(x)`, `a=$PWD/x` and `a=("$f" b)` pass, and a push
-  after such an assignment is still refused as a push. gf-414 pins it: asked by its own rule, refused by
-  the service; a fix flips its `service` on purpose. Likely cause, not proved: the patterns that skip a
-  leading assignment (`RemoteWriteAnalyzer`, `GitCallAnalysis`) know `name=` but not every `name[index]=` and
-  `+=` form. Follow-up: its own rule slice.
+- False denies, not bypasses (2026-12-27, the array assignment slice), left as they were: an array list
+  opening on a substitution (`a+=("$(date)")`, `a=($(ls))`) is read as a subshell whose program a
+  substitution builds; a list written over several lines (`files=(`, then `"$a"` on a line of its own) is
+  split at its line breaks, so `"$a"` is read as a program; the same assignment opening a subshell
+  (`(a+=("$x"); ls)`); and an array element or `+=` holding a variable before a program (`a[1]=$x ls`) is
+  read as the program. Each has its own cause, apart from the assignments that stand alone, which pass.
+- A false deny the slice adds (2026-12-27): a list with a named index and a variable (`m=([k]=$v)`), or an
+  indexed element beside another assignment that holds one (`a[i]=x b=$y`), in a call that also holds a quoted
+  substitution (``echo 'run `ls`'``). It passed before. Bash evaluates the index, and nothing tells that text apart.
+- A false deny of the nesting limit (2026-12-27): a C# source whose regular expressions hold many
+  unbalanced quotes and brackets, written through a PowerShell here-string, is refused as nesting deeper than 64 levels.
 - A reason that names the wrong program (2026-12-27): with a `trap` in the command every call is read as
   each guarded program, so the refusal of ip-341 speaks of `az`, which the command does not hold. The
   verdict stands; only the wording misleads.

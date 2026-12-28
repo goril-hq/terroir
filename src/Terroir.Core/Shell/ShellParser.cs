@@ -94,6 +94,9 @@ internal static class ShellPatterns
     public const string QuotedTextToFile =
         @"^\s*(?<cmd>printf|echo)(?:\s+(?:-[A-Za-z-]*|'[^']*'|""[^""$`\\]*""))+\s*>>?\s*(?<path>[^\s'""$`|;&<>()]+)\s*$";
     public const string VarAssignWord = "^[A-Za-z_][A-Za-z0-9_]*=";
+
+    /// <summary>What may stand between a bash variable's name and the = that sets it: an element's index, a +.</summary>
+    public const string BashSetTail = @"(?>\[(?:[^\[\]\n""']|""[^""\n]*""|'[^'\n]*'|\[[^\[\]\n]*\])*\])?\+?=";
     public const string QuotedOrWord = @"'[^']*'|""(?:[^""\\]|\\.)*""|\S+";
 
     /// <summary>Test-DynTargetPosition: the text so far ends where a file name to write is expected.</summary>

@@ -76,12 +76,13 @@ internal static class GitRunConfig
     private const string NameOnly = "(?i)^" + Names + "$";
     private const string Value = @"(?<value>'[^']*'|""[^""]*""|[^\s;&|)'""]*)";
 
-    // Each way a command sets one: NAME=v (a prefix, export, declare, env, cmd's set), $env:NAME = v,
+    // Each way a command sets one: NAME=v (a prefix, export, declare, env, cmd's set; in bash NAME+=v
+    // and NAME[0]=v set it too), $env:NAME = v,
     // SetEnvironmentVariable('NAME', v), setx NAME v, Set-Item env:NAME (its value unread), and a
     // process start's Environment['NAME'] = v.
     private static readonly string[] Assignments =
     [
-        @"(?i)(?<![\w$:.{-])" + Names + "=" + Value,
+        @"(?i)(?<![\w$:.{-])" + Names + ShellPatterns.BashSetTail + Value,
         @"(?i)\$\{?env:" + Names + @"\}?\s*=(?!=)\s*" + Value,
         @"(?i)SetEnvironmentVariable\s*\(\s*[""']" + Names + @"[""']\s*,\s*" + Value,
         @"(?i)(?<![\w-])setx(?:\.exe)?\s+(?:/[A-Za-z]\s+)?[""']?" + Names + @"[""']?\s+" + Value,
