@@ -4,8 +4,8 @@
 #     and SBOM attached in the registry, pushed once its binaries passed their checks;
 #   - a GitHub release with the native binaries of the service install (ADR 0012) and their
 #     SHA-256 sums. The release waits for the Linux and Windows binaries only: the macOS ones
-#     (their install is untested) are attached afterwards, when GitHub's macOS runners have built both, and a
-#     release stays without them when those runners never start (decision log, 2026-12-10).
+#     (their install is untested) are attached afterwards, each one that GitHub's macOS runners built, and a
+#     release stays without one whose runner never started (decision log, 2026-12-10 and 2026-12-28).
 # Manual dispatch is a dry run. Native builds are opt-in for dry runs.
 # A tag waits for a green `ci` on the tagged commit (job `gate`).
 name: release
@@ -35,7 +35,7 @@ jobs:
   # on manual dispatch: a dry run publishes nothing. image, native and native-macos need it with
   # !cancelled() (not always(): a cancelled tag run must publish nothing), so that a skipped gate does
   # not skip them, and then test the results themselves;
-  # release and release-macos keep the plain needs, so a failed gate stops them.
+  # release keeps the plain needs, so a failed gate stops it, and release-macos asks for its success.
   gate:
     if: github.event_name == 'push'
     timeout-minutes: 100
@@ -268,7 +268,7 @@ jobs:
           # The notes: this version's section of CHANGELOG.md, then where the artifacts are.
           awk -v v="## [${VERSION}]" 'index($0, v) == 1 { on = 1; next } /^## \[/ { on = 0 } on' CHANGELOG.md > notes.md
           cd dist
-          # macOS binaries that finished first are left to release-macos, which attaches both.
+          # macOS binaries that finished first are left to release-macos, which attaches them.
           rm -f terroir-*-osx-*
           sha256sum terroir-* > SHA256SUMS
           cat >> ../notes.md <<EOF
@@ -276,30 +276,34 @@ jobs:
           ### Artifacts
 
           - Image: \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/terroir@${DIGEST}\` (linux/amd64, linux/arm64), tags \`${VERSION}\`.
-          - Native binaries for the service install (ADR 0012, \`docs/installation.md\`); check them against \`SHA256SUMS\`. The macOS ones (their install is untested) are attached once GitHub's macOS runners have built them, and are missing if those runners never started.
+          - Native binaries for the service install (ADR 0012, \`docs/installation.md\`); check them against \`SHA256SUMS\`. The macOS ones (their install is untested) are attached afterwards, each once a macOS runner of GitHub has built it; one is missing if no runner took its build.
           - \`-experimental\` in a name (\`win-arm64\`, \`osx-x64\`): built, never run by any check of this project.
           EOF
           mv ../notes.md .
           gh release create "v${VERSION}" --repo "$GITHUB_REPOSITORY" --title "v${VERSION}" \
             --notes-file notes.md --generate-notes --verify-tag terroir-* SHA256SUMS
 
+  # Attaches what was built: a build that GitHub cancels for want of a runner must not hold back the
+  # other. Re-running the failed jobs of the run later adds the missing one. !cancelled() decides
+  # nothing about publishing: the release must have succeeded, and a dry run has none.
   release-macos:
     needs: [version, release, native-macos]
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.release.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: bin-osx-*
           path: dist
           merge-multiple: true
-      - name: Attach the macOS binaries and their sums to the release
+      - name: Attach the macOS binaries that were built, with their sums
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          cd dist
-          gh release download "v${VERSION}" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS
-          sha256sum terroir-* >> SHA256SUMS
-          gh release upload "v${VERSION}" --repo "$GITHUB_REPOSITORY" --clobber terroir-* SHA256SUMS
+        run: bash .github/scripts/attach-macos.sh "$VERSION" dist

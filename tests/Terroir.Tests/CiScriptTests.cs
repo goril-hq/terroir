@@ -464,6 +464,107 @@ public class CiScriptTests
         Assert.Equal(positions.Order(), positions);
     }
 
+    private const string AttachMacos = ".github/scripts/attach-macos.sh";
+
+    private static (int Exit, string Output, string Sums) RunAttachMacos(TempDir dir, string? sums, params string[] built)
+    {
+        var release = Directory.CreateDirectory(Path.Combine(dir.Path, "release")).FullName;
+        var dist = Directory.CreateDirectory(Path.Combine(dir.Path, "dist")).FullName;
+        if (sums is not null)
+        {
+            File.WriteAllText(Path.Combine(release, "SHA256SUMS"), sums);
+        }
+
+        foreach (var name in built)
+        {
+            File.WriteAllText(Path.Combine(dist, name), "new " + name);
+        }
+
+        var env = new Dictionary<string, string> { ["RELEASE_DIR"] = release.Replace('\\', '/') };
+        var (exit, output) = CiScripts.Run(AttachMacos, env, "1.2.3", dist);
+        var file = Path.Combine(release, "SHA256SUMS");
+        return (exit, output, File.Exists(file) ? File.ReadAllText(file) : "");
+    }
+
+    private static string SumLine(string name) =>
+        Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("new " + name))) + "  " + name + "\n";
+
+    private const string Published = "aa  terroir-1.2.3-linux-x64\nbb  terroir-1.2.3-win-x64.exe\n";
+    private const string OsxArm = "terroir-1.2.3-osx-arm64";
+    private const string OsxIntel = "terroir-1.2.3-osx-x64-experimental";
+
+    [ScriptFact]
+    public void One_macos_binary_is_attached_without_the_other()
+    {
+        using var dir = new TempDir();
+
+        var (exit, output, sums) = RunAttachMacos(dir, Published, OsxArm);
+
+        Assert.True(exit == 0, output);
+        Assert.Equal(Published + SumLine(OsxArm), sums);
+        Assert.True(File.Exists(Path.Combine(dir.Path, "release", OsxArm)));
+        Assert.False(File.Exists(Path.Combine(dir.Path, "release", OsxIntel)));
+    }
+
+    // Re-running the failed jobs attaches again what the first run did.
+    [ScriptFact]
+    public void A_second_run_adds_the_missing_macos_binary_and_repeats_no_sum()
+    {
+        using var dir = new TempDir();
+
+        var (exit, output, sums) = RunAttachMacos(dir, Published + "cc  " + OsxArm + "\n", OsxArm, OsxIntel);
+
+        Assert.True(exit == 0, output);
+        Assert.Equal(Published + SumLine(OsxArm) + SumLine(OsxIntel), sums);
+    }
+
+    // The first build's artifact expires after a week: its published line stays.
+    [ScriptFact]
+    public void A_macos_binary_attached_before_keeps_its_sum()
+    {
+        using var dir = new TempDir();
+
+        var (exit, output, sums) = RunAttachMacos(dir, Published + SumLine(OsxArm), OsxIntel);
+
+        Assert.True(exit == 0, output);
+        Assert.Equal(Published + SumLine(OsxArm) + SumLine(OsxIntel), sums);
+    }
+
+    [ScriptFact]
+    public void No_macos_binary_leaves_the_release_as_it_is()
+    {
+        using var dir = new TempDir();
+
+        var (exit, output, sums) = RunAttachMacos(dir, Published);
+
+        Assert.True(exit == 0, output);
+        Assert.Contains("no macOS binary was built", output);
+        Assert.Equal(Published, sums);
+    }
+
+    [ScriptFact]
+    public void Nothing_is_attached_when_the_published_sums_cannot_be_read()
+    {
+        using var dir = new TempDir();
+
+        var (exit, _, _) = RunAttachMacos(dir, null, OsxArm);
+
+        Assert.Equal(1, exit);
+        Assert.False(File.Exists(Path.Combine(dir.Path, "release", OsxArm)));
+    }
+
+    // The attach job runs although a macOS build was cancelled, and never without a published release.
+    [Fact]
+    public void The_macos_binaries_wait_for_the_release_and_not_for_each_other()
+    {
+        var text = File.ReadAllText(Path.Combine(CiScripts.RepoRoot(), ".github", "workflows", "release.yml")).ReplaceLineEndings("\n");
+        var job = text[text.IndexOf("\n  release-macos:\n", StringComparison.Ordinal)..];
+
+        Assert.Contains("    if: ${{ !cancelled() && needs.version.result == 'success' && needs.release.result == 'success' }}\n", job);
+        Assert.DoesNotContain("needs.native-macos.result", job);
+        Assert.Contains("run: bash " + AttachMacos + " ", job);
+    }
+
     // The one scheduled workflow (macOS, weekly): apart from ci, so that a runner that never comes
     // cannot hold the run a release waits for. Its end-to-end steps are those of ci's test job.
     [Fact]

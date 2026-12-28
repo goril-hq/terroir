@@ -4,6 +4,13 @@ What changes for me in each version, newest first. The release workflow publishe
 a version as its release notes, so each release needs its section here before it is tagged
 (`docs/development.md`, Releases).
 
+## [Unreleased]
+
+### Fixed
+
+- **A release gets each macOS binary that was built.** GitHub may find a Mac for one build and not for the other;
+  both were then left out, as in v0.5.0.
+
 ## [0.5.0] - 2026-12-28
 
 **Enforcement can now start with one Project, and the kill switch and its lift hold where they did not.** No name,
