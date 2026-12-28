@@ -1723,7 +1723,6 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   - **Found, not fixed:** the rules read other files the same way (known gaps).
   - **Counts now:** 2232 tests passed, 26 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
     alone (Windows).
-@@COUNTS2@@
 - **A file the rules cannot read is refused, and never waited for** (2026-12-28, branch `fix/rule-file-reads`; the
   gap recorded by the slice before). Rules changed: remote writes, kill switch, commit message, commit forbidden.
   - **Fault:** the rules read the files they check with a plain open. On Linux and macOS a pipe kept a thread of the
