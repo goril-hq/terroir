@@ -1481,6 +1481,24 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     **Counts now:** 4756 vectors (unchanged); 2081 tests passed, 14 skipped, 0 failed (`Category!=Timing`).
     The timing tests were not run for this task.
 
+- **The files of an elevated lift belong to Administrators on Windows** (2026-12-27, branch
+  `fix/control-owner`; found by the end-to-end run of audit P1, Task 8). No rule changed.
+  - **Fault:** `resume` and `restore` on a service install write `control.json` themselves, and create
+    `control.lock` and `control-log.jsonl` when they are missing. From the built-in Administrator account the
+    files stayed that account's, which the uninstall with `-RemoveData`, an install over kept data and the
+    migration refuse. The upgrade and the rollback do not look at the data root: the known gap was wrong there.
+  - **Built:** `ControlOwner` sets the owner, and only the owner, so the service keeps the access it inherits.
+    `ControlStore` applies it to all three files before it replaces the state: a failure stops the lift, names
+    the file and leaves the state as it was. `kill` and `revoke` never reach it. The scripts' check is unchanged.
+  - **Only the installed service's own data root on Windows** gets it. Linux and macOS stay as they were.
+  - **CI:** the end-to-end step no longer gives the file back by hand, so the uninstall after it is the proof.
+  - **Recorded, not fixed:** a lift under a strict umask on Linux and macOS.
+  - **After the review:** the four conditional tests are in the expected-skips lists, and the repair for data kept
+    after an uninstall is the `icacls` line (a lift does not reach it). 13 mutations of the changed lines, all caught.
+  - **Not run here:** the elevated test and the uninstall after a lift; both run in CI.
+    **Counts now:** 4756 vectors (unchanged); 2094 tests passed, 15 skipped, 0 failed (`Category!=Timing`; two Linux
+    script tests timed out in the loaded full run and passed when run again). 104 timing tests
+    passed.
 - **Audit P1, Task 9: shadow or enforce per registered Project** (2026-12-27, branch `feat/project-mode`;
   CTRL-06, D5). One switch moved every Project at once. No rule changed.
   - **Built:** `projectModes` in `service.json`, `ProjectModes` (the mode of a call), four flags of

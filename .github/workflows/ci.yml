@@ -49,7 +49,7 @@ jobs:
         run: dotnet test --configuration Release --filter "Category!=Timing" --logger "trx;LogFileName=results.trx"
       # The skipped tests of this job are pinned (tests/expected-skips/<rid>.txt): a new skip, or a
       # listed test that runs, fails the job. The lists were confirmed by run 49875463796 (2026-12-16).
-      # The five WindowsUnelevated tests skip
+      # The six WindowsUnelevated tests skip
       # here (the runner is an administrator) and run on the development PC (decision log 2026-12-16).
       - name: Skipped tests are the expected ones
         if: (success() || failure()) # the TRX exists after a failed Tests step too
@@ -199,9 +199,6 @@ jobs:
           set_mode enforce
           bash .github/scripts/e2e-verdicts.sh --installed enforce "$terroir"
           "$terroir" secret remove CI_TOKEN
-          # An elevated `resume` leaves control.json owned by the account that ran it. Here that is the built-in
-          # Administrator, which the uninstall below refuses (docs/known-gaps.md): Administrators owns it again.
-          MSYS_NO_PATHCONV=1 icacls "$(cygpath -w "$ProgramData")\\terroir\\data\\control.json" /setowner '*S-1-5-32-544'
           set_mode shadow
           for _ in $(seq 1 30); do
             health=$(curl -sS --max-time 5 --unix-socket "$sock" http://terroir/health 2>&1) && break

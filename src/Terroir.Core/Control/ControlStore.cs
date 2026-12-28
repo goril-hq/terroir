@@ -58,8 +58,13 @@ public sealed class ControlStateException(string message, Exception? inner = nul
 /// Loosening (resume, restore) needs the lock and stops, and says so, when the state changed
 /// between its read and its replace. The test seam <c>beforeReplace</c> runs between the two.
 /// </para>
+/// <para>
+/// <c>own</c> gives a file (its path) the owner a service install wants. Only loosening calls it, for
+/// each file it writes and before the state is replaced: when it fails, the lift stops and the state
+/// stands. A kill never calls it, so an owner can never stop one.
+/// </para>
 /// </summary>
-public sealed class ControlStore(string dataRoot, Func<string, string>? readState = null, Action? beforeReplace = null)
+public sealed class ControlStore(string dataRoot, Func<string, string>? readState = null, Action? beforeReplace = null, Action<string>? own = null)
 {
     private static readonly object Gate = new();
     private static readonly TimeSpan LockWait = TimeSpan.FromSeconds(5);
@@ -491,6 +496,7 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
         lock (Gate)
         {
             using var fileLock = TakeLock();
+            Own(LockPath, action);
             return Loosen(action, project, integration, entry);
         }
     }
@@ -548,8 +554,18 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
         current = ApplyMarkers(current, folded);
 
         var next = Apply(current, action, project, integration, entry);
+        if (own is not null)
+        {
+            // Created now, not by the append below, so that its owner is set, or refused, before the state is replaced.
+            using (new FileStream(LogPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+            {
+            }
+
+            Own(LogPath, action);
+        }
+
         beforeReplace?.Invoke();
-        if (!Replace(next, () => ReadRaw(StatePath) == text && Markers().SequenceEqual(markers), ReplaceWaitLift))
+        if (!Replace(next, () => ReadRaw(StatePath) == text && Markers().SequenceEqual(markers), ReplaceWaitLift, temp => Own(temp, action)))
         {
             throw new ControlStateException($"the control state changed while {action} was prepared, {action} stopped: look at terroir control and run it again.");
         }
@@ -686,19 +702,35 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
             s.Version + 1);
     }
 
+    // Gives a file of a lift its owner, or stops the lift. Not an UnauthorizedAccessException: the caller
+    // reads that one as "not elevated", and would hide which file and why.
+    private void Own(string path, string action)
+    {
+        try
+        {
+            own?.Invoke(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            var name = path.EndsWith(".tmp", StringComparison.Ordinal) ? Path.GetFileName(StatePath) : Path.GetFileName(path);
+            throw new ControlStateException($"the owner of {name} could not be set ({e.Message}), {action} stopped: the control state is unchanged.", e);
+        }
+    }
+
     // Writes a temp file and replaces the state with it. The state read for the change is checked
     // again right before each attempt (stillCurrent): a replace that waited out a reader must not
     // land a stale state over a kill; false when the state changed since it was read. The replace is
     // retried with a growing pause for up to wait: a reader holding the file makes it fail with a
     // sharing violation. When the temp file could be written the folder is writable, so a failure
     // that stays is the file being in use.
-    private bool Replace(ControlState next, Func<bool> stillCurrent, TimeSpan wait)
+    private bool Replace(ControlState next, Func<bool> stillCurrent, TimeSpan wait, Action<string>? prepare = null)
     {
         Directory.CreateDirectory(dataRoot);
         var temp = StatePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             File.WriteAllText(temp, Serialise(next), new UTF8Encoding(false));
+            prepare?.Invoke(temp);
             var end = DateTime.UtcNow + wait;
             var pause = 10;
             while (true)

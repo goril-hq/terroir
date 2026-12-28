@@ -39,6 +39,14 @@ a version as its release notes, so each release needs its section here before it
   `*.tmp` files are now left out, a data file that cannot be read fails the backup and is named, pipes,
   sockets and devices are refused by name, and a failed backup leaves no archive. **A link inside the
   data root now fails the backup**: it used to be followed, out of the data root too.
+- **On Windows, a lift no longer blocks the uninstall.** On a service install, `terroir resume` and
+  `terroir restore` left `control.json` to the account that ran them. From the built-in Administrator account,
+  `uninstall -RemoveData`, an `install` over the kept data and `migrate` then refused it ("is owned by"). The
+  files of a lift now belong to Administrators; if that cannot be set, the lift stops, names the file and
+  changes nothing. `kill` and `revoke` are not concerned. To repair a running install,
+  upgrade it, then run `terroir resume --project <id>` once, elevated, for a registered Project that is not
+  killed: it lifts nothing and corrects the owners. For data kept after an uninstall, run
+  `icacls <file> /setowner *S-1-5-32-544`, elevated, on each file the install names.
 
 ### Changed
 
