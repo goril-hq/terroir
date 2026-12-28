@@ -1598,6 +1598,10 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   - **After the review:** a log that was there was no longer passed on to get its owner on POSIX (three tests would
     have failed there), the pipe test could hang, and a pipe with a reader stopped the lift after the state was
     replaced. That a lift can be made to wait on what it reads is recorded, not fixed.
+  - **After the first CI run:** two Linux tests failed, one new and one older: the lift wrote its line over the start
+    of a log that was there. .NET takes a file opened with the no-wait flag for an asynchronous one and, on Unix,
+    ignores the stream's position when it writes. The file is now opened with the system's append flag. The step on
+    the installed service had passed: it did not look at the older lines, and now does.
     **Counts now:** 2160 tests passed, 20 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
     alone (Windows).
 - **A Project's own kill acts when the Project cannot be told** (2026-12-28, branch `fix/shadow-project-kill`; the

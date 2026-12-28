@@ -604,7 +604,6 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
         }
         else
         {
-            log.Seek(0, SeekOrigin.End);
             log.Write(new UTF8Encoding(false).GetBytes(line));
         }
 

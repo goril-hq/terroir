@@ -7,13 +7,13 @@ namespace Terroir.Core.Platform;
 /// <summary>
 /// Opens a file that is there for writing, and only that file: never what a link in its place leads
 /// to, which .NET cannot ask for. For root in a folder another account owns, on Linux and macOS.
-/// It never creates a file, and never waits on a pipe put there.
+/// It never creates a file, and never waits on a pipe put there. What is written goes at the end.
 /// </summary>
 [UnsupportedOSPlatform("windows")]
 internal static partial class NoFollow
 {
     /// <summary>
-    /// The file, at its start; null when <paramref name="exclusive"/> is asked and another holder has
+    /// The file; null when <paramref name="exclusive"/> is asked and another holder has
     /// it (the lock .NET takes for <see cref="FileShare.None"/>, so the two exclude each other).
     /// </summary>
     public static FileStream? Open(string path, bool exclusive)
@@ -22,9 +22,12 @@ internal static partial class NoFollow
         const int writeOnly = 0x1;
         var noFollow = mac ? 0x100 : RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? 0x8000 : 0x20000;
         var nonBlock = mac ? 0x4 : 0x800;
+        // The system's own append, not a seek: .NET takes a file opened not to wait for an asynchronous one,
+        // and on Unix writes to it where the system stands, whatever the stream's position.
+        var append = mac ? 0x8 : 0x400;
         var closeOnExec = mac ? 0x1000000 : 0x80000;
 
-        var handle = new SafeFileHandle(open(path, writeOnly | noFollow | nonBlock | closeOnExec), ownsHandle: true);
+        var handle = new SafeFileHandle(open(path, writeOnly | noFollow | nonBlock | append | closeOnExec), ownsHandle: true);
         if (handle.IsInvalid)
         {
             var errno = Marshal.GetLastPInvokeError();

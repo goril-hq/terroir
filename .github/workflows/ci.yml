@@ -502,6 +502,13 @@ jobs:
             done
           done
           test "$(cat /etc/terroir-ci-target)" = keep
+          # A lift adds its line at the end of a log that is there: the older lines stay as they were.
+          sudo cat /var/lib/terroir/control-log.jsonl > log-before.txt
+          test -s log-before.txt
+          sudo /opt/terroir/terroir resume --by ci
+          sudo cat /var/lib/terroir/control-log.jsonl > log-after.txt
+          head -c "$(wc -c < log-before.txt)" log-after.txt | cmp - log-before.txt
+          test "$(wc -l < log-after.txt)" -eq "$(($(wc -l < log-before.txt) + 1))"
           test ! -e /etc/terroir-ci-absent
           sudo rm /etc/terroir-ci-target
           # A lift under root's strictest usual umask, which creates all three files: they must be the
