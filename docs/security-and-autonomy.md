@@ -125,17 +125,28 @@ change something until it is fixed, and doctor names what is wrong.
 
 ## 3. Approvals and escalation channel (H07)
 
-ADR 0006: actions at APPROVAL get an ID; approval comes only through the user's own chat message
-(captured by `UserPromptSubmit`) or the tower's Approve button (token per session). Single use,
-matched to the recorded payload, recorded with approver, channel and time. Until action IDs exist (I2),
-a gated write that carries the legacy marker is put to the user in Claude Code's prompt, with the
-whole command; the marker alone never approves (decision log, 2026-11-28). Silence never approves; escalations
-stay blocked (H08). The default approver is the operator (H05, `operator.json`); a Client may add
-others (K04). First Project: the user alone.
+**Designed (I2)**: ADR 0006 as amended on 2026-12-09 (decision log; the wall design,
+`docs/superpowers/specs/2026-12-09-wall-design.md`). An action at APPROVAL is recorded by the service
+with an ID and its exact payload. The user approves it with their **presence** (a WebAuthn assertion,
+Windows Hello first) on the action's page, served by the service on its loopback port. The approval is
+bound to that payload, used once, and recorded with approver, channel and time. The service then makes
+the write itself, with a token only it holds. A chat message, a hook call or a click without presence
+releases no write, since any local caller can post to the hook route. Refusing needs no presence. An
+action not approved in 24 h expires. A push is never an action: the session runs it, and at APPROVAL it
+is asked in Claude Code's own prompt unless an approved delivery plan covers it.
 
-**Delivery plans** (§6.6, decision log 2026-11-29). Under a Client whose granularity (K02) is
-`plan`, one approval covers a recorded list of remote writes, each passed only if it matches its
-item exactly; a plan expires when the diff changes, when executed, or after 24 h. Under `per-write`
+**Built, until then**: a gated write is refused, and one that carries the legacy marker is put to the
+user in Claude Code's prompt, with the whole command; the marker alone never approves (decision log,
+2026-11-28), and a merge or a check-in at FORBIDDEN is refused with the marker too.
+
+Silence never approves; escalations stay blocked (H08). The answer to an escalation may come through
+chat (`UserPromptSubmit`, planned); it releases no write. The default approver will be the operator
+(H05, `operator.json`, planned with I2); a Client may add others (K04). First Project: the user alone.
+
+**Delivery plans, designed (I2)** (§6.6, decision log 2026-11-29). Under a Client whose granularity (K02) is
+`plan`, one approval covers a recorded list of remote writes: the service runs each item as recorded,
+and the dispatcher passes a push only if it matches its item exactly. A plan expires when the diff
+changes, when every item has run, or after 24 h. Under `per-write`
 (the first Project's Client until the user confirms otherwise), each write is approved on its own.
 Hard-to-undo writes at APPROVAL (board, pull request creation and completion, check-in) need the
 user's presence (SEC-16): once per plan under `plan`, once per write under `per-write`.
@@ -147,8 +158,8 @@ user's presence (SEC-16): once per plan under `plan`, once per write under `per-
 - **Finding, first Project**: the board token its read-only MCP servers use is the same token that
   can write (its rules record this since 2026-10-12, with writes held back by deny rules and a hook
   only). POL-02 asks for credentials scoped to the most permissive configured level. **Proposal**: a
-  read-only token for the MCP servers and every read, and the write token used only by the pack's
-  apply step after an approval. This is the user's change to make (a token is issued in the board's
+  read-only token for the MCP servers and every read, and the write token held by the service,
+  which makes the write after an approval by presence (designed, I2; section 3). This is the user's change to make (a token is issued in the board's
   settings); until then the deny rules and the dispatcher stay the control, recorded as a known
   limitation.
 - The leak detector (PostToolUse) reports any secret registered in the secret store found in a
@@ -167,15 +178,16 @@ user's presence (SEC-16): once per plan under `plan`, once per write under `per-
 
 ## 5. Kill switch and revocation (SEC-11, FR-029)
 
-`terroir kill` (global or per Project; per Client planned in I2; from the tower, or from a terminal:
-`terroir kill` on the host for the native service, `docker compose exec` for the container) sets the switch in
-`system.db`; the dispatcher denies every tool call of system-started runs immediately; `terroir` ends
-their processes within 60 s (each is to run in its own sandbox container started by the native
-service, ADR 0012 and the 2026-11-29 background direction in the decision log, so stopping those
-containers also stops them);
-the tower shows the state. `terroir revoke <integration>` disables one integration per Project (for example board reads),
-enforced by the dispatcher. Interactive sessions see the switch too: their gated actions are denied
-while it is on.
+`terroir kill` (global or per Project; per Client planned in I2), from a terminal on the host for the
+native service or through `docker compose exec` for the container, sets the switch in `control.json`
+under the data root. From the next tool call on, the dispatcher denies every call that is not a read,
+in interactive sessions too. `terroir revoke <integration>` disables one integration per Project (for
+example an MCP server), enforced by the dispatcher.
+
+Planned: with system-started runs, `terroir` also ends their processes within 60 s (each is to run in
+its own sandbox container started by the native service, ADR 0012 and the 2026-11-29 background
+direction in the decision log, so stopping those containers also stops them); the tower (I5) shows the
+state and can set the switch.
 
 As built (I1, 2026-11-28):
 
@@ -184,8 +196,8 @@ As built (I1, 2026-11-28):
   service install from any terminal, with `resume` and `restore` elevated since they loosen the
   guard; in the container with `docker compose exec terroir terroir ...`; `docs/usage.md`; the full
   state of every Project is read elevated, unelevated `control` shows the tier-1 view). State in
-  `control.json` under the data root (the `control`
-  table of `system.db` with I3), every change appended to `control-log.jsonl`; the service reads it on
+  `control.json` under the data root (it moves to `system.db` when the JSON files move to SQLite, in
+  the first release after I2's: decision log, 2026-12-16), every change appended to `control-log.jsonl`; the service reads it on
   each call, so a change applies to the next tool call, well inside the 60 s of SEC-11.
 - While the switch is on, a call passes only if it reads: the read tools (Read, Glob, Grep...), or a
   shell command the analysis proves strictly read-only (no file written, no copy, move or delete, no
@@ -212,7 +224,7 @@ As built (I1, 2026-11-28):
 | ID | How |
 |---|---|
 | SEC-01, SEC-02 | ingested content is data; only the dispatcher and approval records decide; approval text in content is ignored (AT-28) |
-| SEC-03 | per-Project tools and packs; read-only access for agents; write tokens only in approved apply steps |
+| SEC-03 | per-Project tools and packs; read-only access for agents; write tokens held only by the service (designed, I2; SEC-16) |
 | SEC-04 | names only; leak detector |
 | SEC-05 | code changes in worktrees; each system-started run in its own sandbox container, started by the native service, with only its job's mounts (ADR 0012; the 2026-11-29 background direction in the decision log; not built yet); no production credential on the PC for agents |
 | SEC-06 | R11 and R13 in the dispatcher |
@@ -224,7 +236,7 @@ As built (I1, 2026-11-28):
 | SEC-13 | verifier contracts (agent contracts) |
 | SEC-14 | insert-only `audit_event`, `approval`, `work_item_transition` |
 | SEC-15 | one `project.db` per Project, each belonging to one Client; no index, memory or credential spanning two Clients; `client.json` identical across a Client's Projects (`terroir doctor`) |
-| SEC-16 | the guard-wall design's presence-gated write key (parts 2 and 4), once per plan or per write |
+| SEC-16 | designed (I2): write tokens only the service holds, used after an approval by presence (section 3), once per plan or per write |
 | SEC-17 | the hook shim exits 2 when the service does not answer; an unreadable payload or command is refused (ADR 0005, 0011) |
 | SEC-18 | `core.self-protection` in the guard layer: changes to `.agentic/`, Claude Code settings and plugins, the service and git hooks are asked, and since guard hardening slice (b) every file that runs a program beside the guard (§7, "Every guard file is protected"); the data root (audit, control, claims) is never written by a session |
 
@@ -254,8 +266,9 @@ As built (I1, 2026-11-28):
   transcripts folder (UNC, device, `..` and links refused), and `/path-map` for a mapped path only.
   No answer of these routes holds a Project id, a path or a client name beyond the caller's own
   (`/path-map` echoes the path it was given, container only), so a session learns nothing about the
-  user's other Projects from them. The hook routes are not yet held to that: the deny reason of
-  `core.project-access` names a registered root, a fix planned with the hook-route slice. Tier 3,
+  user's other Projects from them. A hook answer reaches the session and its
+  transcript, so the deny reason of `core.project-access` names no root either (decision log,
+  2026-12-10); `terroir doctor` names it to the user. Tier 3,
   elevated: `/audit`, the full `/control` and any other `/access` path, through the nonce door: an elevated `terroir door <operation>` writes a one-use
   file (valid 60 s) in `config/nonce/`, which sessions can neither list nor write, and the service
   checks its owner, that it is no link, its expiry, operation, arguments and body hash, and deletes
@@ -323,5 +336,5 @@ As built (I1, 2026-11-28):
 - **Parallel sessions**: one writer per checkout through claims; at most two writer sessions per PC.
 - **Hygiene of what leaves the PC**: no em dash, no Claude attribution, a work item reference in
   commits where the Project requires it.
-- **Backups**: the data root and the Projects' repositories without a remote, by `terroir backup` to a
-  host folder mounted for it, run on the user's word.
+- **Backups**: `terroir backup --to <folder>` archives the data root, and only that, run on the user's
+  word (elevated on a service install). Adding the Projects' repositories without a remote is planned.

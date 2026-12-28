@@ -9,12 +9,12 @@ the user approved the architecture at the end of P2 under spec 2.2; 0012 accepte
 | [0001](0001-agent-runtime-claude-code.md) | Agent runtime: Claude Code | accepted; amended by 0013 |
 | [0002](0002-packaging-plugins-local-marketplace.md) | Packaging: Claude Code plugins from a local marketplace, three layers | accepted |
 | [0003](0003-language-csharp-dotnet11-native.md) | Language: C# on .NET 11 for the whole core, one native binary per platform | accepted |
-| [0004](0004-datastore-sqlite-per-project.md) | Datastore: SQLite, one system database plus one per Project | accepted |
+| [0004](0004-datastore-sqlite-per-project.md) | Datastore: SQLite, one system database plus one per Project | accepted; amended by the decision log 2026-12-09 and 2026-12-16 (JSON files today, SQLite from I2's records on) |
 | [0005](0005-policy-enforcement-one-dispatcher-per-event.md) | Policy enforcement: one dispatcher, reached once per hook event | accepted; hook events as built: decision log 2026-12-16 |
-| [0006](0006-approvals-action-ids-user-channel.md) | Approvals: action IDs approved through a user-only channel | accepted |
+| [0006](0006-approvals-action-ids-user-channel.md) | Approvals: action IDs approved through a user-only channel | accepted; amended by the decision log 2026-11-29 (delivery plans) and 2026-12-09 (approval by presence, writes run by the service) |
 | [0007](0007-admission-gated-launch-points-local-accounting.md) | Admission: gated launch points, usage by local accounting | accepted |
 | [0008](0008-distribution-container-image-native-fallback.md) | Distribution: a pinned container image, native binary as fallback | accepted; "fallback" superseded by 0012 |
-| [0009](0009-control-tower-local-web-app.md) | Control tower: a live local web app | accepted |
+| [0009](0009-control-tower-local-web-app.md) | Control tower: a live local web app | accepted; amended by the decision log 2026-12-09 (no approval by a click without presence; its smallest page comes in I2) |
 | [0010](0010-knowledge-files-and-references-no-vector-store.md) | Knowledge: files plus a references index, no vector store | accepted |
 | [0011](0011-deployment-one-container-curl-hook-shim.md) | Deployment: one container, reached by a curl hook shim | accepted; "one container" superseded by 0012 |
 | [0012](0012-native-service-install-socket-transport.md) | Install: a native OS service under its own account, reached over a local socket; the container for development | accepted |
@@ -30,11 +30,19 @@ On 2026-11-29 ADR 0012 superseded parts of 0008 and 0011, which stay as they wer
 change is in `docs/decision-log.md`. On 2026-12-16 ADR 0013 amended the decision of 0001 (one agent
 runtime), which stays as it was written.
 
+Two decision-log rows of 2026-12-09 amend records that also stay as they were written:
+
+- **0006 and 0009**: the service executes a walled write after an approval by presence. A chat message or
+  a tower click without presence releases no write; an action not approved in 24 h expires, not with its
+  session. The smallest tower page comes in I2, the rest in I5.
+- **0004**: the audit, the control state and the claims have been JSON files since I1. SQLite starts with
+  I2's records; these files move to it in the first release after I2's (row of 2026-12-16).
+
 ## Reading them under spec 3.0
 
 The records cite sections of spec 2.2. Accepted records are not edited; changes to what they decide
-go to `docs/decision-log.md` (ADR 0006 is extended by delivery plans, 2026-11-29). Their references
-read as follows in spec 3.0 (`docs/spec-history/2026-11-29-v2.2-to-v3.0.md` maps every ID):
+go to `docs/decision-log.md` (ADR 0006 is extended by delivery plans, 2026-11-29, and amended with 0004
+and 0009 on 2026-12-09, above). Their references read as follows in spec 3.0 (`docs/spec-history/2026-11-29-v2.2-to-v3.0.md` maps every ID):
 
 | Cited (2.2) | In 3.0 | Cited by |
 |---|---|---|

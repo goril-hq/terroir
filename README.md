@@ -30,10 +30,10 @@ budget. Finding work by itself (telemetry, market watch, prioritisation) is an o
 | I0 Foundations | the `terroir` program, the container, test vectors from the old PowerShell guards | done |
 | I1 Policy enforcement | the hook dispatcher and its rules, shadow and enforce modes, audit, kill switch | built; in **shadow** on a real Project; a new one-week shadow comparison on the native service, then enforce |
 | [I1.5 Evidence and verification](docs/evidence-verification.md) | independently compare policy decisions, adapter behavior and actual effects in synthetic cases | planned after I1 exit |
-| I2 Approvals and delivery plans | approval of a specific action by its ID (`approve A-20261128-007`), or of a whole delivery plan where the client allows it, instead of a marker the AI could add itself | after I1.5 and wall prerequisites |
+| I2 Approvals and delivery plans | approval of one recorded action (`A-20261128-007`), or of a whole delivery plan where the client allows it, by my presence (Windows Hello) on a local page; the service then makes the write itself, with a token no session holds. It replaces a marker the AI could add itself | after I1.5 and wall prerequisites |
 | I3 Budgets | admission and ledgers: AI work the system starts runs only within the subscription's windows, with no overage | planned |
 | [I4 A card's flow](docs/card-coordination.md) | one recoverable path per card with bounded retries and expiring claims, from pick to delivery, with a verification gate and one delivery screen | planned |
-| I5 Control tower | a local web page: decisions to take, work in flight, the delivery screen, resources, Approve buttons | planned |
+| I5 Control tower | a local web page: decisions to take, work in flight, the delivery screen, resources; approvals stay by presence | planned |
 | I6 Knowledge | references index and memory consolidation, isolated per client | planned |
 | I7 Background mode | runs the system starts itself, several cards at once, paused when budget runs out | planned, per client, only after the subscription terms and the client allow it |
 | I8, I9 | Annex A, for Projects that enable it: investigation and selection of work; outcome measurement | planned |
@@ -64,8 +64,9 @@ flowchart LR
   JSON test vectors (counted in `docs/progress-log.md`), replayed in CI, and the rule set is replayed on the
   real calls of a working Project before each release.
 - **Projects.** A Project is a folder I work in, with its own `.agentic/project.json`: which packs
-  apply, and its own rules as configuration. The service finds the Project from the call's working
-  directory.
+  apply, and its own rules as configuration. The service finds the Project from what a
+  call targets: its working directory, a `git -C` directory, the file of an edit, a worktree's main
+  checkout.
 - **Shadow and enforce.** In shadow mode the service records what it would decide and answers
   nothing, so a new rule can be compared with reality first (`terroir compare` matches the audit with
   what the old hooks did). In enforce mode it refuses.
@@ -77,7 +78,10 @@ flowchart LR
   lift it.
 - **Approvals.** Until I2, a gated command that carries `CLAUDE_REMOTE_WRITE_OK=1`, added after my
   yes, is put to me in Claude Code's prompt with the whole command; the marker alone never passes.
-  I2 replaces it with action IDs that only my own chat message can approve.
+  From I2, a session proposes the write, I approve that exact action with my presence (Windows Hello)
+  on a page of the service, and the service runs it. A chat message, or a click without presence,
+  releases nothing. A push stays with the session, asked in that same prompt unless a delivery plan I
+  approved covers it.
 - **Privacy.** This repository holds generic code only: no client name, path or data. Each
   Project's configuration stays in that Project; runtime data stays in the data root on the host.
   The audit keeps hashes of commands, never their text.

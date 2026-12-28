@@ -265,10 +265,18 @@ change here, a read included. The global `terroir kill` always acts. All rows we
   running install, one lift with a fixed version corrects all three, a `resume` for a registered Project that
   is not killed included. For data kept after an uninstall, and for an `apdlc` install, elevated, on each
   file named: `icacls <file> /setowner *S-1-5-32-544`.
-- A lift under a strict umask, on Linux and macOS (2026-12-27, read in the code, not run): `resume` and
-  `restore` leave root's files, with the mode root's umask gives. With 077 the service could not read
-  `control.json`, which acts as the kill switch on; with 022 it reads it, but cannot append to a log or take
-  a lock that the lift created. Follow-up: hand them to the service account, as `DoorClient` does.
+- Control files left to root by an older version, on Linux and macOS (2026-12-28): up to v0.4.0 a `resume` or
+  `restore` left root the files it created. The next lift with a fixed version replaces `control.json`, but
+  not a `control.lock` or `control-log.jsonl` that is there: a lift gives away only what it has just created,
+  because the data root is the service account's, which could put a link there. Until then the service kills
+  without the lock and does not log its kills; nothing is weakened. Way out, after a look at the two files
+  (`sudo ls -l`: plain files, link count 1): `sudo chown -h terroir <file>` (`_terroir` on macOS).
+  Two lifts at the very same moment with no lock there can still leave the lock to root. Not run on macOS,
+  where no install is tested.
+- A lift writes through a link, on Linux and macOS (2026-12-28, read in the code, not run): root opens
+  `control.lock` and appends to `control-log.jsonl` by path, in a data root the service account owns. A
+  compromised service could put a link there, and the next lift would add its log line to the file it names, or
+  create an empty one. It never gives that file away. Follow-up: open both without following links.
 - The Project of a call (audit SEC-A04, review of 2026-12-19), one follow-up each:
   - `core.commit-forbidden` and `core.commit-message` read the directory of a commit from
     `CommitAnalysis.CommitDirectory` (one plain `-C`, by pattern), not from `GitCall.Directory`

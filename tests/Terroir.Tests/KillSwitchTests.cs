@@ -759,20 +759,20 @@ public sealed class KillSwitchTests : IDisposable
         Assert.NotNull(new ControlStore(_data.Path).Read().KillAll);
     }
 
-    // An elevated lift on a Windows service install writes files the service and the uninstall must
+    // An elevated lift on a service install writes files the service and the uninstall must
     // accept: each is given its owner while the old state still stands, the new state before it lands.
     [Fact]
     public void A_lift_gives_every_file_it_writes_its_owner_before_the_state_changes()
     {
         KilledWithNoLockNorLog();
         var owned = new List<string>();
-        var store = new ControlStore(_data.Path, own: path =>
+        var store = new ControlStore(_data.Path, own: (path, _) =>
         {
             Assert.True(File.Exists(path), $"{path} is given an owner before it exists");
             Assert.NotNull(ControlStore.FromJson(File.ReadAllText(_store.StatePath)).KillAll);
             if (path.EndsWith(".tmp", StringComparison.Ordinal))
             {
-                Assert.Null(ControlStore.FromJson(File.ReadAllText(path)).KillAll);
+                Assert.Null(ControlStore.FromJson(ReadWhileOpen(path)).KillAll);
             }
 
             owned.Add(Path.GetFileName(path));
@@ -798,7 +798,7 @@ public sealed class KillSwitchTests : IDisposable
         Exception[] failures = [new InvalidOperationException("refused"), new UnauthorizedAccessException("refused"), new IOException("refused")];
         foreach (var failure in failures)
         {
-            var lift = new ControlStore(_data.Path, own: path =>
+            var lift = new ControlStore(_data.Path, own: (path, _) =>
             {
                 if (Path.GetFileName(path).StartsWith(file, StringComparison.Ordinal))
                 {
@@ -813,6 +813,8 @@ public sealed class KillSwitchTests : IDisposable
             Assert.Equal(before, File.ReadAllText(_store.StatePath));
             Assert.Empty(Directory.GetFiles(_data.Path, "*.tmp"));
             Assert.True(!File.Exists(_store.LogPath) || new FileInfo(_store.LogPath).Length == 0, "a lift that did not happen is in the log");
+            // A file it created and could not give is not left: the next lift would take it for the service's.
+            Assert.False(File.Exists(Path.Combine(_data.Path, file)) && file != "control.json", $"{file} is left with the wrong owner");
         }
 
         // Nothing is left held: the next lift goes through.
@@ -826,7 +828,7 @@ public sealed class KillSwitchTests : IDisposable
     public void A_kill_or_a_revoke_never_depends_on_an_owner(string action, string? integration)
     {
         var asked = 0;
-        var store = new ControlStore(_data.Path, own: _ =>
+        var store = new ControlStore(_data.Path, own: (_, _) =>
         {
             asked++;
             throw new UnauthorizedAccessException("refused");
@@ -837,6 +839,36 @@ public sealed class KillSwitchTests : IDisposable
         Assert.Equal(0, asked);
         Assert.Null(note);
         Assert.Empty(Directory.GetFiles(_data.Path, "control.kill.*"));
+    }
+
+    // The handle is there only for a file the lift has just created: that one can be given away safely.
+    [Fact]
+    public void A_lift_says_which_files_it_created_and_which_were_there()
+    {
+        KilledWithNoLockNorLog();
+        var created = new Dictionary<string, bool>();
+        var store = new ControlStore(_data.Path, own: (path, handle) =>
+        {
+            Assert.True(handle is null || !handle.IsClosed);
+            var name = Path.GetFileName(path);
+            created[name.EndsWith(".tmp", StringComparison.Ordinal) ? "control.json" : name] = handle is not null;
+        });
+
+        store.Change("resume", null, null, "user", "");
+        Assert.Equal(new Dictionary<string, bool> { ["control.lock"] = true, ["control-log.jsonl"] = true, ["control.json"] = true }, created);
+
+        created.Clear();
+        store.Change("resume", null, null, "user", "");
+        Assert.Equal(new Dictionary<string, bool> { ["control.lock"] = false, ["control-log.jsonl"] = false, ["control.json"] = true }, created);
+        Assert.Equal(2, File.ReadAllLines(_store.LogPath).Length);
+    }
+
+    // The lift still has the file open for writing.
+    private static string ReadWhileOpen(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
     }
 
     // Killed, and neither the lock nor the log there: the lift creates both.
