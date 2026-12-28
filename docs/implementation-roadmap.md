@@ -6,6 +6,8 @@ Increments, in order, each with the acceptance tests it must pass before the nex
 requires. Version 2 reorders I2 to I9 around the delivery operator: I2 delivers by plans, I3 is the
 seat model, I4 is a card's flow, and I8 and I9 implement Annex A for the Projects that enable it.
 
+For a worked I1.5 case and the I4 recovery trace, follow the [verification walkthrough](verification-walkthrough.md). Its examples are design fixtures. The exit criteria below still apply.
+
 Durations are not given: the user plans; each increment is one or more work items on the first
 Project's own work, scoped when it starts.
 
