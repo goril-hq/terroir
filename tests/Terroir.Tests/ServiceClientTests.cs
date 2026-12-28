@@ -72,6 +72,7 @@ public sealed class ServiceClientTests : IAsyncLifetime
         var output = new StringWriter();
         var error = new StringWriter();
         DoorClient.ElevationOverride.Value ??= false;
+        ControlOwner.Override.Value ??= _ => { };
         ServiceTestKit.DoorAt(host);
         var code = Program.Run(args, output, error, host);
         return (code, output.ToString(), error.ToString());
@@ -1173,6 +1174,117 @@ public sealed class ServiceClientTests : IAsyncLifetime
         Assert.True(code == Program.Ok, $"exit {code}: {error}");
         Assert.Contains("note: TERROIR_DATA", output);
         Assert.False(Directory.Exists(leftover), "resume wrote the leftover TERROIR_DATA");
+    }
+
+    [Theory]
+    [InlineData("resume")]
+    [InlineData("restore", "github", "--project", "example")]
+    public void A_lift_on_a_windows_install_gives_its_files_to_administrators(params string[] command)
+    {
+        var (host, _, _, data) = WindowsLayout();
+        new Terroir.Core.Control.ControlStore(data).Change("revoke", "example", "github", "user", "test");
+        var owned = new List<string>();
+        ControlOwner.Override.Value = owned.Add;
+
+        var (code, _, error) = Cli(host, command);
+
+        Assert.True(code == Program.Ok, $"exit {code}: {error}");
+        Assert.Equal(3, owned.Count);
+        Assert.All(owned, path => Assert.StartsWith(data, path));
+    }
+
+    [Fact]
+    public void A_lift_whose_owner_cannot_be_set_fails_and_names_the_file()
+    {
+        var (host, _, _, data) = WindowsLayout();
+        new Terroir.Core.Control.ControlStore(data).Change("kill", null, null, "user", "test");
+        ControlOwner.Override.Value = _ => throw new UnauthorizedAccessException("refused");
+
+        var (code, output, error) = Cli(host, "resume");
+
+        Assert.Equal(Program.Found, code);
+        Assert.Contains("the owner of control.lock", error);
+        Assert.DoesNotContain("done", output);
+        Assert.NotNull(new Terroir.Core.Control.ControlStore(data).Read().KillAll);
+    }
+
+    // Only the layout's own data root: a hand-run service's files stay the user's, who is not elevated.
+    [Fact]
+    public void Only_the_data_root_of_a_windows_install_gets_an_owner()
+    {
+        ControlOwner.Override.Value = _ => { };
+        var (windows, _, _, data) = WindowsLayout();
+        var linux = new FakeHost(HostOs.Linux, "/home/someone");
+
+        Assert.NotNull(ControlOwner.For(windows, data));
+        Assert.Null(ControlOwner.For(windows, Path.Combine(_dir.Path, "user-data")));
+        Assert.Null(ControlOwner.For(new FakeHost(HostOs.Windows, @"C:\Users\someone"), data));
+        Assert.Null(ControlOwner.For(linux, InstallLayout.ServicePaths(linux)!.Value.DataRoot));
+    }
+
+    // The access the data root hands down (the service's Modify) must survive the change of owner.
+    // Runs unelevated: an account may give its own file to itself.
+    [WindowsFact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void Setting_the_owner_leaves_the_inherited_access_as_it_was()
+    {
+        var file = _dir.Write("owned/control.json", "{}");
+        string Access() => new FileInfo(file).GetAccessControl().GetSecurityDescriptorSddlForm(System.Security.AccessControl.AccessControlSections.Access);
+        var before = Access();
+        using var me = System.Security.Principal.WindowsIdentity.GetCurrent();
+
+        ControlOwner.SetOwner(file, me.User!);
+
+        Assert.Equal(before, Access());
+        Assert.Contains(";ID;", before);
+        Assert.Equal(me.User, new FileInfo(file).GetAccessControl().GetOwner(typeof(System.Security.Principal.SecurityIdentifier)));
+    }
+
+    // The lift holds control.lock open, closed to every other open, while it sets the lock's owner: Windows allows it.
+    [WindowsFact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void A_lift_can_set_the_owner_of_the_lock_it_holds()
+    {
+        var data = Path.Combine(_dir.Path, "lifted-for-me");
+        using var me = System.Security.Principal.WindowsIdentity.GetCurrent();
+
+        var state = new Terroir.Core.Control.ControlStore(data, own: path => ControlOwner.SetOwner(path, me.User!)).Change("resume", null, null, "user", "");
+
+        Assert.Null(state.KillAll);
+        Assert.True(File.Exists(Path.Combine(data, "control.json")));
+    }
+
+    // The whole lift, elevated (CI): Administrators own all three files, whose access is still inherited.
+    [WindowsElevatedFact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void An_elevated_lift_leaves_its_files_to_administrators()
+    {
+        var data = Path.Combine(_dir.Path, "lifted");
+
+        new Terroir.Core.Control.ControlStore(data, own: ControlOwner.GiveToAdministrators).Change("resume", null, null, "user", "");
+
+        foreach (var name in new[] { "control.json", "control.lock", "control-log.jsonl" })
+        {
+            var security = new FileInfo(Path.Combine(data, name)).GetAccessControl();
+            Assert.Equal("S-1-5-32-544", security.GetOwner(typeof(System.Security.Principal.SecurityIdentifier))!.Value);
+            Assert.False(security.AreAccessRulesProtected, $"{name} no longer inherits the access of its folder");
+        }
+    }
+
+    // Unelevated, Windows refuses to give a file to Administrators: the lift says so and changes nothing.
+    [WindowsUnelevatedFact]
+    [Trait("Category", "WindowsUnelevated")]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void An_unelevated_lift_cannot_give_its_files_away_and_changes_nothing()
+    {
+        var data = Path.Combine(_dir.Path, "not-lifted");
+        new Terroir.Core.Control.ControlStore(data).Change("kill", null, null, "user", "test");
+        var before = File.ReadAllText(Path.Combine(data, "control.json"));
+
+        Assert.Throws<Terroir.Core.Control.ControlStateException>(() =>
+            new Terroir.Core.Control.ControlStore(data, own: ControlOwner.GiveToAdministrators).Change("resume", null, null, "user", ""));
+
+        Assert.Equal(before, File.ReadAllText(Path.Combine(data, "control.json")));
     }
 
     [Fact]

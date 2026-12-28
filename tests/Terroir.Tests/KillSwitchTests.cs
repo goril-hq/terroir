@@ -749,6 +749,94 @@ public sealed class KillSwitchTests : IDisposable
         Assert.NotNull(new ControlStore(_data.Path).Read().KillAll);
     }
 
+    // An elevated lift on a Windows service install writes files the service and the uninstall must
+    // accept: each is given its owner while the old state still stands, the new state before it lands.
+    [Fact]
+    public void A_lift_gives_every_file_it_writes_its_owner_before_the_state_changes()
+    {
+        KilledWithNoLockNorLog();
+        var owned = new List<string>();
+        var store = new ControlStore(_data.Path, own: path =>
+        {
+            Assert.True(File.Exists(path), $"{path} is given an owner before it exists");
+            Assert.NotNull(ControlStore.FromJson(File.ReadAllText(_store.StatePath)).KillAll);
+            if (path.EndsWith(".tmp", StringComparison.Ordinal))
+            {
+                Assert.Null(ControlStore.FromJson(File.ReadAllText(path)).KillAll);
+            }
+
+            owned.Add(Path.GetFileName(path));
+        });
+
+        store.Change("resume", null, null, "user", "");
+
+        Assert.Equal(3, owned.Count);
+        Assert.Contains("control.lock", owned);
+        Assert.Contains("control-log.jsonl", owned);
+        Assert.Single(owned, name => name.StartsWith("control.json.", StringComparison.Ordinal));
+        Assert.Null(new ControlStore(_data.Path).Read().KillAll);
+    }
+
+    [Theory]
+    [InlineData("control.lock")]
+    [InlineData("control-log.jsonl")]
+    [InlineData("control.json")]
+    public void A_lift_that_cannot_set_an_owner_changes_nothing_and_says_so(string file)
+    {
+        KilledWithNoLockNorLog();
+        var before = File.ReadAllText(_store.StatePath);
+        Exception[] failures = [new InvalidOperationException("refused"), new UnauthorizedAccessException("refused"), new IOException("refused")];
+        foreach (var failure in failures)
+        {
+            var lift = new ControlStore(_data.Path, own: path =>
+            {
+                if (Path.GetFileName(path).StartsWith(file, StringComparison.Ordinal))
+                {
+                    throw failure;
+                }
+            });
+
+            var stopped = Assert.Throws<ControlStateException>(() => lift.Change("resume", null, null, "user", ""));
+
+            Assert.Contains($"the owner of {file}", stopped.Message);
+            Assert.Contains("resume stopped", stopped.Message);
+            Assert.Equal(before, File.ReadAllText(_store.StatePath));
+            Assert.Empty(Directory.GetFiles(_data.Path, "*.tmp"));
+            Assert.True(!File.Exists(_store.LogPath) || new FileInfo(_store.LogPath).Length == 0, "a lift that did not happen is in the log");
+        }
+
+        // Nothing is left held: the next lift goes through.
+        _store.Change("resume", null, null, "user", "");
+        Assert.Null(_store.Read().KillAll);
+    }
+
+    [Theory]
+    [InlineData("kill", null)]
+    [InlineData("revoke", "github")]
+    public void A_kill_or_a_revoke_never_depends_on_an_owner(string action, string? integration)
+    {
+        var asked = 0;
+        var store = new ControlStore(_data.Path, own: _ =>
+        {
+            asked++;
+            throw new UnauthorizedAccessException("refused");
+        });
+
+        store.Change(action, "sample", integration, "user", "stop", out var note);
+
+        Assert.Equal(0, asked);
+        Assert.Null(note);
+        Assert.Empty(Directory.GetFiles(_data.Path, "control.kill.*"));
+    }
+
+    // Killed, and neither the lock nor the log there: the lift creates both.
+    private void KilledWithNoLockNorLog()
+    {
+        _store.Change("kill", null, null, "user", "test");
+        File.Delete(_store.LockPath);
+        File.Delete(_store.LogPath);
+    }
+
     [Fact]
     public void An_unreadable_marker_is_a_kill_of_everything()
     {

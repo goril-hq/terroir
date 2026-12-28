@@ -207,7 +207,7 @@ public static class Program
                 output.WriteLine($"note: {note}");
             }
 
-            var store = new Terroir.Core.Control.ControlStore(root);
+            var store = new Terroir.Core.Control.ControlStore(root, own: ControlOwner.For(host, root));
             // A Project id the control state already holds stays liftable, whatever the registry says
             // (a switch set before ids were checked must not become permanent).
             var ids = RegisteredProjectIds(host);

@@ -217,13 +217,17 @@ service only reads it: it checks the folder, then takes its own claim.
 - A reason that names the wrong program (2026-12-27): with a `trap` in the command every call is read as
   each guarded program, so the refusal of ip-341 speaks of `az`, which the command does not hold. The
   verdict stands; only the wording misleads.
-- An uninstall refused after a lift, on Windows (2026-12-27, found by the end-to-end run in CI): on a service
-  install, `terroir resume` and `restore` write `control.json` themselves, so the file belongs to the account
-  that ran them. From the built-in Administrator account (probably also with UAC off, not tested) that is the
-  account, not Administrators, and `terroir-uninstall.ps1 -RemoveData` stops with "is owned by". The upgrade
-  and migrate scripts have owner checks of the same kind. It refuses, it does not weaken the guard. Way out,
-  elevated: `icacls <data root>\control.json /setowner *S-1-5-32-544`, as the CI step does. Follow-up: the
-  elevated write sets the owner itself, as `DoorClient` does for the nonce file.
+- Control files left with the wrong owner by an older version, on Windows (2026-12-27): up to v0.4.0 (and in
+  `apdlc`), a `resume` or `restore` run from the built-in Administrator account left `control.json` to that
+  account, and `control.lock` and `control-log.jsonl` too when it created them. `uninstall -RemoveData`, an
+  `install` over a kept data root and `migrate` then stop with "is owned by"; nothing is weakened. On a
+  running install, one lift with a fixed version corrects all three, a `resume` for a registered Project that
+  is not killed included. For data kept after an uninstall, and for an `apdlc` install, elevated, on each
+  file named: `icacls <file> /setowner *S-1-5-32-544`.
+- A lift under a strict umask, on Linux and macOS (2026-12-27, read in the code, not run): `resume` and
+  `restore` leave root's files, with the mode root's umask gives. With 077 the service could not read
+  `control.json`, which acts as the kill switch on; with 022 it reads it, but cannot append to a log or take
+  a lock that the lift created. Follow-up: hand them to the service account, as `DoorClient` does.
 - The Project of a call (audit SEC-A04, review of 2026-12-19), one follow-up each:
   - `core.commit-forbidden` and `core.commit-message` read the directory of a commit from
     `CommitAnalysis.CommitDirectory` (one plain `-C`, by pattern), not from `GitCall.Directory`
