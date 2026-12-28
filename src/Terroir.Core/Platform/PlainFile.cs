@@ -49,6 +49,28 @@ public static class PlainFile
 
     private static readonly Regex OwnStream = new(@"^/(?:dev/(?:stdin|tty|fd/\d+)|proc/self/fd/\d+)$", RegexOptions.CultureInvariant);
 
+    /// <summary>
+    /// The lines of a file whose first bytes, <paramref name="head"/>, are already read. One that states its
+    /// length is read to its end, however long, a line at a time; one that states none (a device) stops at
+    /// <see cref="MaxBytes"/>.
+    /// </summary>
+    internal static IEnumerable<string> ReadLines(FileStream file, byte[] head)
+    {
+        var stated = file.Length > 0;
+        if (stated)
+        {
+            file.Position = 0;
+        }
+
+        using TextReader reader = stated
+            ? new StreamReader(file, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, leaveOpen: true)
+            : new StringReader(ReadRest(file, head, MaxBytes));
+        while (reader.ReadLine() is { } line)
+        {
+            yield return line;
+        }
+    }
+
     /// <summary>The text of <paramref name="head"/>, the bytes already read, and of what follows them.</summary>
     internal static string ReadRest(FileStream file, ReadOnlySpan<byte> head, int max)
     {

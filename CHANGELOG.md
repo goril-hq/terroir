@@ -79,6 +79,10 @@ a version as its release notes, so each release needs its section here before it
 - **`terroir doctor` no longer waits on a pipe in place of a `.claude` settings file.** On Linux and macOS a pipe
   there made the command wait until it was stopped, and a link to a device that never ends filled its memory. Such a file, or
   one over 16 MB on any system, is now reported as not checked.
+- **`terroir check-names` and `terroir vectors` no longer wait on a pipe, and name a file they cannot read.** On Linux
+  and macOS a pipe in the repository or among the vectors made the command wait until it was stopped. On every
+  system a file held by another program stopped it with a stack trace. The file is now reported as not checked, or not
+  run, the others still are, and the command fails (exit 1). A vectors file over 16 MB is not run.
 
 - **The refusal of a lift no longer names a control tower that does not exist yet.** It says to run
   `terroir resume` or `terroir restore` in a terminal, elevated on a service install. The templates no

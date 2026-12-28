@@ -816,10 +816,22 @@ public static class Program
             }
         }
 
-        int total = 0, failed = 0;
+        int total = 0, failed = 0, unread = 0;
         foreach (var (name, local) in files)
         {
-            var outcomes = ProjectVectors.Run(name, File.ReadAllText(local), context, paths);
+            string text;
+            try
+            {
+                text = PlainFile.ReadText(local);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                unread++;
+                output.WriteLine($"{name}: not run, it cannot be read (no plain file, over 16 MB, no right to read it, or held by another program)");
+                continue;
+            }
+
+            var outcomes = ProjectVectors.Run(name, text, context, paths);
             if (outcomes is null)
             {
                 output.WriteLine($"{name}: host rule, stays on the host (ADR 0011), not run here");
@@ -837,8 +849,8 @@ public static class Program
             output.WriteLine($"{name}: {outcomes.Count - bad.Count} of {outcomes.Count} match");
         }
 
-        output.WriteLine($"total: {total - failed} of {total} match");
-        return failed == 0 ? Ok : Found;
+        output.WriteLine($"total: {total - failed} of {total} match" + (unread == 0 ? "" : $", {unread} file(s) not run"));
+        return failed == 0 && unread == 0 ? Ok : Found;
     }
 
     /// <summary>Overrides the service.json path. For tests and CI only; an installed service never sets it.</summary>
@@ -1315,15 +1327,17 @@ public static class Program
                 return UsageError(error, $"file list not found: {filesFrom}");
             }
 
+            // The caller's own argument, waited for like the standard input: it may be a pipe (<(git ls-files)).
             var text = filesFrom == "-" ? input.ReadToEnd() : File.ReadAllText(filesFrom);
             only = text.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Length > 0).ToList();
         }
 
         IReadOnlyList<PrivateNameFinding> findings;
+        IReadOnlyList<string> unread;
         int scanned;
         try
         {
-            findings = PrivateNameScanner.Scan(repo, names, only, out scanned);
+            findings = PrivateNameScanner.Scan(repo, names, only, out scanned, out unread);
         }
         catch (ArgumentException e)
         {
@@ -1334,6 +1348,21 @@ public static class Program
         foreach (var finding in findings.DistinctBy(f => (f.RelativePath, f.Line)))
         {
             output.WriteLine($"{finding.RelativePath}:{finding.Line}: a private name");
+        }
+
+        // A file that was not read may hold a name: the check has failed, whatever the others hold.
+        foreach (var file in unread)
+        {
+            output.WriteLine($"{file}: not checked, it cannot be read (no plain file, no right to read it, or held by another program)");
+        }
+
+        if (unread.Count > 0)
+        {
+            output.WriteLine($"{unread.Count} file(s) not checked");
+            if (findings.Count == 0)
+            {
+                return Found;
+            }
         }
 
         output.WriteLine(findings.Count == 0
