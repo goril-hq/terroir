@@ -183,6 +183,16 @@ dotnet publish src/Terroir.Cli -c Release -r win-x64 -o "$(cygpath -m "$S/out")"
 - Commit messages follow Conventional Commits: `type(scope): subject` (feat, fix, docs, test, chore,
   refactor, build, ci, perf), the body saying why.
 
+### Reproducing Windows test results
+
+Use Git Bash for the full local script. A test host started directly from another shell may find a shell interpreter but miss utilities such as `chmod`. Check the child environment before diagnosing a script regression.
+
+When the legacy PowerShell child cannot load `Get-Acl` or `Get-FileHash`, inspect module resolution in that child. A parent shell can pass an incompatible `PSModulePath`. In a disposable launcher only, try the native Windows PowerShell module directory and rerun both shells. Keep the system environment unchanged.
+
+For migration warnings, compare the raw lines with the ordered assertion. A console can wrap a long path inside a word. The test helper joins breaks after spaces but can leave a split word. If the warning is present, reproduce on the same revision in a clean worktree with a different path length. Retain the original failure. A pass there does not fix the formatting sensitivity.
+
+Record the revision, SDK, OS, shell, counts, skip reasons and initial failure in the PR. Run the full script on the clean review head even when the isolated case passes. A previous service-client failure that disappears on rerun remains unexplained unless reproduced and diagnosed.
+
 ## Release gate: replay of real calls
 
 Before a release, and before a pull request that changes PowerShell or shell reading

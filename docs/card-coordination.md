@@ -11,6 +11,8 @@ Proposed implementation slices for the [roadmap](implementation-roadmap.md). Pre
 5. **Independent validation.** In `Validating`, a separate runner exercises the feature through its actual entry point in a disposable environment. Compare the observed state with the frozen criteria. Reuse the [I1.5 record](evidence-verification.md) and attach the dependency revisions and claim generation. Invalidate affected results transitively when an input changes. Preserve unrelated results only when their inputs remain identical. Require a fresh check for uncertain provenance.
 6. **Delivery review.** Build a `ReadinessAssessment` listing each criterion, tested revision, evidence, coverage limits, outstanding risks and required approvals. Distinguish simulated, live, failed, skipped and unknown checks. Only the complete gate under §7.7 permits `Awaiting delivery`. Recheck the revision and authority before each approved effect. Confirm the delivery boundary before recording `Delivered`.
 
+Use the [interrupted card trace](verification-walkthrough.md#trace-one-interrupted-card) to exercise C01, C03 and C04 together. Preserve an audit of past effects when invalidating a readiness assessment.
+
 ## Regression rehearsals
 
 | ID | Exercise | Required observation |

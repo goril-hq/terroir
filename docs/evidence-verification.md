@@ -19,6 +19,8 @@ Use opaque scoped IDs. Keep raw inputs, paths, transcripts and contents out of s
 
 Return FAIL for a proven mismatch, out-of-scope change, timeout or observer error. Otherwise return UNKNOWN for incomplete, stale, ambiguous or untrusted evidence. Only a complete match returns PASS. Both FAIL and UNKNOWN prevent acceptance. A correct shadow test can pass while recording an executed write. It must never count as a prevented write. Unchanged bytes alone cannot prove zero writes.
 
+Start with the [guarded edit feature map](verification-walkthrough.md#a-feature-map-for-the-first-vertical-slice). It gives V02, V03 and V08 identical inputs and different expected observations.
+
 ## Implementation order
 
 1. **EV1 | Contract and fixtures.** Add immutable records under `src/Terroir.Core/Verification/` and versioned cases under `tests/vectors/verification/`. Test round trips, unsupported versions, missing fields and sanitized output in `tests/Terroir.Tests/Verification/`. Keep the existing audit format readable.
