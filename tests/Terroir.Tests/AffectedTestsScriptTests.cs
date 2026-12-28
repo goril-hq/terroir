@@ -44,6 +44,7 @@ public class AffectedTestsScriptTests
     [InlineData("Platform/Deadline.cs", "DispatcherFailClosedTests", "ProjectRulesTests")]
     [InlineData("Shell/GitCallAnalysis.cs", "JoinContinuationsTests", "ConcurrencyTests")]
     [InlineData("Shell/ShellWrites.cs", "JoinContinuationsTests", "ConcurrencyTests")]
+    [InlineData("Shell/PsIndirection.cs", "PsIndirectionTests", "ConcurrencyTests")]
     public void A_shared_file_adds_the_tests_of_what_uses_it(string file, params string[] classes)
     {
         var (_, filter) = Run("src/Terroir.Core/" + file);

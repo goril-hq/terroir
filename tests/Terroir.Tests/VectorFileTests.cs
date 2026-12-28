@@ -34,7 +34,7 @@ public class VectorFileTests
         ["core/guard-files.json"] = 430,
         ["core/guard-links.json"] = 195,
         ["core/git-config.json"] = 333,
-        ["core/indirect-programs.json"] = 529,
+        ["core/indirect-programs.json"] = 608,
         ["core/hardening.json"] = 38,
         ["core/here-strings.json"] = 172,
         ["core/network-paths.json"] = 38,

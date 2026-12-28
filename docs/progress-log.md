@@ -1604,6 +1604,27 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     the installed service had passed: it did not look at the older lines, and now does.
     **Counts now:** 2160 tests passed, 20 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
     alone (Windows).
+- **The assignments a PowerShell command makes are shared safely between calls** (2026-12-28, branch
+  `fix/shared-assignments-race`). `Parallel_replay_matches_the_sequential_verdicts` failed on a loaded machine,
+  on other vectors each time.
+  - **Cause, proved:** `PsIndirection` keeps the assignments of the last command it read, for every call of the
+    process. It kept regex `Match` objects, which fill in their groups when first read: a second call reading
+    the same command met them empty, the rule failed (`NullReferenceException`), and the call was refused.
+    Present since the cache was added; it can only refuse (or ask, with the approval
+    marker), never let through: `core.remote-writes` and `core.self-protection` fail closed, reads included, and
+    `core.autonomy` treats a failed reading as a call it cannot read.
+  - **Built:** the cache keeps plain values (place, length, name, operator). No verdict changes.
+  - **A second cause, in the test:** `core.autonomy` goes on after "a pattern ran past its time limit", without
+    its full stop, and the replay looked for the sentence with it. Such a refusal, given by design on a loaded
+    machine, counted as a difference. The replay now knows it, and prints the reasons of a real difference.
+  - **Shown to catch:** the new test (16 workers read one new command at once, 1,000 times) failed in 3 runs of
+    3 before the fix, and passed in 3 of 3 after. Four mutations of the values kept: three failed a test; reading
+    `+=` as `=` failed none, and would have let `$p += 'ls'; & $p` pass: now ip-530, with ip-531 beside it.
+  - **Release gate:** replay of 82,170 calls (311 sessions, packs `azure-devops,tfvc`, enforce): v0.4.0 and the
+    new code both allow 75409, deny 2785, ask 3976; new refusals 0, no new or gone question. Questions 12.78 per
+    session, as v0.4.0. p50 10 ms, p90 26, p99 57, max 401; no `core.deadline` refusal. Gate: pass.
+    **Counts now:** 4862 vectors (4860 before), 81 with a `service` verdict; 2158 tests passed, 17 skipped, 0 failed
+    (`Category!=Timing`), and 104 timing tests passed.
 - **A Project's own kill acts when the Project cannot be told** (2026-12-28, branch `fix/shadow-project-kill`; the
   gap recorded by audit P1, Task 11, `docs/known-gaps.md`, section 13).
   - **Proved first:** each row was run against a scratch service in shadow: 10 cases of 10 went through, and the
@@ -1621,3 +1642,26 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     and was removed.
     **Counts now:** 4860 vectors (unchanged); 2200 tests passed, 18 skipped, 0 failed (`Category!=Timing`, in parts),
     and 104 timing tests passed, run alone.
+- **Lines after a Bash bit shift or a partly quoted heredoc are judged again** (2026-12-28, branch
+  `fix/heredoc-reading`; the last row of section 3 of the known gaps). After `b[1<<k]=1` or `cat <<E'O'F` ... `EOF`,
+  the lines `p=git` and `$p push` passed.
+  - **Causes, proved on `main`:** `Split` and `NestedQuoteMap` knew no arithmetic, so a `<<k` opened a heredoc and the
+    rest of the text was its body; `Split` also took only the first name of a delimiter (`E` of `E'O'F`), so no line
+    closed it. Wider than recorded: `$[1<<k]`, `${x:1<<k}`, `for ((...))`, `<<E.x` and `<<END-OF` had the same faults.
+  - **Built:** `BitShifts.cs` finds the shifts for the three readers (join, quote map, split); the delimiter is the
+    whole word, quotes removed, in all three. `ArithmeticAsCommand` blanks a shift, which its `$(:` turned back into a
+    heredoc. The workaround of the array slice (`BitShift`) is gone.
+  - **After the review:** it found three false refusals in the first version, each now a vector: `grep "<<EOF"` beside
+    an array index, a `$((` written in a heredoc's text, a `${` or `[` left open in a comment or a pattern. A quoted
+    here-string beside an index (`<<<"$x"`), refused before the slice, passes. The commit message rule's own heredoc
+    pattern has the same two faults; recorded in the known gaps, not fixed here.
+  - **Left on purpose:** `<<\EOF`, `<<'E x'` and `<<'END-OF'` still have their body read as commands: taking it as data
+    would let `bash <<\EOF` through with a program held in a variable (`docs/known-gaps.md`).
+  - **Mutations:** 36 of the first 51 were caught. The survivors gave seven vectors, two direct tests or the removal of
+    a redundant part; the changed lines were then mutated again, and every mutation of what remains is caught.
+  - **Release gate:** replay of 82,170 calls (311 sessions, packs `azure-devops,tfvc`, enforce): v0.4.0 and the new
+    code both allow 75409, deny 2785, ask 3976; no verdict changed. Questions 12.78 per session, as v0.4.0. A first
+    run failed on latency alone (p99 124 ms) while other test suites loaded the machine; the rerun with nothing
+    beside it: p50 8 ms, p90 23, p99 33, max 344. Gate: pass.
+    **Counts now:** 4939 vectors (4862 before); 2208 tests passed, 18 skipped, 0 failed (`Category!=Timing`), and 104
+    timing tests passed.

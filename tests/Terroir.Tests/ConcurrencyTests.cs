@@ -23,6 +23,7 @@ public sealed class ConcurrencyTests(ITestOutputHelper output)
 {
     private const int Workers = 16;
     private const int CacheRounds = 20_000;
+    private const int SharedRounds = 1_000;
     private const int CallsPerClient = 200;
     private const string FlipReason = "flipped by the test";
     private static readonly TimeSpan FlipEvery = TimeSpan.FromMilliseconds(5);
@@ -84,7 +85,7 @@ public sealed class ConcurrencyTests(ITestOutputHelper output)
                     }
                     else
                     {
-                        mismatches.Enqueue($"{call.Id} baseline [{call.Baseline}] got [{got.Text}] (worker {worker})");
+                        mismatches.Enqueue($"{call.Id} baseline [{call.Baseline}] got [{got.Text}] (worker {worker}): {got.Reasons}");
                     }
                 }
             });
@@ -173,6 +174,60 @@ public sealed class ConcurrencyTests(ITestOutputHelper output)
         output.WriteLine($"{reader}: {Workers * CacheRounds} reads, {aside.Count} met a time limit and were read again alone");
         Assert.All(aside, i => Assert.Equal(expected[i], read(texts[i])));
         Assert.True(count == 0, $"{count} of {Workers * CacheRounds} answers belong to another text:\n" + string.Join("\n", wrong));
+    }
+
+    /// <summary>
+    /// A command two calls hold at once: every worker reads the same new text at the same moment, so all but
+    /// one meet its assignments in the reader's cache while the first uses them. What the cache keeps must
+    /// be complete: a regex match fills in its groups when first read, and a second reader met them empty
+    /// (a NullReferenceException, so a refusal of a plain command).
+    /// </summary>
+    [Fact]
+    public void One_command_read_by_every_worker_at_once_is_read_whole()
+    {
+        static string Text(int round) =>
+            $"$a{round} = 'one'\n$b{round} = \"$a{round}\\x\"\n$c{round} += 2\n$t{round} = 'C:\\tools\\x.exe'\n& $t{round} -v $b{round}";
+        static string Read(string text) => PsIndirection.Rewrite(text, out var unreadable) + "|" + unreadable;
+
+        // Read alone, first; the last text of all leaves none of them in a cache.
+        var expected = Enumerable.Range(0, SharedRounds).Select(r => Read(Text(r))).ToArray();
+        Read("ls");
+
+        var wrong = new ConcurrentQueue<string>();
+        var aside = new ConcurrentQueue<int>();
+        using var together = new Barrier(Workers);
+        RunTogether(_ =>
+        {
+            for (var round = 0; round < SharedRounds; round++)
+            {
+                var text = Text(round);
+                together.SignalAndWait(HangLimit);
+                string got;
+                try
+                {
+                    got = Read(text);
+                }
+                catch (RegexMatchTimeoutException)
+                {
+                    // A loaded machine, not a race: read again below, alone.
+                    aside.Enqueue(round);
+                    continue;
+                }
+                catch (Exception e)
+                {
+                    got = e.GetType().Name;
+                }
+
+                if (got != expected[round])
+                {
+                    wrong.Enqueue($"round {round}: expected [{expected[round]}] got [{got}]");
+                }
+            }
+        });
+
+        output.WriteLine($"{Workers * SharedRounds} reads, {wrong.Count} wrong, {aside.Count} met a time limit and were read again alone");
+        Assert.All(aside, r => Assert.Equal(expected[r], Read(Text(r))));
+        Assert.True(wrong.IsEmpty, $"{wrong.Count} of {Workers * SharedRounds} reads differ from the text read alone:\n" + string.Join("\n", wrong.Take(10)));
     }
 
     /// <summary>
@@ -312,6 +367,19 @@ public sealed class ConcurrencyTests(ITestOutputHelper output)
             var free = call.Writes is null || claims.Read(call.Writes)?.Session == call.Session;
             Assert.True(free ? again.Passed : again.Is("ask", "core.claims"), $"sent again alone, {(free ? "{}" : "a claims ask")} expected:\n{again.Describe()}");
         }
+    }
+
+    // The replay sets such a refusal aside. core.autonomy goes on after the sentence, so its full stop is gone.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_replay_knows_a_time_limit_wherever_the_sentence_stands(bool goesOn)
+    {
+        static string Refusal(Exception e, bool goesOn) => "[core.autonomy] " +
+            (goesOn ? RemoteWriteAnalyzer.FailedReason(e).TrimEnd('.') + ": row R11 needs the user's approval." : RemoteWriteAnalyzer.FailedReason(e));
+
+        Assert.True(new VectorVerdict("deny", Refusal(new RegexMatchTimeoutException(), goesOn)).IsTimeLimit);
+        Assert.False(new VectorVerdict("deny", Refusal(new NullReferenceException(), goesOn)).IsTimeLimit);
     }
 
     [Fact]

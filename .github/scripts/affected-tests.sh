@@ -77,11 +77,13 @@ cover() {
     src/Terroir.Core/Rules/AppTargets.cs | src/Terroir.Core/Rules/AppProfile.cs | src/Terroir.Core/Rules/ToolsRule.cs)
       add AppTargetsTests ProjectRulesTests ;;
     src/Terroir.Core/Shell/Ps*.cs)
-      add PsIndirectionTests HereStringWriteTests AnalyzerTimeoutTests RegexTimeoutTests RemoteWritesVectorTests ;;
+      add PsIndirectionTests HereStringWriteTests AnalyzerTimeoutTests RegexTimeoutTests RemoteWritesVectorTests ConcurrencyTests ;;
     src/Terroir.Core/Shell/RemoteWriteAnalyzer.cs | src/Terroir.Core/Shell/HttpCallAnalysis.cs | src/Terroir.Core/Shell/PosixProgramLeaves.cs | src/Terroir.Core/Shell/PosixArrayAssignments.cs)
       add AnalyzerTimeoutTests HereStringWriteTests ReplaceEachTests RemoteWritesVectorTests ;;
     src/Terroir.Core/Shell/GitCallAnalysis.cs | src/Terroir.Core/Shell/ShellWrites.cs)
       add JoinContinuationsTests ShellNestingTests RemoteWritesVectorTests GuardPathsTests VectorRuleTests ProjectResolverTests ConcurrencyTests ;;
+    src/Terroir.Core/Shell/BitShifts.cs)
+      add BitShiftsTests JoinContinuationsTests ShellNestingTests RemoteWritesVectorTests GuardPathsTests VectorRuleTests ProjectResolverTests ;;
     src/Terroir.Core/Shell/ShellParser.cs | src/Terroir.Core/Shell/CommitAnalysis.cs)
       add JoinContinuationsTests ShellNestingTests RemoteWritesVectorTests GuardPathsTests VectorRuleTests ProjectResolverTests ;;
     src/Terroir.Core/Shell/ShellNesting.cs)

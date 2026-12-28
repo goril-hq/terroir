@@ -2391,7 +2391,7 @@ public sealed partial class RemoteWriteAnalyzer(Func<string, string?> resolve)
 
     /// <summary>
     /// Each arithmetic expansion <c>$(( ... ))</c> written as the no-op command <c>$(: ... )</c>, its
-    /// own parentheses blanked (gate of 2026-12-18): <c>$(($(wc -l &lt; f)-1))</c> was read as a
+    /// own parentheses and shifts blanked (gate of 2026-12-18): <c>$(($(wc -l &lt; f)-1))</c> was read as a
     /// subshell whose program word a substitution builds. The command substitutions inside it still
     /// run, and are still read, as substitutions of the no-op's arguments.
     /// </summary>
@@ -2404,6 +2404,7 @@ public sealed partial class RemoteWriteAnalyzer(Func<string, string?> resolve)
         }
 
         var text = command.ToCharArray();
+        var shifts = command.Contains("<<", StringComparison.Ordinal) ? ShellParser.ShiftsIn(command) : [];
         var colons = new List<int>();
         while (at >= 0)
         {
@@ -2422,6 +2423,13 @@ public sealed partial class RemoteWriteAnalyzer(Func<string, string?> resolve)
                     }
 
                     i = close;
+                }
+                else if (shifts.Contains(i))
+                {
+                    // After the no-op it would read as a heredoc. An opener in a quoted text or a heredoc body
+                    // reaches this loop too: the << after it is left alone.
+                    text[i++] = ' ';
+                    text[i] = ' ';
                 }
                 else if (text[i] == '(')
                 {

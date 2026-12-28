@@ -1230,4 +1230,11 @@ its value, so a program held in it is unknown from there on (ip-473 to ip-481, i
 stay refused (ip-507). The release gate found a `[ ]` in a quoted value read as an index: gf-070 to
 gf-073 of `gate-false-blocks.json` pin the pass, a glob (`[0-9]*`) included. gf-414 no longer states a `service` verdict: 81 vectors carry one.
 
-Counts: `indirect-programs.json` 529, `git-config.json` 333, `gate-false-blocks.json` 111, all files 4860.
+**Bash shifts and heredoc delimiters, 2026-12-28 (ip-532 to ip-608).** A `<<` in an index, `((...))`, `$((...))`,
+`$[...]` or `${...}` shifts bits: the lines after it are commands (ip-532 to ip-560). A heredoc closes on its whole
+delimiter, quotes removed (ip-561 to ip-570). A shell fed through `<<\EOF` stays refused (ip-571, ip-572). Everyday
+shifts and heredocs pass, a heredoc inside an arithmetic expansion or two subshells included (ip-573 to ip-590).
+The review added a `<<` in quoted text beside an index (ip-591 to ip-595), and an opener that is only text in a
+quote, a comment or a pattern (ip-596 to ip-599); a shift after one is still seen (ip-600, ip-601). The mutations added ip-602 to ip-608.
+
+Counts: `indirect-programs.json` 608 (ip-530 and ip-531, 2026-12-28: `+=` is not `=`), `git-config.json` 333, `gate-false-blocks.json` 111, all files 4939.

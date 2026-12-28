@@ -73,6 +73,14 @@ a version as its release notes, so each release needs its section here before it
   integration, reads included. When a `project.json` cannot be read, a kill whose id no other
   registered Project has applies to it. Limits: `docs/known-gaps.md`, section 13.
 
+- **Two sessions running the same PowerShell command at once no longer get a refusal by accident.** A
+  command that sets variables could be refused with "the rule itself failed: NullReferenceException" when
+  the service judged it twice at the same moment.
+
+- **Lines after a Bash bit shift or a partly quoted heredoc are judged again.** `b[1<<k]=1`, `((i=1<<k))`,
+  `$[1<<k]` and `${x:1<<k}` were read as the start of a heredoc, and `<<E'O'F`, `<<E\OF` or `<<E.x` as one that
+  never closes, so a push through a variable on the lines after them passed. It is now refused.
+
 - **A Bash array assignment that stands alone no longer gets a command refused.** `files+=("$f")`,
   `a[1]=$PWD`, `a[$i]=x` and `a=("$f" "$g")` were refused as "a program held in a variable"; they run no
   program and now pass.
