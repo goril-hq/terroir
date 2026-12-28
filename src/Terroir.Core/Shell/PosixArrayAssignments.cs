@@ -46,10 +46,6 @@ public sealed partial class RemoteWriteAnalyzer
         Dynamic(stage) &&
         (assignments.Groups["item"].Success || assignments.Groups["index"].Captures.Any(i => !Ps.CMatch(i.Value, @"^\[\d+\]$")));
 
-    // A << that shifts bits in ((...)): the quote map would read it as a heredoc, and the lines after it
-    // as that heredoc's body.
-    private const string BitShift = @"(?<=\(\([^\n)]*)<<";
-
     // Read once for the whole call: an inner text (eval, bash -c, trap) shares it.
     private bool? _sourceHoldsLiteral;
 
@@ -58,29 +54,27 @@ public sealed partial class RemoteWriteAnalyzer
     private bool SourceHoldsLiteral(string command) =>
         _sourceHoldsLiteral ??= HoldsLiteralSubstitution(_mentionSource ?? command);
 
-    private static bool HoldsLiteralSubstitution(string command)
-    {
-        if (ReadsLiteralSubstitution(command))
-        {
-            return true;
-        }
-
-        var unshifted = command.Contains("<<", StringComparison.Ordinal) ? Ps.RxReplace(command, BitShift, "  ") : command;
-        return unshifted != command && ReadsLiteralSubstitution(unshifted);
-    }
-
     // Whether the command holds a substitution kept as text: in single quotes, behind a backslash, with
     // its $, ( or backtick spelled as an escape ($'...', printf), or in a heredoc whose delimiter is
     // quoted. A text put together from pieces is not seen (docs/known-gaps.md).
-    private static bool ReadsLiteralSubstitution(string command)
+    private static bool HoldsLiteralSubstitution(string command)
     {
-        if (Ps.RxMatch(command, @"<<-?[ \t]*['""\\]") is { Success: true } heredoc &&
-            command.AsSpan(heredoc.Index).IndexOfAny("`(") >= 0)
+        int[]? open = null;
+        foreach (Match m in Ps.RxMatches(command, @"(?<!<)<<-?[ \t]*[^\s;&|<>()'""\\]*['""\\]"))
         {
-            return true;
+            if (command.AsSpan(m.Index).IndexOfAny("`(") < 0)
+            {
+                break;
+            }
+
+            // Outside quotes only: in grep "<<EOF" f the quote is grep's, and a substitution kept as text
+            // inside quotes is seen below.
+            if ((open ??= ShellParser.NestedQuoteMap(command).Open)[m.Index] < 0)
+            {
+                return true;
+            }
         }
 
-        int[]? open = null;
         foreach (Match m in Ps.RxMatches(command, @"\$\\?\(|\$\{[\s|]|`|\\(?:x(?:24|28|60)|0?44|0?50|140|[uU]0*(?:24|28|60))"))
         {
             open ??= ShellParser.NestedQuoteMap(command).Open;
