@@ -55,8 +55,8 @@ public static partial class PsIndirection
         {
             var name = variable.Groups["name"].Value;
             var bound = Ps.RxMatches(command, PatternByRef).Any(b => b.Groups["name"].Value.Equals(name, StringComparison.OrdinalIgnoreCase));
-            var sets = Assignments(command).Where(s => s.Groups["name"].Value.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
-            var plain = sets.All(s => s.Groups["op"].Value == "=" && StatementRest(command, s.Index + s.Length, MaxCallText) is { } value &&
+            var sets = Assignments(command).Where(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
+            var plain = sets.All(s => s.Op == "=" && StatementRest(command, s.Index + s.Length, MaxCallText) is { } value &&
                 (value.Trim().Equals("$null", StringComparison.OrdinalIgnoreCase) || Ps.CMatch(value, PatternAssigned)));
             var assignedPattern = sets.Any(s => StatementRest(command, s.Index + s.Length, MaxCallText) is { } value && Ps.CMatch(value, PatternAssigned));
             // Every [ref] to it is the pattern lookup's.

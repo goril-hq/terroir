@@ -25,7 +25,7 @@ internal readonly record struct VectorVerdict(string Text, string Reasons = "")
     /// evaluation's, or the wait for the claims lock. A loaded machine gives them by design.
     /// </summary>
     public bool IsTimeLimit =>
-        Reasons.Contains(RemoteWriteAnalyzer.FailedReason(new RegexMatchTimeoutException()), StringComparison.Ordinal)
+        Reasons.Contains(RemoteWriteAnalyzer.FailedReason(new RegexMatchTimeoutException()).TrimEnd('.'), StringComparison.Ordinal)
         || Reasons.Contains(nameof(RegexMatchTimeoutException), StringComparison.Ordinal)
         || Reasons.Contains("[core.deadline]", StringComparison.Ordinal)
         || (Reasons.Contains("[core.claims]", StringComparison.Ordinal) && Reasons.Contains("could not be recorded", StringComparison.Ordinal));

@@ -48,6 +48,9 @@ a version as its release notes, so each release needs its section here before it
   killed: it lifts nothing and corrects the owners. For data kept after an uninstall, run
   `icacls <file> /setowner *S-1-5-32-544`, elevated, on each file the install names.
 
+- **Two sessions running the same PowerShell command at once no longer get a refusal by accident.** A
+  command that sets variables could be refused with "the rule itself failed: NullReferenceException" when
+  the service judged it twice at the same moment.
 - **A Bash array assignment that stands alone no longer gets a command refused.** `files+=("$f")`,
   `a[1]=$PWD`, `a[$i]=x` and `a=("$f" "$g")` were refused as "a program held in a variable"; they run no
   program and now pass.

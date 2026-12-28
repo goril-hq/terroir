@@ -193,12 +193,12 @@ public static partial class PsIndirection
     {
         string? source = null;
         var count = 0;
-        foreach (Match m in Assignments(command))
+        foreach (var m in Assignments(command))
         {
-            if (m.Groups["name"].Value.Equals(name, StringComparison.OrdinalIgnoreCase))
+            if (m.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
             {
                 count++;
-                source = m.Groups["op"].Value == "=" ? StatementRest(command, m.Index + m.Length, MaxCallText) : null;
+                source = m.Op == "=" ? StatementRest(command, m.Index + m.Length, MaxCallText) : null;
             }
         }
 

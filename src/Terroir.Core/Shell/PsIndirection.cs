@@ -835,7 +835,7 @@ public static partial class PsIndirection
                 }
             }
 
-            _assigned = Assignments(command).Select(m => m.Groups["name"].Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _assigned = Assignments(command).Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
             _environment = Ps.RxMatches(command, EnvironmentWrite).Select(m => m.Groups["name"].Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
             _sources = VariableSources(command);
             var listings = Ps.RxMatches(command, ListingCmdlet);
@@ -1196,10 +1196,10 @@ public static partial class PsIndirection
     private static Dictionary<string, string?> VariableSources(string command)
     {
         var sources = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        foreach (Match m in Assignments(command))
+        foreach (var m in Assignments(command))
         {
-            var name = m.Groups["name"].Value;
-            sources[name] = sources.ContainsKey(name) || m.Groups["op"].Value != "=" ? null : StatementRest(command, m.Index + m.Length, MaxCallText);
+            var name = m.Name;
+            sources[name] = sources.ContainsKey(name) || m.Op != "=" ? null : StatementRest(command, m.Index + m.Length, MaxCallText);
         }
 
         // Only a Join-Path the reader can judge is kept, for a name set no other way.
@@ -1653,21 +1653,27 @@ public static partial class PsIndirection
 
     // The assignments the command makes: an assignment in quoted text or a comment is text (gate of
     // 2026-12-18: '$p = Get-Photo $j' in a replacement string assigns nothing).
-    private static List<Match> Assignments(string command)
+    private static IReadOnlyList<Assigning> Assignments(string command)
     {
         if (_lastAssignments is { } memo && string.Equals(memo.Command, command, StringComparison.Ordinal))
         {
-            return memo.Matches;
+            return memo.Found;
         }
 
         var matches = Ps.RxMatches(command, Assignment);
         bool[]? quoted = matches.Count > 0 ? QuotedMask(command) : null;
-        var kept = matches.Where(m => !quoted![m.Index]).ToList();
+        var kept = matches.Where(m => !quoted![m.Index])
+            .Select(m => new Assigning(m.Index, m.Length, m.Groups["name"].Value, m.Groups["op"].Value)).ToList().AsReadOnly();
         _lastAssignments = new AssignmentsMemo(command, kept);
         return kept;
     }
 
-    private sealed record AssignmentsMemo(string Command, List<Match> Matches);
+    // An assignment found in a command: where it stands, up to its operator, and what it names. Plain
+    // values, never the Match: the memo is shared by calls judged at once, and a Match fills in its
+    // groups when they are first read, so a second reader met them empty and the rule failed.
+    private sealed record Assigning(int Index, int Length, string Name, string Op);
+
+    private sealed record AssignmentsMemo(string Command, IReadOnlyList<Assigning> Found);
 
     private static AssignmentsMemo? _lastAssignments;
 
@@ -1683,12 +1689,12 @@ public static partial class PsIndirection
             return values;
         }
 
-        foreach (Match m in Assignments(command))
+        foreach (var m in Assignments(command))
         {
-            var name = m.Groups["name"].Value;
+            var name = m.Name;
             // A double-quoted string of variables set to literals earlier ($f = "$S\x.ps1") is that
             // literal (gate of 2026-12-18).
-            var value = m.Groups["op"].Value == "=" && StatementRest(command, m.Index + m.Length, MaxCallText) is { } rest
+            var value = m.Op == "=" && StatementRest(command, m.Index + m.Length, MaxCallText) is { } rest
                 ? StaticString(rest) ?? (rest.Trim() is ['"', .., '"'] text && text.IndexOf('`') < 0 && !text.Contains("$(", StringComparison.Ordinal)
                     ? ResolvedWord(text, values) : null)
                 : null;
