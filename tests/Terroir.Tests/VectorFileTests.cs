@@ -17,7 +17,7 @@ public class VectorFileTests
         ["core/app-tools.json"] = 383,
         ["core/approval-marker.json"] = 9,
         ["core/autonomy-levels.json"] = 53,
-        ["core/deploy.json"] = 353,
+        ["core/deploy.json"] = 361,
         ["core/repository-scope.json"] = 37,
         ["core/restricted.json"] = 106,
         ["core/restricted-extensions.json"] = 50,

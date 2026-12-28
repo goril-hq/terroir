@@ -307,6 +307,9 @@ the global `terroir kill` (read in the code, not run).
   register such a Project by its real path (`/private/tmp/...`).
 - A script or a log of some 16 MB or more can be refused on a busy machine (2026-12-28, seen in a test; as before):
   each regex has 200 ms, and one pass over such a text takes about that. The refusal says that the rule failed.
+- A command that holds a deploy or restricted call, only quoted or as a dry run, beside a very long word with commas in it
+  (200 KB) can be refused for its length (2026-12-28, read in the code, not run; as before): to place the call, the
+  autonomy rule still tries a path at every position of the text. The refusal says that the rule failed.
 - A script that a command only names and the service has no right to read is not judged (2026-12-28, as before); one
   the command runs is refused. Nor is a data file that another program holds while the command uses its content. A
   commit message given by `/dev/stdin` or a descriptor is not checked either: it is not in the call.

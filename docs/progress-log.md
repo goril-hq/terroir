@@ -1777,3 +1777,21 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     and none on the new. The other three and the socket on a real Mac: only a macOS run can tell.
   - **Counts now:** 2262 tests passed, 35 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
     alone (Windows).
+- **A command that holds no deploy keeps the autonomy rule away from the 200 ms limit** (2026-12-28, branch
+  `fix/autonomy-pattern-margin`; a timing test failed once in CI on a pull request that did not touch the rule).
+  - **Fault:** the 23 row patterns that take a program by path tried a path at every position of the text: 45 to 60 ms
+    each on 1 MB, named program or not, so four times slower was enough to refuse a harmless command. In a long word
+    with commas the cost was quadratic: 200 KB of it beside `kubectl get pods` was refused each time.
+  - **Built:** a second form of each pattern, which looks for the program's name and then at the character before it,
+    tells whether a text holds the call. The first form still says where the call starts. The limit is unchanged.
+  - **Measured** on 1 MB of dry runs, slowest row pattern then the rule once warm (median of five): PowerShell 47 to
+    10 ms and 622 to 242 ms, Bash 54 to 4 ms and 344 to 239 ms. The slowest pattern left takes 20 ms.
+  - **Tests:** the long word, seen to fail first; `AutonomyPatternTests`, the two forms on 23 calls after 15,625
+    prefixes each; eight vectors (dp-354 to dp-361) for a program's path and for names that only end like one.
+  - **Mutations:** six, all caught. The vectors caught none of the first four until the eight were added.
+  - **Found, not fixed:** a command that holds such a call still meets the first form (known gaps).
+  - **Release gate:** replay of 83,115 calls (316 sessions, packs `azure-devops,tfvc`, enforce): v0.4.0 and the new
+    code both allow 76209, deny 2878, ask 4028. No new refusal, no new question (12.75 per session, as v0.4.0), p99
+    77 ms with test suites running beside it. Gate: pass.
+  - **Counts now:** 4985 vectors (4977 before); 2286 tests passed, 35 skipped, 0 failed (`Category!=Timing`, in parts),
+    and 106 timing tests passed, run alone (Windows).

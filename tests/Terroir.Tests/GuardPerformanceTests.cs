@@ -453,6 +453,18 @@ public class GuardPerformanceTests
         Assert.True(median < Budget, $"{tool} dry runs: median of {Timing.Runs} runs took {median}");
     }
 
+    // A long word with no path in it, beside a row program. The optional path before a program's name was
+    // tried from every comma to the end of the word: quadratic, so the match limit refused a harmless call.
+    [Theory]
+    [InlineData("Bash")]
+    [InlineData("PowerShell")]
+    public void A_long_word_beside_a_row_program_does_not_reach_the_match_limit_of_the_autonomy_rule(string tool)
+    {
+        var command = "kubectl get pods; dotnet --info; echo " + string.Concat(Enumerable.Repeat("a,", 100 * 1024));
+
+        Assert.Equal(Decision.None, new AutonomyRule().Evaluate(Context(command, tool)).Decision);
+    }
+
     // A row program given thousands of words the guard cannot read (task 4c, round 2, N1): one pass
     // over the call, no try of each verb in each slot. Bash and PowerShell, and PowerShell after a
     // definition signal, where every call is read as each row program.

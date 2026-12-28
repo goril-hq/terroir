@@ -111,6 +111,11 @@ a version as its release notes, so each release needs its section here before it
   content and claims rules took the lines that follow for text. Some clean commits were refused for the same
   reason, and now pass: a message that names `<<EOF`, a shift on the commit's line.
 
+- **A long command that only names a program of the deploy and restricted rows is no longer refused for its
+  length.** `kubectl get pods` beside a very long word with commas in it (200 KB) passed the 200 ms pattern
+  limit each time, and a command of 1 MB could on a busy machine. The verdicts are otherwise the same. One that
+  also holds a deploy, quoted or a dry run, still can: `docs/known-gaps.md`, the follow-ups.
+
 - **A Bash array assignment that stands alone no longer gets a command refused.** `files+=("$f")`,
   `a[1]=$PWD`, `a[$i]=x` and `a=("$f" "$g")` were refused as "a program held in a variable"; they run no
   program and now pass.
