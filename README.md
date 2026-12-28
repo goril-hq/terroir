@@ -11,7 +11,7 @@ A guard and, later, an operator for AI coding sessions on my own machine.
 It was named `apdlc` up to v0.3.x; v0.4.0 is the first version named terroir. To move an installed
 `apdlc`: [the migration](docs/installation.md#move-from-apdlc-to-terroir).
 
-Today (v0.4.0) it is a **policy check on every tool call a Claude Code session makes**: before a
+Today (v0.5.0) it is a **policy check on every tool call a Claude Code session makes**: before a
 command runs or a file is written, a hook sends the call to a small local service, `terroir`, which
 decides from rules whether it may go ahead. It stops a session from pushing, merging, writing to a
 board or leaking a secret without my word, and keeps an audit of every verdict. It runs as a
