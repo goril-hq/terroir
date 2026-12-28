@@ -69,12 +69,22 @@ applies §7.8.
 ## 4. Escalation, approval and delivery plans (§6.5, §6.6)
 
 An escalation is a record with every §6.5.2 field, shown in the tower and in the session; the item
-moves to `Escalated`. An approval (ADR 0006, extended by the decision log of 2026-11-29) refers to
-an action ID, an escalation ID, or, under granularity `plan` only, a delivery plan ID; it comes
-through chat or the tower. Under `plan`, the dispatcher passes a write only if it matches an item of
-an approved, unexpired plan exactly; under `per-write` (the first Project's Client), each item is
-approved as its own action. A plan expires when the diff changes, when executed, or after 24 h. No
-reminder before the tower exists; afterwards the tower highlights escalations and delivery screens
+moves to `Escalated`. An approval (ADR 0006, amended by the decision log of 2026-11-29 and
+2026-12-09) refers to an action ID, an escalation ID, or, under granularity `plan` only, a delivery
+plan ID.
+
+An action or a plan is approved by the user's presence (Windows Hello first) on its page, served by
+the service on the loopback port. A chat message, or a click without presence, releases no write; the
+answer to an escalation may come through chat, and releases none either. The service, not the session,
+then runs the write. Under `plan`, it runs each item of the approved, unexpired plan when the session
+asks for it; under `per-write` (the first Project's Client), each item it runs is approved as its own
+action. Pushes stay with the session: the dispatcher passes a push that matches an item of an approved
+plan exactly, and asks for any other in Claude Code's own prompt. An action not approved in 24 h
+expires; a plan expires when the diff changes, when every item has run, or after 24 h. All of this is
+designed (I2, `docs/superpowers/specs/2026-12-09-wall-design.md`); what holds until then is in
+`docs/security-and-autonomy.md`, section 3.
+
+No reminder before the full tower exists (I5); afterwards the tower highlights escalations and delivery screens
 older than the Project's reminder delay (H08). Silence never approves.
 
 ## 5. Exhaustion (§9.5)
