@@ -4393,6 +4393,45 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "allow"
+    },
+    {
+      "id": "gc-331",
+      "name": "bash: a program git runs, appended to its variable",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "GIT_SSH_COMMAND+=$x; git fetch"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "gc-332",
+      "name": "bash: a program git runs, set as element 0 of its variable",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "GIT_SSH_COMMAND[0]=$x; git fetch"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "gc-333",
+      "name": "bash: a literal appended to such a variable",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "GIT_SSH_COMMAND+=ssh; git fetch"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "ask"
     }
   ]
 }

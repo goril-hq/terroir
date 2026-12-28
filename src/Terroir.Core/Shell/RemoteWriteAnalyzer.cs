@@ -2367,10 +2367,8 @@ public sealed partial class RemoteWriteAnalyzer(Func<string, string?> resolve)
 
     private static readonly string[] PosixShells = ["sh", "bash", "zsh", "dash", "ksh"];
 
-    // A stage of assignments only: NAME=value, the value quoted or a run of non-blank characters.
-    private const string AssignmentsOnly = @"^(?:[A-Za-z_]\w*=(?:""(?:[^""\\]|\\.)*""|'[^']*'|[^\s'""]*)\s*)+$";
-
-    // The same, each value being one substitution (as ShellParser names it) and nothing else.
+    // A stage of assignments only (AssignmentsOnly, PosixArrayAssignments.cs), each value being one
+    // substitution (as ShellParser names it) and nothing else.
     private const string SubstitutionsOnly = @"^(?:[A-Za-z_]\w*=""?\$__terroir_sub\d+__""?\s*)+$";
 
     /// <summary>
@@ -2385,6 +2383,7 @@ public sealed partial class RemoteWriteAnalyzer(Func<string, string?> resolve)
         ProgramCallWords.Clear();
         _mentioned = null;
         _mentionSource = command;
+        _sourceHoldsLiteral = null;
         ProgramUnread = null;
         _programCallText = 0;
         return PosixRuns(command, 0);
@@ -2626,14 +2625,14 @@ public sealed partial class RemoteWriteAnalyzer(Func<string, string?> resolve)
                 ? Ps.RxMatches(form, @"(?<![\w$])([A-Za-z_]\w*)=").Select(a => a.Groups[1].Value).ToHashSet(StringComparer.Ordinal)
                 : null;
             if (formText != stage && form.Contains("__terroir_sub", StringComparison.Ordinal) &&
-                Ps.CMatch(form, AssignmentsOnly) && !Ps.CMatch(form, SubstitutionsOnly))
+                Ps.CMatches(form, AssignmentsOnly) is { Success: true } mixed && !Ps.CMatch(form, SubstitutionsOnly))
             {
-                foreach (Match a in Ps.RxMatches(form, @"(?<![\w$])([A-Za-z_]\w*)="))
+                if (MayEvaluateIndex(form, mixed) && SourceHoldsLiteral(command))
                 {
-                    vars.Remove(a.Groups[1].Value);
-                    substituted.Remove(a.Groups[1].Value);
+                    return (scripts, resolved, IndexReason);
                 }
 
+                Forget(mixed);
                 continue;
             }
 
@@ -2660,14 +2659,19 @@ public sealed partial class RemoteWriteAnalyzer(Func<string, string?> resolve)
             // Behind a keyword (then X=1) the assignment is not certain to run, so it lands here too,
             // and the name is unknown rather than a value the walk could trust.
             var bare = Unkeyworded(stage, bash: true).Trim();
-            if (Ps.CMatch(bare, AssignmentsOnly))
+            // An array's assignment lands here as well: element 0 is the variable itself (p[0]=git, then
+            // $p push), and an append changes its value.
+            // A substitution after it (a[1]=$x $(printf git)) is a program: the stage's text has a blank there,
+            // its form keeps the word, so an array's stage counts only when both read as assignments.
+            if (Ps.CMatches(bare, AssignmentsOnly) is { Success: true } only &&
+                (formText == stage || !only.Groups["array"].Success || Ps.CMatch(form, AssignmentsOnly)))
             {
-                foreach (Match a in Ps.RxMatches(bare, @"(?<![\w$])([A-Za-z_]\w*)="))
+                if (MayEvaluateIndex(bare, only) && SourceHoldsLiteral(command))
                 {
-                    vars.Remove(a.Groups[1].Value);
-                    substituted.Remove(a.Groups[1].Value);
+                    return (scripts, resolved, IndexReason);
                 }
 
+                Forget(only);
                 continue;
             }
 
@@ -2955,6 +2959,15 @@ public sealed partial class RemoteWriteAnalyzer(Func<string, string?> resolve)
         }
 
         return (scripts, resolved, null);
+
+        void Forget(Match assignments)
+        {
+            foreach (Capture name in assignments.Groups["name"].Captures)
+            {
+                vars.Remove(name.Value);
+                substituted.Remove(name.Value);
+            }
+        }
 
         void Mark(string name, bool fromOutputNow)
         {
@@ -3714,11 +3727,12 @@ public sealed partial class RemoteWriteAnalyzer(Func<string, string?> resolve)
             return "sh -c or eval texts nested too deep: they cannot be read before they run.";
         }
 
-        var analyser = new RemoteWriteAnalyzer(resolve) { _mentionSource = _mentionSource, _mentioned = _mentioned };
+        var analyser = new RemoteWriteAnalyzer(resolve) { _mentionSource = _mentionSource, _mentioned = _mentioned, _sourceHoldsLiteral = _sourceHoldsLiteral };
         var (innerScripts, innerResolved, unreadable) = analyser.PosixRuns(text, depth + 1);
         scripts.AddRange(innerScripts);
         resolved.AddRange(innerResolved);
         definesAlias = analyser._definesAlias;
+        _sourceHoldsLiteral ??= analyser._sourceHoldsLiteral;
         ProgramCalls.AddRange(analyser.ProgramCalls);
         ProgramCallWords.AddRange(analyser.ProgramCallWords);
         ProgramUnread ??= analyser.ProgramUnread;

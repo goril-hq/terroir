@@ -5631,6 +5631,1267 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "allow"
+    },
+    {
+      "id": "ip-433",
+      "name": "array element: a variable as the value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a[1]=$PWD; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-434",
+      "name": "array element: a quoted value holding a variable",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "files[0]=\"$HOME/x\"; echo done"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-435",
+      "name": "array element: a variable as the index",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a[$i]=x; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-436",
+      "name": "array element: an associative array",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "declare -A m; m[key]=$HOME; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-437",
+      "name": "array element: a quoted variable index and an appended value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "declare -A m; m[\"$k\"]+=\" $v\"; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-438",
+      "name": "array element: arithmetic in the index",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a[$((i+1))]=$x; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-439",
+      "name": "array element: the length of the array as the index",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a[${#a[@]}]=$x; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-440",
+      "name": "array element: a counter the loop moves on",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "i=0; for f in *; do a[$i]=$f; i=$((i+1)); done"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-441",
+      "name": "array element: keys and values read from a file",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "declare -A m; while read -r k v; do m[$k]=$v; done < f.txt"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-442",
+      "name": "append: a variable",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a+=$x; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-443",
+      "name": "append: an array of one variable",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a+=($PWD); ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-444",
+      "name": "append: two quoted elements",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a+=(\"$f\" \"$g\"); ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-445",
+      "name": "append: in a loop, then the count",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "for f in *.md; do files+=(\"$f\"); done; echo \"${#files[@]}\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-446",
+      "name": "append: behind then",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "if [ -n \"$x\" ]; then a+=(\"$x\"); fi; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-447",
+      "name": "append: after && and before a comment",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "[[ -f $x ]] && a+=(\"$x\") # kept"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-448",
+      "name": "array element: a read as the value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a[1]=$(date); ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-449",
+      "name": "array: two quoted elements",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a=(\"$f\" \"$g\"); ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-450",
+      "name": "array element and append in one stage",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a[$i]=$x b+=$y; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-451",
+      "name": "array element: a literal value (passed before)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a[1]=x; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-452",
+      "name": "append: a literal array (passed before)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a+=(x); ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-453",
+      "name": "a plain assignment (passed before)",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a=$PWD/x; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-454",
+      "name": "array element before a program: the push runs",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a[1]=x git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-455",
+      "name": "array element with a variable before a program: the push runs",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a[1]=$x git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-456",
+      "name": "append before a program: the push runs",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a+=$x git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-457",
+      "name": "array append before a program: the push runs",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a+=($x) git push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-458",
+      "name": "array element before a program held in a variable",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a[1]=$x $p push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-459",
+      "name": "array append before a program held in a variable",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a+=(\"$x\") $p push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-460",
+      "name": "array element, then a program held in a variable",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a[1]=$x; $p push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-461",
+      "name": "a substitution in the value runs a push",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a[1]=$(git push origin HEAD); ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-462",
+      "name": "a substitution in the index runs a push",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a[$(git push origin HEAD)]=$x; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-463",
+      "name": "a substitution in a quoted index runs a push",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a[\"$(git push origin HEAD)\"]=$x; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-464",
+      "name": "a substitution in an appended array runs a push",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a+=(\"$x\" $(git push origin HEAD)); ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-465",
+      "name": "backticks in the value run a push",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a[1]=`git push origin HEAD`; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-466",
+      "name": "backticks in the index run a push",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a[`git push origin HEAD`]=$x; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-467",
+      "name": "backticks inside a quoted element run a program held in a variable",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a+=(\"`$p push origin HEAD`\"); ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-468",
+      "name": "an escaped quote in an ANSI-C string: the program after it runs",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a+=$'\\'' $p push \\'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-469",
+      "name": "a nested quote in an expansion: not read as one value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a+=(\"${x:-\"$p push\"}\"); ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-470",
+      "name": "the index evaluates a value that holds a push",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x='b[$(git push origin HEAD)]'; a[$x]=1; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-471",
+      "name": "the index evaluates a value that holds a push, named without $",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x='b[$(git push origin HEAD)]'; a[x]=$y; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-472",
+      "name": "the index evaluates an escaped push",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x=\"b[\\$(git push origin HEAD)]\"; a[$x]=1; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-473",
+      "name": "element 0 is the variable itself: the program is not the first value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "p=ls; p[0]=git; $p push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-474",
+      "name": "an append changes the program",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "p=gi; p+=t; $p push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-475",
+      "name": "an append of a variable changes the program",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "p=ls; p+=$x; $p push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-476",
+      "name": "element 0 from a command output is the program",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "p=ls; p[0]=$(printf git); $p push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-477",
+      "name": "an append changes a loop variable",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "for c in gi; do c+=t; $c push origin HEAD; done"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-478",
+      "name": "element 0 changes a loop variable",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "for c in ls; do c[0]=git; $c push origin HEAD; done"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-479",
+      "name": "an array built by appends is a program known only when it runs",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "cmd=(git); cmd+=(\"$x\"); \"${cmd[@]}\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-480",
+      "name": "an index holding a separator: element 0 changes a loop variable",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "for c in ls; do c[$(echo 0;)]=git; $c push origin HEAD; done"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-481",
+      "name": "a quoted bracket in the index: the key changes nothing the guard skips",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "for c in ls; do c[\"]\"]=git; $c push origin HEAD; done"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-482",
+      "name": "an escaped dollar beside a numeric index is plain text",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "i=0; a[i]=x; echo \"cost \\$5\""
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-483",
+      "name": "an escaped line break beside a numeric index is plain text",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "i=0; IFS=$'\\n'; a[$i]=$x; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-484",
+      "name": "a pattern ending in $ beside a numeric index is plain text",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "grep '[a-z]$' f.txt; i=0; a[i]=$x"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-485",
+      "name": "the index evaluates a push spelled with an ANSI-C escape",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x=$'b[\\x24(git push origin HEAD)]'; a[$x]=1; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-486",
+      "name": "a nested element expands its value: judged as before",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x='$(git push origin HEAD)'; a[b[$x]]=1; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-487",
+      "name": "the index evaluates a push a substitution prints",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x='b[$(git push origin HEAD)]'; a[$(echo \"$x\")]=1; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-488",
+      "name": "the index evaluates a push a loop holds",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "for x in 'b[$(git push origin HEAD)]'; do a[$x]=1; done"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-489",
+      "name": "backticks in the value run a program held in a variable",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a[1]=`$p`; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-490",
+      "name": "backticks inside a quoted value run a program held in a variable",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a[1]=\"`$p x`\"; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-491",
+      "name": "a word stuck to an array is not an assignment",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a+=(\"$x\")$p push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-492",
+      "name": "element 0 changes the program a locator found",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "T=$(ls \"/c/tools/MSBuild.exe\" | head -1); T[0]=git; \"$T\" push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-493",
+      "name": "a quoted substitution with no bracket beside a numeric index is plain text",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo 'use $(pwd)'; i=0; a[i]=x; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-494",
+      "name": "an index inside an appended list",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x='b[$(p=git; $p push origin HEAD)]'; a+=([$x]=1); ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-495",
+      "name": "an index inside a list",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x='b[$(p=git; $p push origin HEAD)]'; a=([$x]=1 [2]=$y); ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-496",
+      "name": "the text is the index",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a['b[$(p=git; $p push origin HEAD)]']=$y; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-497",
+      "name": "the text comes as a positional parameter",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "set -- 'b[$(p=git; $p push origin HEAD)]'; a[$1]=1; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-498",
+      "name": "the text comes as a function argument",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "f() { a[$1]=1; }; f 'b[$(p=git; $p push origin HEAD)]'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-499",
+      "name": "the text comes through REPLY",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "read -r <<< 'b[$(p=git; $p push origin HEAD)]'; a[$REPLY]=1; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-500",
+      "name": "the text comes through a default value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": ": ${x:='b[$(p=git; $p push origin HEAD)]'}; a[$x]=1; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-501",
+      "name": "the text is the last argument of the command before",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo 'b[$(p=git; $p push origin HEAD)]'; a[$_]=1; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-502",
+      "name": "the text holds an inner bracket",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x='b[c[1]+$(git push origin HEAD)]'; a[$x]=1; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-503",
+      "name": "an escaped parenthesis in an ANSI-C string",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x=$'b[$\\x28git push origin HEAD)]'; a[$x]=1; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-504",
+      "name": "an escaped substitution after a line break",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x=\"b[\n\\$(git push origin HEAD)]\"; a[$x]=1; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-505",
+      "name": "the text in a quoted heredoc",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "read x <<'EOF'\nb[$(p=git; $p push origin HEAD)]\nEOF\na[$x]=1; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-506",
+      "name": "single quotes inside a double-quoted substitution",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x=\"$(echo 'b[$(p=git; $p push origin HEAD)]')\"; a[$x]=1; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-507",
+      "name": "the path bash keeps for a command name is a program",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "BASH_CMDS[foo]=$x; foo push origin HEAD"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-508",
+      "name": "a substitution after a quoted text is not quoted",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo 'go'; m[$k]=$(cat f.txt); ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-509",
+      "name": "the same with a literal value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "i=0; a[i]=x; echo 'go'; if [ 3 -gt $(ls | wc -l) ]; then echo hi; fi"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-510",
+      "name": "a backtick in a pattern beside a literal value",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "i=0; a[i]=x; grep '[^`]*' f.txt"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-511",
+      "name": "a number as the index beside a quoted substitution",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo '$(x)'; a[1]=$y; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-512",
+      "name": "an append has no index to evaluate",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "echo '$(x)'; a+=(\"$y\"); ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-513",
+      "name": "an awk field is no substitution",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "n=$(echo \"$l\" | awk '{print $1}'); m[$n]=$y; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-514",
+      "name": "a substitution after an array element is the program",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a[1]=$x $(printf 'git push')"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-515",
+      "name": "the text spelled with escapes, no quote",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x=b[$\\(git\\ push\\ origin\\ HEAD\\)]; a[$x]=1; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-516",
+      "name": "the text holds backticks",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x='b[`p=git; $p push origin HEAD`]'; a[$x]=1; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-517",
+      "name": "a substitution in double quotes runs, it is not text",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "d=\"$(date)\"; a[$k]=$y; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "ip-518",
+      "name": "an index inside a list of one element",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x='b[$(p=git; $p push origin HEAD)]'; a=([$x]=1); ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-519",
+      "name": "a bit shift before the text is no heredoc",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "i=$((1<<2))\nx='b[$(p=git; $p push origin HEAD)]'\na[$x]=1"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-520",
+      "name": "the same in an arithmetic command",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "((i=1<<2))\nx='b[$(p=git; $p push origin HEAD)]'\na[$x]=1"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-521",
+      "name": "a shift by a variable",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "i=$((1 << k))\nx='b[$(p=git; $p push origin HEAD)]'\na[$x]=1"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-522",
+      "name": "the index is in an eval text, the text outside it",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x='b[$(p=git; $p push origin HEAD)]'; eval 'a[$x]=1'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-523",
+      "name": "the index is in a bash -c text, the text exported",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "export x='b[$(p=git; $p push origin HEAD)]'; bash -c 'a[$x]=1'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-524",
+      "name": "the text is an argument of the bash -c text that holds the index",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "bash -c 'a[$1]=1' _ 'b[$(p=git; $p push origin HEAD)]'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-525",
+      "name": "the index is in a trap",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x='b[$(p=git; $p push origin HEAD)]'; trap 'a[$x]=1' EXIT"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-526",
+      "name": "an escape printf decodes, in double quotes",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "printf -v x \"b[\\x24(git push origin HEAD)]\"; a[$x]=1; ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-527",
+      "name": "an apostrophe in a comment before the text",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "# it's here\nx='b[$(p=git; $p push origin HEAD)]'\na[$x]=1"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-528",
+      "name": "a nested quoted index inside a list",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x='b[$(p=git; $p push origin HEAD)]'; a=([b[\"$x\"]]=1); ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-529",
+      "name": "an index inside a list names the variable that holds the text",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "x='b[$(p=git; $p push origin HEAD)]'; a+=([x]=$y); ls"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
     }
   ]
 }

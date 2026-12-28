@@ -78,7 +78,7 @@ cover() {
       add AppTargetsTests ProjectRulesTests ;;
     src/Terroir.Core/Shell/Ps*.cs)
       add PsIndirectionTests HereStringWriteTests AnalyzerTimeoutTests RegexTimeoutTests RemoteWritesVectorTests ;;
-    src/Terroir.Core/Shell/RemoteWriteAnalyzer.cs | src/Terroir.Core/Shell/HttpCallAnalysis.cs | src/Terroir.Core/Shell/PosixProgramLeaves.cs)
+    src/Terroir.Core/Shell/RemoteWriteAnalyzer.cs | src/Terroir.Core/Shell/HttpCallAnalysis.cs | src/Terroir.Core/Shell/PosixProgramLeaves.cs | src/Terroir.Core/Shell/PosixArrayAssignments.cs)
       add AnalyzerTimeoutTests HereStringWriteTests ReplaceEachTests RemoteWritesVectorTests ;;
     src/Terroir.Core/Shell/GitCallAnalysis.cs | src/Terroir.Core/Shell/ShellWrites.cs)
       add JoinContinuationsTests ShellNestingTests RemoteWritesVectorTests GuardPathsTests VectorRuleTests ProjectResolverTests ConcurrencyTests ;;
