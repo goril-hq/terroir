@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.Versioning;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Win32.SafeHandles;
@@ -63,7 +64,8 @@ public sealed class ControlStateException(string message, Exception? inner = nul
 /// <c>own</c> gives a file the owner a service install wants. It gets the path and, only for a file
 /// the lift has just created, its open handle. Only loosening calls it, for each file it writes and
 /// before the state is replaced: when it fails, the lift stops and the state stands. A kill never
-/// calls it, so an owner can never stop one.
+/// calls it, so an owner can never stop one. With <c>own</c>, on Linux and macOS, the lift is root in
+/// a folder of the service account: it opens the lock and the log without following a link.
 /// </para>
 /// </summary>
 public sealed class ControlStore(string dataRoot, Func<string, string>? readState = null, Action? beforeReplace = null, Action<string, SafeFileHandle?>? own = null)
@@ -403,13 +405,13 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
     // The exclusive lock file covers the CLI and the service (separate processes); Gate covers threads.
     // The wait ends at 5 s, or at the request deadline when one runs, so a call on a deadline path
     // never blocks past it: the caller then gets an exception, and Read (no lock) is not concerned.
-    private FileStream TakeLock()
+    private FileStream TakeLock(string action)
     {
         var end = DateTime.UtcNow + LockWait;
         while (true)
         {
             Directory.CreateDirectory(dataRoot);
-            if (TryOpenLock() is { } held)
+            if ((own is null || OperatingSystem.IsWindows() ? TryOpenLock() : OpenThere(LockPath, exclusive: true, action)) is { } held)
             {
                 return held;
             }
@@ -498,7 +500,7 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
         lock (Gate)
         {
             var created = CreateOwned(LockPath, action);
-            using var fileLock = TakeLock();
+            using var fileLock = TakeLock(action);
             if (!created)
             {
                 // Only once it is open: a caller without rights has been told so, not that an owner is wrong.
@@ -563,10 +565,14 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
 
         var next = Apply(current, action, project, integration, entry);
         // Now, not by the append below, so that its owner is set, or refused, before the state is replaced.
-        if (own is not null && !CreateOwned(LogPath, action))
+        var created = CreateOwned(LogPath, action);
+        // Kept open until the line is added: what was looked at is what is written.
+        using var log = own is null || OperatingSystem.IsWindows() ? null : OpenThere(LogPath, exclusive: false, action);
+        if (own is not null && !created)
         {
-            using (new FileStream(LogPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+            if (log is null)
             {
+                using var there = new FileStream(LogPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
             }
 
             Own(LogPath, null, action);
@@ -591,7 +597,16 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
             }
         }
 
-        File.AppendAllText(LogPath, LogLine(action, project, integration, entry), new UTF8Encoding(false));
+        var line = LogLine(action, project, integration, entry);
+        if (log is null)
+        {
+            File.AppendAllText(LogPath, line, new UTF8Encoding(false));
+        }
+        else
+        {
+            log.Write(new UTF8Encoding(false).GetBytes(line));
+        }
+
         return next;
     }
 
@@ -744,6 +759,21 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
                 File.Delete(path);
                 throw;
             }
+        }
+    }
+
+    // Opens the lock or the log of a lift run as root, never through a link: the service account owns the
+    // folder and could put one there to make root write, or create, any file. Null: another holder has it.
+    [UnsupportedOSPlatform("windows")]
+    private static FileStream? OpenThere(string path, bool exclusive, string action)
+    {
+        try
+        {
+            return NoFollow.Open(path, exclusive);
+        }
+        catch (IOException e)
+        {
+            throw new ControlStateException($"{Path.GetFileName(path)} could not be opened ({e.Message}), {action} stopped: the control state is unchanged.", e);
         }
     }
 

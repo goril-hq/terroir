@@ -296,10 +296,14 @@ the global `terroir kill` (read in the code, not run).
   (`sudo ls -l`: plain files, link count 1): `sudo chown -h terroir <file>` (`_terroir` on macOS).
   Two lifts at the very same moment with no lock there can still leave the lock to root. Not run on macOS,
   where no install is tested.
-- A lift writes through a link, on Linux and macOS (2026-12-28, read in the code, not run): root opens
-  `control.lock` and appends to `control-log.jsonl` by path, in a data root the service account owns. A
-  compromised service could put a link there, and the next lift would add its log line to the file it names, or
-  create an empty one. It never gives that file away. Follow-up: open both without following links.
+- A lift writes through a hard link, on Linux and macOS (2026-12-28, not run): root opens `control.lock` and
+  `control-log.jsonl` in a data root the service account owns, and stops at a symbolic link there, but a hard
+  link looks like the file itself. A compromised service that can make one to a file of root would get a log
+  line added to it. Linux refuses that by default (`fs.protected_hardlinks`); macOS was not checked.
+- A lift can be made to wait, on Linux and macOS (2026-12-28, read in the code, not run): root reads
+  `control.json` and the kill markers with a plain open. A compromised service that puts a pipe there, or a link
+  to a device that never ends, holds `sudo terroir resume` until it is stopped by hand. Nothing is written or
+  shown, and the switch stays on. Follow-up: read them as the lock and the log are opened.
 - The Project of a call (audit SEC-A04, review of 2026-12-19), one follow-up each:
   - `core.commit-forbidden` and `core.commit-message` read the directory of a commit from
     `CommitAnalysis.CommitDirectory` (one plain `-C`, by pattern), not from `GitCall.Directory`

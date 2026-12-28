@@ -863,6 +863,95 @@ public sealed class KillSwitchTests : IDisposable
         Assert.Equal(2, File.ReadAllLines(_store.LogPath).Length);
     }
 
+    // Root lifts in a folder of the service account, which could put a link there: the lift must not write,
+    // or create, what the link names. Only a lift with an owner to set (a service install) is root's.
+    [PosixTheory]
+    [InlineData("control.lock", true)]
+    [InlineData("control.lock", false)]
+    [InlineData("control-log.jsonl", true)]
+    [InlineData("control-log.jsonl", false)]
+    public void A_lift_as_root_stops_at_a_link_and_writes_nothing_through_it(string file, bool targetExists)
+    {
+        KilledWithNoLockNorLog();
+        var before = File.ReadAllText(_store.StatePath);
+        var target = Path.Combine(_data.Path, "outside");
+        if (targetExists)
+        {
+            File.WriteAllText(target, "keep");
+        }
+
+        var link = Path.Combine(_data.Path, file);
+        File.CreateSymbolicLink(link, target);
+
+        var stopped = Assert.Throws<ControlStateException>(() =>
+            new ControlStore(_data.Path, own: (_, _) => { }).Change("resume", null, null, "user", ""));
+
+        Assert.Contains($"{file} could not be opened (it is a link), resume stopped", stopped.Message);
+        Assert.Equal(targetExists, File.Exists(target));
+        Assert.True(!targetExists || File.ReadAllText(target) == "keep", "the lift wrote through the link");
+        Assert.Equal(before, File.ReadAllText(_store.StatePath));
+    }
+
+    // A pipe must neither hold root's command for ever (no reader) nor take the line of a lift (a reader).
+    [PosixTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task A_lift_as_root_stops_at_a_pipe(bool read)
+    {
+        KilledWithNoLockNorLog();
+        using (var make = System.Diagnostics.Process.Start("mkfifo", [_store.LogPath]))
+        {
+            make.WaitForExit();
+            Assert.Equal(0, make.ExitCode);
+        }
+
+        // Open for both, a pipe opens at once and has a reader.
+        using var reader = read ? new FileStream(_store.LogPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite) : null;
+
+        await Assert.ThrowsAsync<ControlStateException>(() =>
+            Task.Run(() => new ControlStore(_data.Path, own: (_, _) => { }).Change("resume", null, null, "user", "")).WaitAsync(TimeSpan.FromSeconds(20)));
+
+        Assert.NotNull(new ControlStore(_data.Path).Read().KillAll);
+    }
+
+    // The lock root takes and the one the service takes (.NET's) are the same lock, both ways.
+    [Fact]
+    public void A_lift_as_root_respects_the_lock_and_holds_it()
+    {
+        KilledWithNoLockNorLog();
+        using (new FileStream(_store.LockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            var stopped = Assert.Throws<ControlStateException>(() =>
+                new ControlStore(_data.Path, own: (_, _) => { }).Change("resume", null, null, "user", ""));
+            Assert.Contains("locked by another process", stopped.Message);
+        }
+
+        var held = false;
+        new ControlStore(_data.Path, beforeReplace: () => held = Record.Exception(() =>
+        {
+            using var other = new FileStream(_store.LockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }) is IOException, own: (_, _) => { }).Change("resume", null, null, "user", "");
+
+        Assert.True(held, "the lock was free during the lift");
+        Assert.Null(_store.Read().KillAll);
+    }
+
+    // The log is added to, never written over.
+    [Fact]
+    public void A_lift_as_root_keeps_the_lines_of_the_log()
+    {
+        _store.Change("kill", null, null, "user", "first");
+        var before = File.ReadAllText(_store.LogPath);
+
+        new ControlStore(_data.Path, own: (_, _) => { }).Change("resume", null, null, "user", "second");
+
+        var after = File.ReadAllText(_store.LogPath);
+        Assert.StartsWith(before, after);
+        Assert.Equal(2, File.ReadAllLines(_store.LogPath).Length);
+        Assert.Contains("second", after);
+    }
+
     // The lift still has the file open for writing.
     private static string ReadWhileOpen(string path)
     {
