@@ -4,7 +4,30 @@ What changes for me in each version, newest first. The release workflow publishe
 a version as its release notes, so each release needs its section here before it is tagged
 (`docs/development.md`, Releases).
 
-## [Unreleased]
+## [0.5.0] - 2026-12-28
+
+**Enforcement can now start with one Project, and the kill switch and its lift hold where they did not.** No name,
+setting or data format has to change on an install of v0.4.0.
+
+**More calls are refused while a Project is killed or an integration is revoked**, in shadow too: those whose
+Project cannot be told. With no kill in place, the 83,505 calls recorded in my Projects get the same answers as
+from v0.4.0 (`docs/progress-log.md`, the release gate).
+
+### Upgrade
+
+From v0.4.0, with the new binary's own upgrade script (`docs/installation.md`, "Upgrade"). The plugin has not
+changed: nothing to reinstall in the Projects. Then:
+
+1. Run `terroir doctor`, elevated and not elevated.
+2. **If a `resume` or `restore` was run on this install before**, run `terroir resume --project <id>` once, elevated,
+   for a registered Project that is not killed: it lifts nothing and corrects the owner of the control files. On Linux
+   and macOS a lock or log an older lift left to root needs one more command: `docs/known-gaps.md`, "Control files
+   left to root".
+
+**Before a rollback to v0.4.0**, take the modes of single Projects out of `service.json`: v0.4.0 does not start with
+them (`docs/installation.md`, "Roll back").
+
+From `apdlc` (v0.3.x), use the migrate script instead: the section of v0.4.0 below.
 
 ### Added
 
@@ -132,6 +155,14 @@ a version as its release notes, so each release needs its section here before it
 - **Two release binaries are renamed: `terroir-<version>-win-arm64-experimental.exe` and
   `terroir-<version>-osx-x64-experimental`** (audit TEST-07). They are built as before, but no check runs
   them, and the name now says so. Adapt a script that downloads one by name. The other names stay.
+
+### Known limits
+
+- **The macOS install is still untested**: the service has never been installed on a Mac. The test suite and the
+  verdicts of the `osx-arm64` binary passed on one on 2026-12-28, just before the last rule change of this version
+  (#53). No Mac was free to run them again after it.
+- A folder named `terroir` before `restore` or `resume` is still read as the product, so
+  `git -C <path>/terroir restore` is refused (`docs/known-gaps.md`).
 
 ## [0.4.0] - 2026-12-26
 

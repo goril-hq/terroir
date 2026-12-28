@@ -1795,3 +1795,19 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     77 ms with test suites running beside it. Gate: pass.
   - **Counts now:** 4985 vectors (4977 before); 2286 tests passed, 35 skipped, 0 failed (`Category!=Timing`, in parts),
     and 106 timing tests passed, run alone (Windows).
+
+- **v0.5.0** (2026-12-28, branch `chore/release-v0.5.0`): 25 pull requests since v0.4.0. It holds claims by
+  compare-and-set #31, exact end-to-end verdicts #32, shadow or enforce per Project #33, the kill switch when a
+  call's Project cannot be told #41, the lifts #34, #39, #40, #42 and #47, the reads that no pipe holds #48 to #51,
+  the shell readings #35, #43, #44 and #46, the autonomy rule's patterns #53 and the suite on a Mac #52.
+  - **Gate** (`tools/replay/gate.mjs`, the published v0.4.0 binary checked against its SHA256SUMS, a fresh extraction,
+    2026-09-08 to 2026-12-28): replay of 83,505 calls (316 sessions, packs `azure-devops,tfvc`, enforce): v0.4.0 and
+    v0.5.0 both allow 76536, deny 2909, ask 4060. New refusals 0. Questions 12.85 per session, as v0.4.0; none is new,
+    none is gone. p50 9 ms, p90 23, p99 34, max 237; no deadline refusal. Gate: pass.
+  - **Release dry run**, native builds included, on b373c9e (before #53 and #45): the image, both Linux binaries, the
+    `linux-arm64` verdicts (emulated, their first run) and both Windows binaries passed. The two macOS builds never
+    got a runner. #45 changed the base images after it.
+  - **macOS:** the last run that tested anything is the pass on the branch of #52, before #53 and #45: 2284 passed,
+    37 skipped. The run after #53 never got a runner.
+  - **Counts:** 2286 tests passed, 35 skipped, 0 failed (`Category!=Timing`), and 106 timing tests passed, run alone
+    (Windows), on the release content.
