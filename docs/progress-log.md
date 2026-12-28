@@ -1811,3 +1811,14 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     37 skipped. The run after #53 never got a runner.
   - **Counts:** 2286 tests passed, 35 skipped, 0 failed (`Category!=Timing`), and 106 timing tests passed, run alone
     (Windows), on the release content.
+- **A release gets each macOS binary that was built** (2026-12-28, branch `fix/release-macos-attach`; decision log,
+  the same day). No rule changed.
+  - **Fault:** on v0.5.0 the `osx-arm64` build passed and the `osx-x64` one never got a runner, twice; the job that
+    attaches them needed both, so the release has neither.
+  - **Built:** the job runs once the release succeeded, whatever became of the two builds. `attach-macos.sh` attaches
+    what was built and replaces its own lines in `SHA256SUMS`, so re-running the failed jobs adds the missing one.
+  - **Tests:** six, five on the script with a folder in place of the release, one on the workflow's condition. Five
+    broken versions, all caught (one by hanging instead of failing).
+  - **Not proved:** the job itself on GitHub, which only a tag runs. If its condition is read otherwise there, a
+    release stays without its macOS binaries, as before.
+  - **Counts:** 273 affected tests passed, 0 failed, 0 skipped (Windows).

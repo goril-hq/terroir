@@ -302,8 +302,9 @@ the new digests the same way (decision log, 2026-11-28).
   end-to-end verdicts, emulated, in a dry run too. `win-arm64` and `osx-x64` are never run, so their
   names end in `-experimental`. The image is pushed after the checks of its Linux binaries. The release waits
   for the Linux and Windows binaries only: `osx-arm64` and `osx-x64` (the macOS install is untested) are built on GitHub's macOS runners and
-  attached with their sums once both have built, so a release stays without them when those runners
-  never start (decision log, 2026-12-10).
+  attached with their sums afterwards (`.github/scripts/attach-macos.sh`), each one that was built. A release stays
+  without one whose runner never started (decision log, 2026-12-10 and 2026-12-28); to add it later, re-run the
+  failed jobs of that run (`gh run rerun <run> --failed`).
 
 The product, company and copyright in `Directory.Build.props` become the version details of
 `terroir.exe`, and `assets/brand/terroir.ico` its icon (Windows binaries only). The image carries the
