@@ -6892,6 +6892,32 @@
         "Cwd": "{fixture-root}"
       },
       "expect": "deny"
+    },
+    {
+      "id": "ip-530",
+      "name": "a program added to a variable set elsewhere is not that literal",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$p += 'ls'; & $p -la"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "ip-531",
+      "name": "the same with a plain assignment is that literal",
+      "kind": "call",
+      "input": {
+        "Tool": "PowerShell",
+        "In": {
+          "command": "$p = 'ls'; & $p -la"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
     }
   ]
 }

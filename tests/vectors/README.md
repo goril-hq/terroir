@@ -1230,4 +1230,4 @@ its value, so a program held in it is unknown from there on (ip-473 to ip-481, i
 stay refused (ip-507). The release gate found a `[ ]` in a quoted value read as an index: gf-070 to
 gf-073 of `gate-false-blocks.json` pin the pass, a glob (`[0-9]*`) included. gf-414 no longer states a `service` verdict: 81 vectors carry one.
 
-Counts: `indirect-programs.json` 529, `git-config.json` 333, `gate-false-blocks.json` 111, all files 4860.
+Counts: `indirect-programs.json` 531 (ip-530 and ip-531, 2026-12-28: `+=` is not `=`), `git-config.json` 333, `gate-false-blocks.json` 111, all files 4862.

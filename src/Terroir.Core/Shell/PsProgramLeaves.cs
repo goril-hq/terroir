@@ -25,10 +25,10 @@ public static partial class PsIndirection
             return leaves;
         }
 
-        foreach (Match m in Assignments(command))
+        foreach (var m in Assignments(command))
         {
-            var name = m.Groups["name"].Value;
-            var leaf = m.Groups["op"].Value == "=" && StatementRest(command, m.Index + m.Length, MaxCallText) is { } rest ? ProgramLeaf(rest.Trim(), leaves) : null;
+            var name = m.Name;
+            var leaf = m.Op == "=" && StatementRest(command, m.Index + m.Length, MaxCallText) is { } rest ? ProgramLeaf(rest.Trim(), leaves) : null;
             if (leaf is null || leaves.TryGetValue(name, out var was) && !was.Equals(leaf, StringComparison.OrdinalIgnoreCase))
             {
                 conflicting.Add(name);
@@ -57,11 +57,11 @@ public static partial class PsIndirection
     {
         var plain = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var other = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (Match m in Assignments(command))
+        foreach (var m in Assignments(command))
         {
-            var name = m.Groups["name"].Value;
+            var name = m.Name;
             var open = SkipBlanks(command, m.Index + m.Length);
-            var close = m.Groups["op"].Value == "=" && open < command.Length && command[open] == '{' ? Closing(command, open) : -1;
+            var close = m.Op == "=" && open < command.Length && command[open] == '{' ? Closing(command, open) : -1;
             var after = close + 1;
             while (close >= 0 && after < command.Length && command[after] is ' ' or '\t')
             {
@@ -88,7 +88,7 @@ public static partial class PsIndirection
             foreach (Match m in Ps.RxMatches(command, @"(?i)\[scriptblock\]\s*\$(?<name>\w+)"))
             {
                 var name = m.Groups["name"].Value;
-                if (!Assignments(command).Any(a => a.Groups["name"].Value.Equals(name, StringComparison.OrdinalIgnoreCase)) && !SetOtherwise(command, name))
+                if (!Assignments(command).Any(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) && !SetOtherwise(command, name))
                 {
                     plain.Add(name);
                 }

@@ -1583,6 +1583,27 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     session, as v0.4.0. p50 8 ms, p90 22, p99 32, max 244; no `core.deadline` refusal. Gate: pass.
     **Counts now:** 4860 vectors (4756 before), 81 with a `service` verdict; 2154 tests passed, 17 skipped, 0 failed
     (`Category!=Timing`), and 104 timing tests passed.
+- **The assignments a PowerShell command makes are shared safely between calls** (2026-12-28, branch
+  `fix/shared-assignments-race`). `Parallel_replay_matches_the_sequential_verdicts` failed on a loaded machine,
+  on other vectors each time.
+  - **Cause, proved:** `PsIndirection` keeps the assignments of the last command it read, for every call of the
+    process. It kept regex `Match` objects, which fill in their groups when first read: a second call reading
+    the same command met them empty, the rule failed (`NullReferenceException`), and the call was refused.
+    Present since the cache was added; it can only refuse (or ask, with the approval
+    marker), never let through: `core.remote-writes` and `core.self-protection` fail closed, reads included, and
+    `core.autonomy` treats a failed reading as a call it cannot read.
+  - **Built:** the cache keeps plain values (place, length, name, operator). No verdict changes.
+  - **A second cause, in the test:** `core.autonomy` goes on after "a pattern ran past its time limit", without
+    its full stop, and the replay looked for the sentence with it. Such a refusal, given by design on a loaded
+    machine, counted as a difference. The replay now knows it, and prints the reasons of a real difference.
+  - **Shown to catch:** the new test (16 workers read one new command at once, 1,000 times) failed in 3 runs of
+    3 before the fix, and passed in 3 of 3 after. Four mutations of the values kept: three failed a test; reading
+    `+=` as `=` failed none, and would have let `$p += 'ls'; & $p` pass: now ip-530, with ip-531 beside it.
+  - **Release gate:** replay of 82,170 calls (311 sessions, packs `azure-devops,tfvc`, enforce): v0.4.0 and the
+    new code both allow 75409, deny 2785, ask 3976; new refusals 0, no new or gone question. Questions 12.78 per
+    session, as v0.4.0. p50 10 ms, p90 26, p99 57, max 401; no `core.deadline` refusal. Gate: pass.
+    **Counts now:** 4862 vectors (4860 before), 81 with a `service` verdict; 2158 tests passed, 17 skipped, 0 failed
+    (`Category!=Timing`), and 104 timing tests passed.
 - **A Project's own kill acts when the Project cannot be told** (2026-12-28, branch `fix/shadow-project-kill`; the
   gap recorded by audit P1, Task 11, `docs/known-gaps.md`, section 13).
   - **Proved first:** each row was run against a scratch service in shadow: 10 cases of 10 went through, and the

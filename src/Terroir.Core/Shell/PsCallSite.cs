@@ -538,13 +538,13 @@ public static partial class PsIndirection
 
         var touched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         VariableValues(command, touched);
-        var assigned = Assignments(command).GroupBy(m => m.Groups["name"].Value, StringComparer.OrdinalIgnoreCase)
+        var assigned = Assignments(command).GroupBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
         var loops = Ps.RxMatches(command, ForeachVariable).GroupBy(m => m.Groups["name"].Value, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
         foreach (var (name, sets) in assigned)
         {
-            if (sets.Count == 1 && sets[0].Groups["op"].Value == "=" && !touched.Contains(name) && !loops.ContainsKey(name) && !Changed(command, name) &&
+            if (sets.Count == 1 && sets[0].Op == "=" && !touched.Contains(name) && !loops.ContainsKey(name) && !Changed(command, name) &&
                 StatementRest(command, sets[0].Index + sets[0].Length, MaxCallText) is { } rhs && ArrayWords(rhs, values) is { } words)
             {
                 splats[name] = [words];
