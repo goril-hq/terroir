@@ -302,9 +302,6 @@ the global `terroir kill` (read in the code, not run).
   `control-log.jsonl` in a data root the service account owns, and stops at a symbolic link there, but a hard
   link looks like the file itself. A compromised service that can make one to a file of root would get a log
   line added to it. Linux refuses that by default (`fs.protected_hardlinks`); macOS was not checked.
-- `terroir check-names` opens the files of the repository it scans, and `terroir vectors` a Project's vectors,
-  with a plain open (2026-12-28, read in the code, not run): on Linux and macOS a pipe there makes that command wait
-  until it is stopped. The service does not read them.
 - A script or a log of some 16 MB or more can be refused on a busy machine (2026-12-28, seen in a test; as before):
   each regex has 200 ms, and one pass over such a text takes about that. The refusal says that the rule failed.
 - A script that a command only names and the service has no right to read is not judged (2026-12-28, as before); one

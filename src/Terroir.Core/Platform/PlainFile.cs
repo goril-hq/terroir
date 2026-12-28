@@ -33,7 +33,10 @@ public static class PlainFile
         return ReadRest(file, [], MaxCheckedBytes);
     }
 
-    /// <summary>The file, to read forward only. <paramref name="share"/> is what Windows lets others do meanwhile.</summary>
+    /// <summary>
+    /// The file, to read forward only: on Linux and macOS setting its position does nothing (see
+    /// <see cref="NoFollow"/>). <paramref name="share"/> is what Windows lets others do meanwhile.
+    /// </summary>
     internal static FileStream Open(string path, FileShare share = FileShare.Read) => OperatingSystem.IsWindows()
         ? new FileStream(path, FileMode.Open, FileAccess.Read, share)
         : NoFollow.OpenReadThroughLinks(path);
@@ -48,6 +51,22 @@ public static class PlainFile
     internal static bool IsOwnStream(string path) => OwnStream.IsMatch(path);
 
     private static readonly Regex OwnStream = new(@"^/(?:dev/(?:stdin|tty|fd/\d+)|proc/self/fd/\d+)$", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// The lines of a file, one at a time. One that states its length is read to its end, however long; one
+    /// that states none (a device) stops at <see cref="MaxBytes"/>.
+    /// </summary>
+    internal static IEnumerable<string> ReadLines(string path)
+    {
+        using var file = Open(path);
+        using TextReader reader = file.Length > 0
+            ? new StreamReader(file, Encoding.UTF8, detectEncodingFromByteOrderMarks: true)
+            : new StringReader(ReadRest(file, [], MaxBytes));
+        while (reader.ReadLine() is { } line)
+        {
+            yield return line;
+        }
+    }
 
     /// <summary>The text of <paramref name="head"/>, the bytes already read, and of what follows them.</summary>
     internal static string ReadRest(FileStream file, ReadOnlySpan<byte> head, int max)

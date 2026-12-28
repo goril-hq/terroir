@@ -288,6 +288,8 @@ id and name only.
 terroir vectors --project D:\work\example D:\work\example\.claude\vectors
 ```
 
+A file it cannot read, or one over 16 MB, is named as not run, and the command fails.
+
 ### `terroir check-names`
 
 Checks that a repository holds none of a Project's private names (read from its
@@ -298,7 +300,8 @@ terroir check-names --repo . --project D:\work\example
 git ls-files -co --exclude-standard | terroir check-names --repo . --project D:\work\example --files-from -
 ```
 
-With `--files-from`, only the listed paths are scanned (git-ignored files left out).
+With `--files-from`, only the listed paths are scanned (git-ignored files left out). A file it cannot read is
+named as not checked, and the command fails.
 
 ### `terroir service script` and `terroir service config`
 

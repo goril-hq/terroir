@@ -61,7 +61,7 @@ add() {
 cover() {
   case "$1" in
     src/Terroir.Core/Platform/PlainFile.cs | src/Terroir.Core/Platform/NoFollow.cs)
-      add ProjectFileReadsTests RuleFileReadsTests KillSwitchTests DoctorTests ;;
+      add ProjectFileReadsTests RuleFileReadsTests KillSwitchTests DoctorTests CommandFileReadsTests PrivateNamesTests ;;
     src/Terroir.Core/Rules/RemoteWritesRule.cs | src/Terroir.Core/Rules/ForgePacks.cs)
       add RemoteWritesVectorTests RefusalAuditTests AnalyzerTimeoutTests PsIndirectionTests HereStringWriteTests ;;
     src/Terroir.Core/Rules/AutonomyRule.cs)
@@ -103,7 +103,7 @@ cover() {
     src/Terroir.Core/Hooks/SecretStore.cs)
       add SecretStoreTests ;;
     src/Terroir.Core/Privacy/*)
-      add PrivateNamesTests PreCommitHookTests ;;
+      add PrivateNamesTests PreCommitHookTests CommandFileReadsTests ;;
     src/Terroir.Core/Shadow/*)
       add ShadowComparisonTests DispatcherFailClosedTests ;;
     *) return 1 ;;

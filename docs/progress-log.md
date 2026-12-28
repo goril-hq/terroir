@@ -1752,3 +1752,17 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     POSIX and were not seen to fail first.
   - **Counts now:** 2256 tests passed, 32 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
     alone (Windows).
+- **`check-names` and `vectors` do not wait on a file** (2026-12-28, branch `fix/command-file-reads`; the gap left by the
+  slice before). No rule changed.
+  - **Fault:** both read the files of a repository or a Project with a plain open: a pipe held the command, and a file
+    held by another program ended it with a stack trace.
+  - **Built:** both open through `PlainFile`. A file not read is named and fails the command, since it may hold a
+    private name; the others are still checked. `check-names` still reads a text of any length, a line at a time.
+  - **Left as it was:** `--files-from` waits on a pipe. It is the caller's own argument, and may be one on purpose.
+  - **Tests:** seven in `CommandFileReadsTests`. The held file and length tests failed before the change; the pipe and
+    device tests need POSIX and were not seen to fail first.
+  - **After the first CI run:** on Linux `check-names` missed any name in the first 8 KB of a text, seen by six tests.
+    It read them to tell a binary file, then set the stream back to the start, which does nothing on a file opened not
+    to wait. The file is now opened again for its lines.
+  - **Counts now:** 2261 tests passed, 34 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
+    alone (Windows).
