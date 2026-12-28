@@ -1704,7 +1704,6 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     two messages say what is wrong and what to do; a lift still reads every marker, however many (known gaps).
   - **Counts now:** 2226 tests passed, 22 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
     alone (Windows).
-@@COUNTS@@
 - **A Project's own files cannot hold the service** (2026-12-28, branch `fix/project-file-reads`; the gap recorded by
   the slice before). No rule changed.
   - **Fault:** `project.json` and the policies beside it were read with a plain open, on every call in the Project, by
@@ -1719,4 +1718,5 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     restricted list had been read before it changed behind a link: it now gives the strictest level of each row.
     `terroir doctor` and `check-names` read these files the same way, and doctor reports one it cannot read.
   - **Found, not fixed:** the rules read other files the same way (known gaps).
-@@COUNTS2@@
+  - **Counts now:** 2232 tests passed, 26 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
+    alone (Windows).
