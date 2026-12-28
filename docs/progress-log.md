@@ -1739,5 +1739,7 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   - **Release gate:** replay of 83,115 calls (316 sessions, packs `azure-devops,tfvc`, enforce): v0.4.0 and the new
     code both allow 76209, deny 2878, ask 4028. No new refusal, no new question (12.75 per session, as v0.4.0), p99
     33 ms. Gate: pass.
+  - **After the first CI run:** the `/dev/shm` test failed on Linux, by its own fault: it ran with a container's path
+    map, which shows no `/dev`, so the rule opened nothing. It now runs as a native install does. No code changed.
   - **Counts now:** 2254 tests passed, 30 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
     alone (Windows).

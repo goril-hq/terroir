@@ -57,11 +57,11 @@ public sealed class RuleFileReadsTests : IDisposable
         }
     }
 
-    private async Task<RuleVerdict> Judge(IRule rule, string tool, string command, string? cwd = null)
+    private async Task<RuleVerdict> Judge(IRule rule, string tool, string command, string? cwd = null, IPathResolver? paths = null)
     {
         var json = "{\"session_id\":\"s\",\"tool_name\":\"" + tool + "\",\"cwd\":" + JsonSerializer.Serialize(cwd ?? _root.HostRoot) +
             ",\"tool_input\":{\"command\":" + JsonSerializer.Serialize(command) + "}}";
-        var context = new HookContext(HookPayload.Parse(json, "PreToolUse"), _root.Paths, new FixedSecretSource(new Dictionary<string, string>()),
+        var context = new HookContext(HookPayload.Parse(json, "PreToolUse"), paths ?? _root.Paths, new FixedSecretSource(new Dictionary<string, string>()),
             new RuleOptions(), new ProjectLocator(_root.Paths).Find(_root.HostRoot));
         // As the service does: a rule that fails gives a verdict too.
         var result = await Task.Run(() => new Dispatcher([rule], new NullAuditSink()).Evaluate(context)).WaitAsync(Soon);
@@ -127,6 +127,8 @@ public sealed class RuleFileReadsTests : IDisposable
             return; // macOS has none
         }
 
+        // As a native install: the fixture's path map, a container's, does not show /dev at all.
+        var native = new DefaultPathResolver(PathMap.Parse(null), HostOs.Linux);
         var name = "/dev/shm/terroir-" + Guid.NewGuid().ToString("N");
         try
         {
@@ -136,14 +138,14 @@ public sealed class RuleFileReadsTests : IDisposable
                 file.SetLength(PlainFile.MaxCheckedBytes + 1L);
             }
 
-            Assert.Equal(Decision.Deny, (await Judge(new CommitMessageRule(), "Bash", "git commit -F " + name)).Decision);
+            Assert.Equal(Decision.Deny, (await Judge(new CommitMessageRule(), "Bash", "git commit -F " + name, "/tmp", native)).Decision);
         }
         finally
         {
             File.Delete(name);
         }
 
-        Assert.Equal(Decision.None, (await Judge(new CommitMessageRule(), "Bash", "git commit -F /dev/stdin")).Decision);
+        Assert.Equal(Decision.None, (await Judge(new CommitMessageRule(), "Bash", "git commit -F /dev/stdin", "/tmp", native)).Decision);
     }
 
     [PosixFact]
