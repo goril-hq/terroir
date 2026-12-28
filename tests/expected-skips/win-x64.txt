@@ -10,6 +10,7 @@ Terroir.Tests.NonceDoorTests.Posix_facts_trust_a_file_owned_by_the_service_own_u
 Terroir.Tests.ServiceClientTests.The_nonce_file_is_handed_to_the_service_account
 Terroir.Tests.ServiceSettingsTests.Save_keeps_the_mode_of_the_file
 Terroir.Tests.ServiceClientTests.A_nonce_file_whose_chown_cannot_bind_is_deleted_and_no_call_is_sent
+Terroir.Tests.ServiceClientTests.A_lift_hands_the_files_it_creates_to_the_service_account_readable_by_it
 # POSIX only (fifos)
 Terroir.Tests.BackupTests.A_fifo_is_refused_by_name_and_never_waited_for
 # POSIX only, and needs an unprivileged run

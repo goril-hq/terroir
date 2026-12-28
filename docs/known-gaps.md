@@ -201,17 +201,32 @@ name and a trailing dot are followed to the real place (2026-12-27).
 
 ## 13. A Project's own kill or revocation when the Project cannot be told
 
-`terroir kill --project` and `terroir revoke` act on the calls of one Project, so the kill switch rule needs
-the call's Project. When it cannot be told, only the global switch is looked at. In enforce, a change is
-then refused for another reason (`core.project-scope`, `core.project-access`, or HTTP 500). In shadow
-those refusals are only recorded, so the call goes through. A call through an integration counts as a
-change here, a read included. The global `terroir kill` always acts. All rows were read in the code, not run.
+`terroir kill --project` and `terroir revoke` act on the calls of one Project. When the Project of a call
+cannot be told, the kill switch rule judges every Project the call may belong to, in shadow and in enforce
+(2026-12-28): both Projects of a call that touches two; every Project when a `git -C` directory is built at
+run time or the git call cannot be read (an alias defined with `-c`, options held in a variable); and, for
+a registered Project whose `project.json` is missing or broken, or whose root the service cannot read, any
+killed or revoked id that no readable registered Project has (by elimination).
+Until then only the global switch was looked at, and in shadow such a call went through (each of the three
+rows recorded here was run before the fix). What is left is below. The global `terroir kill` always acts.
 
 | Probe | Shell | What runs | Found | Closed by |
 |---|---|---|---|---|
-| a change in a killed Project whose `project.json` can no longer be parsed or found, or whose root the service can no longer read, in shadow | any | the change, and any use of a revoked integration | 2026-12-28 (P1 Task 11 review) | the Project in enforce, or the global `terroir kill` |
-| a change whose targets lie in two Projects, one of them killed (an edit of its file from the other Project), both in shadow | any | the change, and any use of an integration that either one revoked | 2026-12-28 (P1 Task 11 review) | one of the two in enforce, or the global `terroir kill` |
-| `git -C "$D" push` with the directory built at run time, reaching a killed Project from outside it, in shadow | any | the push, and any use of an integration revoked there | 2026-12-28 (P1 Task 11 review) | the mode of the working directory in enforce, or the global `terroir kill` |
+| `git -C ~/a push` with the killed Project in the home folder, from another folder: `~` is read as a folder below the working directory (read in the code, not run) | Bash | the push, in the killed Project | 2026-12-28 (review) | the global `terroir kill` |
+| an edit of `\\?\<killed root>\a.md` or `\\localhost\X$\...`, from another folder: such a path is never opened (read in the code, not run) | any | the edit, in the killed Project | 2026-12-28 (review) | the global `terroir kill` |
+| a change through a link or a short name to a killed Project whose configuration is lost: the roots are compared by their text; with its configuration there, the Project is found through the link (read in the code, not run) | any | the change, and any use of a revoked integration | 2026-12-28 (review) | the global `terroir kill` |
+| `echo x > <killed root>/a.md`, `cd <killed root> && git add x`, `git --git-dir=<killed root>/.git ...`, from another folder: these are not targets, as in section 12 (read in the code, not run) | Bash, PowerShell | the write or the git call, in the killed Project | 2026-12-28 | the global `terroir kill` |
+| a change in a killed Project whose configuration is lost, when another registered Project that can be read has the same id: the id is ruled out (read in the code, not run) | any | the change, and any use of a revoked integration | 2026-12-28 | one id per Project, or the global `terroir kill` |
+
+The other way round, a stop can reach too far, on purpose. While any Project is killed, a change through
+`git -C "$D"`, or with a git call that cannot be read, is refused from every folder (write it literally).
+The same holds for a revoked integration, reads included. In a Project whose configuration is lost, an MCP
+server that no pack knows is refused while that Project may have revoked a pack. When two Projects have lost
+their configuration and one is killed, both are stopped until one is repaired. A call there also reads every
+registered root while something is killed or revoked for a Project, so a root on a disk that hangs delays it,
+and a hook that waits too long refuses the call. A Project whose id cannot be
+read cannot be killed by name either: `kill --project` answers that no registered Project has this id. Use
+the global `terroir kill` (read in the code, not run).
 
 ## Not gaps: follow-ups
 
@@ -265,10 +280,18 @@ change here, a read included. The global `terroir kill` always acts. All rows we
   running install, one lift with a fixed version corrects all three, a `resume` for a registered Project that
   is not killed included. For data kept after an uninstall, and for an `apdlc` install, elevated, on each
   file named: `icacls <file> /setowner *S-1-5-32-544`.
-- A lift under a strict umask, on Linux and macOS (2026-12-27, read in the code, not run): `resume` and
-  `restore` leave root's files, with the mode root's umask gives. With 077 the service could not read
-  `control.json`, which acts as the kill switch on; with 022 it reads it, but cannot append to a log or take
-  a lock that the lift created. Follow-up: hand them to the service account, as `DoorClient` does.
+- Control files left to root by an older version, on Linux and macOS (2026-12-28): up to v0.4.0 a `resume` or
+  `restore` left root the files it created. The next lift with a fixed version replaces `control.json`, but
+  not a `control.lock` or `control-log.jsonl` that is there: a lift gives away only what it has just created,
+  because the data root is the service account's, which could put a link there. Until then the service kills
+  without the lock and does not log its kills; nothing is weakened. Way out, after a look at the two files
+  (`sudo ls -l`: plain files, link count 1): `sudo chown -h terroir <file>` (`_terroir` on macOS).
+  Two lifts at the very same moment with no lock there can still leave the lock to root. Not run on macOS,
+  where no install is tested.
+- A lift writes through a link, on Linux and macOS (2026-12-28, read in the code, not run): root opens
+  `control.lock` and appends to `control-log.jsonl` by path, in a data root the service account owns. A
+  compromised service could put a link there, and the next lift would add its log line to the file it names, or
+  create an empty one. It never gives that file away. Follow-up: open both without following links.
 - The Project of a call (audit SEC-A04, review of 2026-12-19), one follow-up each:
   - `core.commit-forbidden` and `core.commit-message` read the directory of a commit from
     `CommitAnalysis.CommitDirectory` (one plain `-C`, by pattern), not from `GitCall.Directory`

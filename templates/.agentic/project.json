@@ -48,7 +48,7 @@
     "system": "",              // e.g. azure-devops, jira, gitlab, github
     "project_key": "",
     "credential_ref": "",      // read access; name of the secret, not its value
-    "write_credential_ref": "",   // used only by the pack's apply step after an approval (POL-02)
+    "write_credential_ref": "",   // held only by the service, used after an approval by presence, from I2 (POL-02)
     "state_mapping": {}        // C08: internal state (§7.4) to board state
   },
 

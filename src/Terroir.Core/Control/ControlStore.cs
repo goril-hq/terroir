@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Win32.SafeHandles;
 using Terroir.Core.Platform;
 
 namespace Terroir.Core.Control;
@@ -59,12 +60,13 @@ public sealed class ControlStateException(string message, Exception? inner = nul
 /// between its read and its replace. The test seam <c>beforeReplace</c> runs between the two.
 /// </para>
 /// <para>
-/// <c>own</c> gives a file (its path) the owner a service install wants. Only loosening calls it, for
-/// each file it writes and before the state is replaced: when it fails, the lift stops and the state
-/// stands. A kill never calls it, so an owner can never stop one.
+/// <c>own</c> gives a file the owner a service install wants. It gets the path and, only for a file
+/// the lift has just created, its open handle. Only loosening calls it, for each file it writes and
+/// before the state is replaced: when it fails, the lift stops and the state stands. A kill never
+/// calls it, so an owner can never stop one.
 /// </para>
 /// </summary>
-public sealed class ControlStore(string dataRoot, Func<string, string>? readState = null, Action? beforeReplace = null, Action<string>? own = null)
+public sealed class ControlStore(string dataRoot, Func<string, string>? readState = null, Action? beforeReplace = null, Action<string, SafeFileHandle?>? own = null)
 {
     private static readonly object Gate = new();
     private static readonly TimeSpan LockWait = TimeSpan.FromSeconds(5);
@@ -495,8 +497,14 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
 
         lock (Gate)
         {
+            var created = CreateOwned(LockPath, action);
             using var fileLock = TakeLock();
-            Own(LockPath, action);
+            if (!created)
+            {
+                // Only once it is open: a caller without rights has been told so, not that an owner is wrong.
+                Own(LockPath, null, action);
+            }
+
             return Loosen(action, project, integration, entry);
         }
     }
@@ -554,18 +562,18 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
         current = ApplyMarkers(current, folded);
 
         var next = Apply(current, action, project, integration, entry);
-        if (own is not null)
+        // Now, not by the append below, so that its owner is set, or refused, before the state is replaced.
+        if (own is not null && !CreateOwned(LogPath, action))
         {
-            // Created now, not by the append below, so that its owner is set, or refused, before the state is replaced.
             using (new FileStream(LogPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
             {
             }
 
-            Own(LogPath, action);
+            Own(LogPath, null, action);
         }
 
         beforeReplace?.Invoke();
-        if (!Replace(next, () => ReadRaw(StatePath) == text && Markers().SequenceEqual(markers), ReplaceWaitLift, temp => Own(temp, action)))
+        if (!Replace(next, () => ReadRaw(StatePath) == text && Markers().SequenceEqual(markers), ReplaceWaitLift, (temp, handle) => Own(temp, handle, action)))
         {
             throw new ControlStateException($"the control state changed while {action} was prepared, {action} stopped: look at terroir control and run it again.");
         }
@@ -702,13 +710,50 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
             s.Version + 1);
     }
 
+    // Creates a file of a lift when it is missing, and gives it its owner; false when it did not, the caller
+    // then opens the file that is there. Created under its final name and never through a link (CreateNew), so
+    // the handle is of a new file. One that cannot be given its owner is removed: the next lift would find it
+    // there and take it for the service's.
+    private bool CreateOwned(string path, string action)
+    {
+        if (own is null)
+        {
+            return false;
+        }
+
+        Directory.CreateDirectory(dataRoot);
+        FileStream created;
+        try
+        {
+            created = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+
+        using (created)
+        {
+            try
+            {
+                Own(path, created.SafeFileHandle, action);
+                return true;
+            }
+            catch (ControlStateException)
+            {
+                File.Delete(path);
+                throw;
+            }
+        }
+    }
+
     // Gives a file of a lift its owner, or stops the lift. Not an UnauthorizedAccessException: the caller
     // reads that one as "not elevated", and would hide which file and why.
-    private void Own(string path, string action)
+    private void Own(string path, SafeFileHandle? created, string action)
     {
         try
         {
-            own?.Invoke(path);
+            own?.Invoke(path, created);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -723,14 +768,18 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
     // retried with a growing pause for up to wait: a reader holding the file makes it fail with a
     // sharing violation. When the temp file could be written the folder is writable, so a failure
     // that stays is the file being in use.
-    private bool Replace(ControlState next, Func<bool> stillCurrent, TimeSpan wait, Action<string>? prepare = null)
+    private bool Replace(ControlState next, Func<bool> stillCurrent, TimeSpan wait, Action<string, SafeFileHandle>? prepare = null)
     {
         Directory.CreateDirectory(dataRoot);
         var temp = StatePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            File.WriteAllText(temp, Serialise(next), new UTF8Encoding(false));
-            prepare?.Invoke(temp);
+            using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+            {
+                file.Write(new UTF8Encoding(false).GetBytes(Serialise(next)));
+                prepare?.Invoke(temp, file.SafeFileHandle);
+            }
+
             var end = DateTime.UtcNow + wait;
             var pause = 10;
             while (true)

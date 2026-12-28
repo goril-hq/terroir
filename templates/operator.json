@@ -7,7 +7,9 @@
     "name": "someone"          // the default approver (H05)
   },
 
-  "approval_channel": ["chat", "tower"],   // H07: channels only the approver can write to
+  // H07: channels only the approver can write to. "tower" is the approval page, by presence (Windows
+  // Hello first), from I2. Chat is no such channel: a chat message releases no write.
+  "approval_channel": ["tower"],
 
   "ai_access": {               // I01, J01
     "providers": [             // the outer approved list; a Client's K01 narrows it

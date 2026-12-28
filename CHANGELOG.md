@@ -47,6 +47,27 @@ a version as its release notes, so each release needs its section here before it
   upgrade it, then run `terroir resume --project <id>` once, elevated, for a registered Project that is not
   killed: it lifts nothing and corrects the owners. For data kept after an uninstall, run
   `icacls <file> /setowner *S-1-5-32-544`, elevated, on each file the install names.
+- **On Linux and macOS, a lift under a strict umask no longer leaves the kill switch on.** On a service
+  install, `sudo terroir resume` and `restore` left `control.json` to root. With a umask of 077 (`sudo`
+  adds yours to its own) the service could not read it, which acts as the switch on. The files a lift creates
+  now go to the service account, whatever the umask; if that cannot be done, the lift stops, names the file and
+  changes nothing. To repair an install where it happened, upgrade it, then run
+  `sudo terroir resume --project <id>` once, for a registered Project that is not killed: it lifts nothing and
+  hands `control.json` to the service.
+  A `control.lock` or `control-log.jsonl` an older lift left to root stays so: `docs/known-gaps.md`, "Control
+  files left to root".
+
+- **The refusal of a lift no longer names a control tower that does not exist yet.** It says to run
+  `terroir resume` or `terroir restore` in a terminal, elevated on a service install. The templates no
+  longer offer chat as an approval channel: a chat message releases no write.
+
+- **`terroir kill --project` and `terroir revoke` act even when the Project of a call cannot be told.** In
+  shadow, a call in a killed Project went through when its `project.json` was missing or broken, when the
+  service could not read its folder, when the call touched two Projects, when `git -C` was given a variable, or
+  when a git call could not be read. Each is now refused. While any Project is killed, a change through
+  `git -C "$D"` is therefore refused from every folder: write the directory literally. The same holds for a revoked
+  integration, reads included. When a `project.json` cannot be read, a kill whose id no other
+  registered Project has applies to it. Limits: `docs/known-gaps.md`, section 13.
 
 - **Two sessions running the same PowerShell command at once no longer get a refusal by accident.** A
   command that sets variables could be refused with "the rule itself failed: NullReferenceException" when

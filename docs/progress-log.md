@@ -1529,6 +1529,23 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     a 100 ms timer against a 1 s wait, and a timer waits for the thread pool, which other tests can keep busy
     (likely, not proved: with the pool kept busy it took about 900 ms, but did not fail). It now frees the file
     from its own thread; the backup tests then passed three times out of three.
+- **The files of a lift belong to the service account on Linux and macOS** (2026-12-28, branch
+  `fix/control-lift-umask`; the gap recorded on 2026-12-27). No rule changed.
+  - **Fault:** `resume` and `restore` run as root on a service install, and the service does not. Under a umask of
+    077 it could not read the new `control.json`, which acts as the kill switch on: a lift that did not lift.
+  - **Built:** `ControlStore` creates each missing file itself, never through a link, and passes its open handle;
+    `ControlOwner` sets 0600 and the service account on it. A file that was there is not touched. A file that
+    cannot be given is removed, the lift stops and the state stays. On Windows the owner is set as before.
+  - **CI:** the Linux install step lifts under `umask 077` with no lock nor log there, checks the three files, and
+    asks the restarted service whether the switch is off.
+  - **Shown to fail first:** 5 test cases, with the signatures in place and no behaviour.
+  - **After the review:** an unelevated lift on Windows was told an owner could not be set, not to run elevated,
+    when the lock was there; a file that was there is now opened first, with a test that failed before. The
+    changelog's repair no longer lifts other kills. That root writes through links is recorded, not fixed.
+  - **Not run here:** the mode test needs POSIX and the real change of owner needs root: both run in CI only
+    (Linux). macOS runs neither.
+  - **Mutations:** 15, 14 caught; the survivor removed a flush that did nothing, which is gone.
+    **Counts now:** 2158 tests passed, 18 skipped, 0 failed (`Category!=Timing`, in five parts at once).
 
 - **Audit P1, Task 11: architecture.md version 1.3** (2026-12-28, branch `docs/architecture-1-3`; DOC-01).
   The document still described the design of 2026-11-29. No code changed and no test was run.
@@ -1587,3 +1604,20 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     session, as v0.4.0. p50 10 ms, p90 26, p99 57, max 401; no `core.deadline` refusal. Gate: pass.
     **Counts now:** 4862 vectors (4860 before), 81 with a `service` verdict; 2158 tests passed, 17 skipped, 0 failed
     (`Category!=Timing`), and 104 timing tests passed.
+- **A Project's own kill acts when the Project cannot be told** (2026-12-28, branch `fix/shadow-project-kill`; the
+  gap recorded by audit P1, Task 11, `docs/known-gaps.md`, section 13).
+  - **Proved first:** each row was run against a scratch service in shadow: 10 cases of 10 went through, and the
+    same calls in a Project that can be told were refused.
+  - **Built:** `ProjectScope.cs` holds every Project a call may belong to, `ProjectResolver.Look` fills it without
+    throwing, and the kill switch rule judges them all (decision log, 2026-12-28). The other rules' verdicts and the
+    HTTP 500 of a broken configuration in enforce are unchanged.
+  - **Closed on the way:** a nested root that lost its configuration was read as the outer Project; a worktree in
+    one Project's folder whose checkout is in another was read as the first alone; a `project.json` with no id.
+  - **After the review:** three misses in the cases called closed, each now a test: a worktree whose checkout is
+    in a root the service cannot read, a readable Project dropped when its worktree's checkout cannot be listed,
+    and a git call that cannot be read. What stays open is in `docs/known-gaps.md`.
+  - **Shown to catch:** 28 mutations of the changed lines, then 7 of the lines the review changed, each caught
+    by at least one test. Four survivors of the first round each gave a test; one condition of the second did nothing
+    and was removed.
+    **Counts now:** 4860 vectors (unchanged); 2200 tests passed, 18 skipped, 0 failed (`Category!=Timing`, in parts),
+    and 104 timing tests passed, run alone.

@@ -261,7 +261,7 @@ internal static partial class DoorClient
 
     // fchown on the descriptor the file was created on: no path, so no link or rename can redirect it.
     // The group is left as it is (-1): the mode gives the group nothing.
-    private static void GiveTo(SafeFileHandle handle, uint uid)
+    internal static void GiveTo(SafeFileHandle handle, uint uid)
     {
         var added = false;
         try
@@ -295,12 +295,12 @@ internal static partial class DoorClient
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
         {
-            throw new IOException($"cannot hand the nonce file to the service account (uid {uid.ToString(CultureInfo.InvariantCulture)}): fchown is not available ({e.GetType().Name})", e);
+            throw new IOException($"cannot hand the file to the service account (uid {uid.ToString(CultureInfo.InvariantCulture)}): fchown is not available ({e.GetType().Name})", e);
         }
 
         if (result != 0)
         {
-            throw new IOException($"cannot hand the nonce file to the service account (uid {uid.ToString(CultureInfo.InvariantCulture)}): errno {Marshal.GetLastPInvokeError().ToString(CultureInfo.InvariantCulture)}");
+            throw new IOException($"cannot hand the file to the service account (uid {uid.ToString(CultureInfo.InvariantCulture)}): errno {Marshal.GetLastPInvokeError().ToString(CultureInfo.InvariantCulture)}");
         }
     }
 
