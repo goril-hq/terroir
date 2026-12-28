@@ -63,16 +63,18 @@ public static class PrivateNameScanner
     // False for a binary file: a NUL byte in its first 8 KB.
     private static bool ScanFile(string file, string relative, IReadOnlyCollection<string> names, List<PrivateNameFinding> findings)
     {
-        using var stream = PlainFile.Open(file);
-        var head = new byte[8192];
-        head = head[..stream.Read(head)];
-        if (head.Contains((byte)0))
+        // Opened again for its lines: this stream only goes forward.
+        using (var stream = PlainFile.Open(file))
         {
-            return false;
+            Span<byte> head = stackalloc byte[8192];
+            if (head[..stream.Read(head)].Contains((byte)0))
+            {
+                return false;
+            }
         }
 
         var lineNumber = 0;
-        foreach (var line in names.Count == 0 ? [] : PlainFile.ReadLines(stream, head))
+        foreach (var line in names.Count == 0 ? [] : PlainFile.ReadLines(file))
         {
             lineNumber++;
             foreach (var name in names)

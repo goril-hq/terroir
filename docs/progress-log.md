@@ -1761,5 +1761,8 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   - **Left as it was:** `--files-from` waits on a pipe. It is the caller's own argument, and may be one on purpose.
   - **Tests:** seven in `CommandFileReadsTests`. The held file and length tests failed before the change; the pipe and
     device tests need POSIX and were not seen to fail first.
+  - **After the first CI run:** on Linux `check-names` missed any name in the first 8 KB of a text, seen by six tests.
+    It read them to tell a binary file, then set the stream back to the start, which does nothing on a file opened not
+    to wait. The file is now opened again for its lines.
   - **Counts now:** 2261 tests passed, 34 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
     alone (Windows).
