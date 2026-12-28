@@ -60,6 +60,10 @@ a version as its release notes, so each release needs its section here before it
   opened the control lock and log as root in a folder the service account owns. A compromised service could
   put a link there and have root add a line to another file, or create one. The lift now stops, names the file
   and changes nothing: look at the link, remove it, and run the command again.
+- **On Linux and macOS, a pipe, an endless link or a huge state file no longer holds a lift.** `sudo terroir resume` and `restore`
+  read `control.json` and the kill markers as root with a plain open: a pipe there, or a link to a device that
+  never ends, kept the command waiting or filled its memory. A lift now stops at such a `control.json`, or at one
+  over 16 MB, and says why. Such a kill marker counts as unreadable: `resume` for everything removes it.
 
 - **The refusal of a lift no longer names a control tower that does not exist yet.** It says to run
   `terroir resume` or `terroir restore` in a terminal, elevated on a service install. The templates no
