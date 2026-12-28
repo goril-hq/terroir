@@ -304,6 +304,8 @@ the global `terroir kill` (read in the code, not run).
   line added to it. Linux refuses that by default (`fs.protected_hardlinks`); macOS was not checked.
 - `terroir doctor` reads a Project's `.claude/settings*.json` with a plain open (2026-12-28, read in the code, not
   run): on Linux and macOS a pipe there makes that command wait until it is stopped. The service does not read them.
+- A script or a log of some 16 MB or more can be refused on a busy machine (2026-12-28, seen in a test; as before):
+  each regex has 200 ms, and one pass over such a text takes about that. The refusal says that the rule failed.
 - A script that a command only names and the service has no right to read is not judged (2026-12-28, as before); one
   the command runs is refused. Nor is a data file that another program holds while the command uses its content. A
   commit message given by `/dev/stdin` or a descriptor is not checked either: it is not in the call.

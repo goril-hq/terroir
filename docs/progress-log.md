@@ -1735,4 +1735,6 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   - **After the review:** two new false refusals found before the gate, a held or big log whose content the command
     uses, and the `-F` of another command (`tail -F`) taken for the commit's; a message file under `/dev/shm` passed;
     a script with no right to read passed inside `bash -c`. All four have a test. The limit went from 16 to 256 MB.
+  - **Mutations:** 14 on the changed lines that run on Windows; 12 caught, and two tests added for the other two (a held
+    script, a data file over the limit). The lines for Linux and macOS were not mutated.
 @@COUNTS3@@

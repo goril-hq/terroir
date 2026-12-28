@@ -201,6 +201,28 @@ public sealed class RuleFileReadsTests : IDisposable
         Assert.Equal(Decision.None, (await Judge(new CommitMessageRule(), "Bash", "git commit -m 'fix: x' && tail -F server.log")).Decision);
     }
 
+    // A held script is no log: it may use the revoked integration.
+    [Fact]
+    public async Task A_script_that_is_held_may_use_a_revoked_integration()
+    {
+        _root.Write("tools/run.ps1", "Get-Date");
+        using var writer = new FileStream(Local("tools/run.ps1"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        Assert.Equal(Decision.Deny, (await Judge(Revoked(), "PowerShell", "pwsh -File tools/run.ps1")).Decision);
+    }
+
+    [Fact]
+    public async Task A_data_file_over_the_limit_whose_content_is_used_is_refused()
+    {
+        _root.Write("err.txt", "");
+        Plant("huge", "server.log");
+
+        var verdict = await Judge(Remote, "Bash", "grep ERROR server.log > err.txt; gzip err.txt");
+
+        Assert.Equal(Decision.Deny, verdict.Decision);
+        Assert.Contains("this command uses server.log", verdict.Reason);
+    }
+
     [Theory]
     [InlineData("git commit -m 'fix: x' && tail -F big.log")]
     [InlineData("tail -F big.log; git commit -m 'fix: x'")]
@@ -225,7 +247,8 @@ public sealed class RuleFileReadsTests : IDisposable
         Assert.Equal(Decision.Deny, (await Judge(new CommitMessageRule(), "Bash", command)).Decision);
     }
 
-    // Over 16 MB is an ordinary log or installer: read to its end, neither refused nor skipped.
+    // Over 16 MB is an ordinary log or installer: read to its end, never told unreadable. The verdict without
+    // the hidden line is not asserted: each regex has 200 ms, which such a text can take on a busy machine.
     [Fact]
     public async Task A_big_file_is_read_to_its_end()
     {
@@ -248,12 +271,15 @@ public sealed class RuleFileReadsTests : IDisposable
         {
             var cwd = c.Cwd == "" ? _root.HostRoot : _root.Host(c.Cwd);
             Plant("big", c.File);
-            Assert.True((await Judge(c.Rule, c.Tool, c.Command, cwd)).Decision == Decision.None, c.Command);
+            Assert.DoesNotMatch("cannot (be )?read", (await Judge(c.Rule, c.Tool, c.Command, cwd)).Reason ?? "");
             File.AppendAllText(Local(c.File), "\n" + c.Hidden + "\n");
             Assert.True((await Judge(c.Rule, c.Tool, c.Command, cwd)).Decision == Decision.Deny, c.Command + " with " + c.Hidden);
+            Assert.EndsWith(c.Hidden + "\n", PlainFile.ReadChecked(Local(c.File)));
         }
 
-        Assert.Equal(Decision.None, (await Judge(Remote, "Bash", "grep ERROR server.log > err.txt; gzip err.txt")).Decision);
+        Assert.EndsWith("git push origin main\n", RemoteWritesRule.ScriptText(Local("run.sh")));
+
+        Assert.DoesNotMatch("cannot (be )?read", (await Judge(Remote, "Bash", "grep ERROR server.log > err.txt; gzip err.txt")).Reason ?? "");
     }
 
     // A program is no script: over the limit too, it says nothing of a revoked integration.
