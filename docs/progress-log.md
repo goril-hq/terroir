@@ -1665,3 +1665,133 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     beside it: p50 8 ms, p90 23, p99 33, max 344. Gate: pass.
     **Counts now:** 4939 vectors (4862 before); 2208 tests passed, 18 skipped, 0 failed (`Category!=Timing`), and 104
     timing tests passed.
+- **The commit message, commit content and claims rules read heredocs as the parser does** (2026-12-28, branch
+  `fix/commit-message-heredoc`; the follow-up recorded by the heredoc slice). After `n=$((1 << bits))` or
+  `cat <<END-OF` ... `END-OF`, a `git commit` on the next line was taken for text and its message not checked.
+  - **Cause, proved:** the rules kept two copies of a pattern that took any `<<name` for an opener and only the first
+    name of a delimiter. Wider than recorded: a here-string (`<<<word`), an opener quoted on its own line
+    (`grep "<<EOF" f`) and a conflict marker (`sed '/^<<<<<<< HEAD$/d'`) did the same. Three clean commits were
+    refused for it, a message that names `<<EOF` among them.
+  - **Built:** `CarriedHeredocs.cs`, one reader for the three rules, on the parser's shifts, quotes and delimiters.
+  - **After the review:** the first version no longer took `bash -c 'cat > f <<'EOF'` for a heredoc (a false refusal and
+    a missed message), and was slow on one long line of openers. Both fixed, the first pinned by cm-059 to cm-062.
+  - **Old and new reading compared** on the 38,230 distinct commands of the gate's calls: the same commits and the same
+    messages everywhere; the claims rule's text differs in 11, each a conflict marker, each now read whole.
+  - **Mutations:** 16 of the first 23 were caught; the survivors gave three direct tests, two vectors and a simpler
+    test of the quotes. Second round, on the final lines: 25 of 25.
+  - **Release gate:** replay of 83,115 calls (316 sessions, packs `azure-devops,tfvc`, enforce): v0.4.0 and the new
+    code both allow 76209, deny 2878, ask 4028; no verdict changed. Questions 12.75 per session, as v0.4.0. p50 8 ms,
+    p90 23, p99 35, max 257; no `core.deadline` refusal. Gate: pass.
+  - **For the next run by hand:** started from PowerShell 7 through Bash, 20 tests of the install scripts fail
+    (`Get-FileHash` is not found: Windows PowerShell inherits the module path of PowerShell 7). Started from Bash, they
+    pass.
+    **Counts now:** 4977 vectors (4939 before); 2225 tests passed, 20 skipped, 0 failed (`Category!=Timing`), and 104
+    timing tests passed.
+- **A lift run as root does not wait on a pipe or an endless file it reads** (2026-12-28, branch `fix/control-lift-reads`; the gap
+  recorded by the slice on symbolic links, #42). No rule changed.
+  - **Fault:** on Linux and macOS root read `control.json` and the kill markers with a plain open in a folder of the
+    service account. A pipe there held the lift for ever, a link to an endless device or a huge file filled its
+    memory.
+  - **Built:** `NoFollow.OpenRead`, used for both by a lift on the service's data root only, and a limit of 16 MB on
+    the state. Windows, the service, a hand-run service and `kill` or `revoke` read as before.
+  - **CI:** on the installed Linux service, under a time limit: a pipe, then a link to `/dev/zero`, as `control.json`
+    stop the lift; as kill markers they are removed by `resume`.
+  - **Not run here:** the new tests need POSIX, so they were not seen to fail first. The macOS constants run in the
+    weekly `e2e-macos` job only, those for Linux arm64 nowhere. No mutation of the new lines was tried: they do not
+    run on Windows.
+  - **Found, not fixed:** a Project's own `project.json` can hold a lift or a kill the same way (known gaps).
+  - **After the review:** the pipe tests let a waiting lift go, so that a regression fails and does not hang the job;
+    two messages say what is wrong and what to do; a lift still reads every marker, however many (known gaps).
+  - **Counts now:** 2226 tests passed, 22 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
+    alone (Windows).
+- **A Project's own files cannot hold the service** (2026-12-28, branch `fix/project-file-reads`; the gap recorded by
+  the slice before). No rule changed.
+  - **Fault:** `project.json` and the policies beside it were read with a plain open, on every call in the Project, by
+    a lift and before a `kill`. On Linux and macOS a pipe there kept a thread of the service each time.
+  - **Built:** `PlainFile.ReadText`, for the three `.agentic` files: links followed, no wait on a pipe, 16 MB at most
+    on every system. `kill` and `resume` of everything no longer read a Project's file.
+  - **CI:** on the installed Linux service, a pipe as a registered Project's `project.json`: three calls there, a `kill`
+    and a `resume` of everything all answer in time.
+  - **Not run here:** the pipe and link tests need POSIX, so they were not seen to fail first. That a kill of everything
+    reads no Project's file has no test of its own: with the reader fixed, the answer is the same either way.
+  - **After the review:** an unreadable `autonomy-policy.json` gave a local commit its default, AUTONOMOUS, when the
+    restricted list had been read before it changed behind a link: it now gives the strictest level of each row.
+    `terroir doctor` and `check-names` read these files the same way, and doctor reports one it cannot read.
+  - **After the first CI run:** on Linux and macOS a .NET read takes a shared lock, and fails while a program holds the
+    file for itself. The new reader took none and could read a half-written policy; a test that was there caught it.
+    It now takes the same lock.
+  - **Found, not fixed:** the rules read other files the same way (known gaps).
+  - **Counts now:** 2232 tests passed, 26 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
+    alone (Windows).
+- **A file the rules cannot read is refused, and never waited for** (2026-12-28, branch `fix/rule-file-reads`; the
+  gap recorded by the slice before). Rules changed: remote writes, kill switch, commit message, commit forbidden.
+  - **Fault:** the rules read the files they check with a plain open. On Linux and macOS a pipe kept a thread of the
+    service on each call; on every system, a held message file, or a held script the command only names, passed.
+  - **Built:** every read of the rules, of a worktree link and of a claim goes through `PlainFile`. What must be
+    checked and cannot be is refused; what only adds detail stays unknown (decision log).
+  - **Tests:** `RuleFileReadsTests`. A vector can hold neither a pipe nor 16 MB, so there is none. The
+    pipe and device tests need POSIX and were not seen to fail first.
+  - **After the review:** two new false refusals found before the gate, a held or big log whose content the command
+    uses, and the `-F` of another command (`tail -F`) taken for the commit's; a message file under `/dev/shm` passed;
+    a script with no right to read passed inside `bash -c`. All four have a test. The limit went from 16 to 256 MB.
+  - **Mutations:** 14 on the changed lines that run on Windows; 12 caught, and two tests added for the other two (a held
+    script, a data file over the limit). The lines for Linux and macOS were not mutated.
+  - **Release gate:** replay of 83,115 calls (316 sessions, packs `azure-devops,tfvc`, enforce): v0.4.0 and the new
+    code both allow 76209, deny 2878, ask 4028. No new refusal, no new question (12.75 per session, as v0.4.0), p99
+    33 ms. Gate: pass.
+  - **After the first CI run:** the `/dev/shm` test failed on Linux, by its own fault: it ran with a container's path
+    map, which shows no `/dev`, so the rule opened nothing. It now runs as a native install does. No code changed.
+  - **Counts now:** 2254 tests passed, 30 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
+    alone (Windows).
+- **`terroir doctor` does not wait on a settings file** (2026-12-28, branch `fix/doctor-settings-reads`; the gap left
+  by the slice before). No rule changed.
+  - **Fault:** the check for the plugin of the old name read `.claude/settings*.json`, the user's and each registered
+    Project's, with a plain open.
+  - **Built:** the read goes through `PlainFile`. A file it will not read is "not checked", as invalid JSON already was.
+  - **Tests:** three in `DoctorTests`. The length test failed before the change; the pipe, device and link tests need
+    POSIX and were not seen to fail first.
+  - **Counts now:** 2256 tests passed, 32 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
+    alone (Windows).
+- **`check-names` and `vectors` do not wait on a file** (2026-12-28, branch `fix/command-file-reads`; the gap left by the
+  slice before). No rule changed.
+  - **Fault:** both read the files of a repository or a Project with a plain open: a pipe held the command, and a file
+    held by another program ended it with a stack trace.
+  - **Built:** both open through `PlainFile`. A file not read is named and fails the command, since it may hold a
+    private name; the others are still checked. `check-names` still reads a text of any length, a line at a time.
+  - **Left as it was:** `--files-from` waits on a pipe. It is the caller's own argument, and may be one on purpose.
+  - **Tests:** seven in `CommandFileReadsTests`. The held file and length tests failed before the change; the pipe and
+    device tests need POSIX and were not seen to fail first.
+  - **After the first CI run:** on Linux `check-names` missed any name in the first 8 KB of a text, seen by six tests.
+    It read them to tell a binary file, then set the stream back to the start, which does nothing on a file opened not
+    to wait. The file is now opened again for its lines.
+  - **Counts now:** 2261 tests passed, 34 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
+    alone (Windows).
+- **The suite on a Mac** (2026-12-28, branch `fix/macos-suite`; its first two runs there, 16 failures each). No rule
+  changed.
+  - **Test folders (15 failures):** the temp folder of macOS is under `/var`, a link to `/private/var`. The product
+    follows links, and answers for no folder reached through one; the tests compared with the path as written. The
+    test folders are now named by their real path (`TestTemp`).
+  - **Socket path (1 failure):** a connect to a plain file fails with ENOTSOCK on macOS, not ECONNREFUSED as the code
+    said, so a stray file at the socket path stopped the service. It is now stale there too, and removed.
+  - **Seen to fail first:** on Windows, with the test folders behind a junction, 12 of the 15 failed on the old code
+    and none on the new. The other three and the socket on a real Mac: only a macOS run can tell.
+  - **Counts now:** 2262 tests passed, 35 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
+    alone (Windows).
+- **A command that holds no deploy keeps the autonomy rule away from the 200 ms limit** (2026-12-28, branch
+  `fix/autonomy-pattern-margin`; a timing test failed once in CI on a pull request that did not touch the rule).
+  - **Fault:** the 23 row patterns that take a program by path tried a path at every position of the text: 45 to 60 ms
+    each on 1 MB, named program or not, so four times slower was enough to refuse a harmless command. In a long word
+    with commas the cost was quadratic: 200 KB of it beside `kubectl get pods` was refused each time.
+  - **Built:** a second form of each pattern, which looks for the program's name and then at the character before it,
+    tells whether a text holds the call. The first form still says where the call starts. The limit is unchanged.
+  - **Measured** on 1 MB of dry runs, slowest row pattern then the rule once warm (median of five): PowerShell 47 to
+    10 ms and 622 to 242 ms, Bash 54 to 4 ms and 344 to 239 ms. The slowest pattern left takes 20 ms.
+  - **Tests:** the long word, seen to fail first; `AutonomyPatternTests`, the two forms on 23 calls after 15,625
+    prefixes each; eight vectors (dp-354 to dp-361) for a program's path and for names that only end like one.
+  - **Mutations:** six, all caught. The vectors caught none of the first four until the eight were added.
+  - **Found, not fixed:** a command that holds such a call still meets the first form (known gaps).
+  - **Release gate:** replay of 83,115 calls (316 sessions, packs `azure-devops,tfvc`, enforce): v0.4.0 and the new
+    code both allow 76209, deny 2878, ask 4028. No new refusal, no new question (12.75 per session, as v0.4.0), p99
+    77 ms with test suites running beside it. Gate: pass.
+  - **Counts now:** 4985 vectors (4977 before); 2286 tests passed, 35 skipped, 0 failed (`Category!=Timing`, in parts),
+    and 106 timing tests passed, run alone (Windows).

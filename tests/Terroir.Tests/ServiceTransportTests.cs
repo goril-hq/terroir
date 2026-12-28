@@ -178,6 +178,7 @@ public sealed class ServiceTransportTests : IAsyncLifetime
 
     [Theory]
     [InlineData(SocketError.ConnectionRefused, true)] // no listener on the socket file, or a plain file
+    [InlineData(SocketError.NotSocket, true)] // a plain file, on macOS
     [InlineData(SocketError.AccessDenied, false)] // the service's socket, the caller not allowed
     [InlineData(SocketError.WouldBlock, false)] // EAGAIN: a full accept queue
     [InlineData(SocketError.TryAgain, false)]
@@ -185,7 +186,7 @@ public sealed class ServiceTransportTests : IAsyncLifetime
     [InlineData(SocketError.InvalidArgument, false)]
     [InlineData(SocketError.ConnectionReset, false)]
     [InlineData(SocketError.AddressNotAvailable, false)]
-    public void Only_a_refused_connection_proves_a_socket_file_stale(SocketError error, bool stale)
+    public void Only_a_refused_connection_or_a_plain_file_proves_it_stale(SocketError error, bool stale)
     {
         var probe = Service.Classify(new SocketException((int)error));
 

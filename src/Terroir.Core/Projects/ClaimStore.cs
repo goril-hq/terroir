@@ -153,9 +153,7 @@ public sealed class FileClaimStore(string directory, bool readOnly = false) : IC
     {
         // Shared with a writer. Where the system still refuses to replace an open file (Windows), the
         // write tries again: a read is short.
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        return reader.ReadToEnd();
+        return PlainFile.ReadText(path, FileShare.ReadWrite | FileShare.Delete);
     }
 
     private static Claim Parse(string resource, string json)

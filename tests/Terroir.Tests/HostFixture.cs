@@ -13,7 +13,7 @@ internal sealed class HostFixture : IDisposable
 {
     public HostFixture(string prefix = "terroir-fixture-")
     {
-        Local = Directory.CreateTempSubdirectory(prefix).FullName;
+        Local = TestTemp.Create(prefix);
         if (OperatingSystem.IsWindows())
         {
             HostRoot = Local;

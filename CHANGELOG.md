@@ -60,6 +60,31 @@ a version as its release notes, so each release needs its section here before it
   opened the control lock and log as root in a folder the service account owns. A compromised service could
   put a link there and have root add a line to another file, or create one. The lift now stops, names the file
   and changes nothing: look at the link, remove it, and run the command again.
+- **On Linux and macOS, a pipe, an endless link or a huge state file no longer holds a lift.** `sudo terroir resume` and `restore`
+  read `control.json` and the kill markers as root with a plain open: a pipe there, or a link to a device that
+  never ends, kept the command waiting or filled its memory. A lift now stops at such a `control.json`, or at one
+  over 16 MB, and says why. Such a kill marker counts as unreadable: `resume` for everything removes it.
+- **On Linux and macOS, a pipe in place of a Project's configuration no longer holds the service.** The files of
+  `.agentic` were read with a plain open on every call there: a program run in the Project could put a pipe in
+  place of `project.json`, and each call then kept a thread of the service, a `kill` too. Such a file, or one over
+  16 MB on any system, is now unreadable at once: an enforcing service refuses the calls there (changes only, for the policy
+  files) until it is repaired, and `terroir doctor` says so. A policy file that cannot be read also puts each of
+  its rows at the strictest level: a local commit then asks. A `kill` or `resume` of everything no longer reads any Project's file.
+- **A file the rules must check, and that is there but cannot be read, is refused, and never waited for.** On Linux and
+  macOS a pipe in place of a script, a commit's message file or a file `commit_forbidden` lists kept the call
+  waiting. On every system a script or a message file that another program held could pass unchecked. Such a call
+  is now refused at once and the refusal names the file, which is also refused over 256 MB. A script that cannot
+  be read may also use a revoked integration. A log held by its writer still passes, and a program is still told
+  by its first bytes. Git, worktree, compose and claim files are read without waiting too.
+- **`terroir doctor` no longer waits on a pipe in place of a `.claude` settings file.** On Linux and macOS a pipe
+  there made the command wait until it was stopped, and a link to a device that never ends filled its memory. Such a file, or
+  one over 16 MB on any system, is now reported as not checked.
+- **`terroir check-names` and `terroir vectors` no longer wait on a pipe, and name a file they cannot read.** On Linux
+  and macOS a pipe in the repository or among the vectors made the command wait until it was stopped. On every
+  system a file held by another program stopped it with a stack trace. The file is now reported as not checked, or not
+  run, the others still are, and the command fails (exit 1). A vectors file over 16 MB is not run.
+- **On macOS, a plain file left at the socket path no longer stops the service from starting.** It is removed, as on
+  Windows and Linux; macOS gives it an error of its own, which was read as "cannot tell".
 
 - **The refusal of a lift no longer names a control tower that does not exist yet.** It says to run
   `terroir resume` or `terroir restore` in a terminal, elevated on a service install. The templates no
@@ -80,6 +105,16 @@ a version as its release notes, so each release needs its section here before it
 - **Lines after a Bash bit shift or a partly quoted heredoc are judged again.** `b[1<<k]=1`, `((i=1<<k))`,
   `$[1<<k]` and `${x:1<<k}` were read as the start of a heredoc, and `<<E'O'F`, `<<E\OF` or `<<E.x` as one that
   never closes, so a push through a variable on the lines after them passed. It is now refused.
+
+- **A commit after a bit shift, a conflict marker or a heredoc is checked again.** After `n=$((1 << bits))`,
+  `sed -i '/^<<<<<<< HEAD$/d' f`, `grep x <<<word` or `cat <<END-OF` ... `END-OF`, the commit message, commit
+  content and claims rules took the lines that follow for text. Some clean commits were refused for the same
+  reason, and now pass: a message that names `<<EOF`, a shift on the commit's line.
+
+- **A long command that only names a program of the deploy and restricted rows is no longer refused for its
+  length.** `kubectl get pods` beside a very long word with commas in it (200 KB) passed the 200 ms pattern
+  limit each time, and a command of 1 MB could on a busy machine. The verdicts are otherwise the same. One that
+  also holds a deploy, quoted or a dry run, still can: `docs/known-gaps.md`, the follow-ups.
 
 - **A Bash array assignment that stands alone no longer gets a command refused.** `files+=("$f")`,
   `a[1]=$PWD`, `a[$i]=x` and `a=("$f" "$g")` were refused as "a program held in a variable"; they run no

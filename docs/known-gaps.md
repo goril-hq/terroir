@@ -263,10 +263,12 @@ the global `terroir kill` (read in the code, not run).
   not start with a name (`<<\EOF`, `<<12`) or whose opening quotes hold more than a name (`<<'E x'`, `<<'END-OF'`) has its
   body read as commands, so a `$x` opening a line of it is refused as a program. Taking that body as data would let
   `bash <<\EOF` through with a program held in a variable, as `bash <<'EOF'` is (section 6): that gap comes first.
-- The commit message rule has a heredoc pattern of its own (`CommitAnalysis.Heredoc`; 2026-12-28, the review of the
-  heredoc slice), with the two faults that slice fixed in the parser: after `n=$((1 << bits))`, or after
-  `cat <<END-OF` ... `END-OF`, the message of a `git commit` on the next line is not checked for an em dash or a
-  signature. `ClaimsAnalysis` has the same pattern, read and not probed. Older than the slice.
+- Openers the commit message, commit content and claims rules still misread (`CarriedHeredocs`; 2026-12-28), a missed
+  check each. A `<<` with a name after it takes the lines that follow for a body when it stands in a comment
+  (`# mask is 1 << n`), a `let`, a PowerShell here-string, a single-quoted text (`grep '$((1<<k))' f`) or the program
+  text of a `python -c` or `node -e` over several lines. So does a heredoc in a `bash -c '...'` text whose closing
+  line also ends the text (`EOF'`). A message given by a here-string (`git commit -F - <<<"..."`), a pipe or
+  `<<\EOF` is not read. Older than the slice.
 - False denies, not bypasses (2026-12-27, the array assignment slice), left as they were: an array list
   opening on a substitution (`a+=("$(date)")`, `a=($(ls))`) is read as a subshell whose program a
   substitution builds; a list written over several lines (`files=(`, then `"$a"` on a line of its own) is
@@ -300,10 +302,20 @@ the global `terroir kill` (read in the code, not run).
   `control-log.jsonl` in a data root the service account owns, and stops at a symbolic link there, but a hard
   link looks like the file itself. A compromised service that can make one to a file of root would get a log
   line added to it. Linux refuses that by default (`fs.protected_hardlinks`); macOS was not checked.
-- A lift can be made to wait, on Linux and macOS (2026-12-28, read in the code, not run): root reads
-  `control.json` and the kill markers with a plain open. A compromised service that puts a pipe there, or a link
-  to a device that never ends, holds `sudo terroir resume` until it is stopped by hand. Nothing is written or
-  shown, and the switch stays on. Follow-up: read them as the lock and the log are opened.
+- A Project registered through a link reads as one the service cannot list (`/access`, 2026-12-28, seen in the tests
+  on macOS): no folder reached through a link is listed there. On macOS `/tmp`, `/var` and `/etc` are links, so
+  register such a Project by its real path (`/private/tmp/...`).
+- A script or a log of some 16 MB or more can be refused on a busy machine (2026-12-28, seen in a test; as before):
+  each regex has 200 ms, and one pass over such a text takes about that. The refusal says that the rule failed.
+- A command that holds a deploy or restricted call, only quoted or as a dry run, beside a very long word with commas in it
+  (200 KB) can be refused for its length (2026-12-28, read in the code, not run; as before): to place the call, the
+  autonomy rule still tries a path at every position of the text. The refusal says that the rule failed.
+- A script that a command only names and the service has no right to read is not judged (2026-12-28, as before); one
+  the command runs is refused. Nor is a data file that another program holds while the command uses its content. A
+  commit message given by `/dev/stdin` or a descriptor is not checked either: it is not in the call.
+- A lift reads every kill marker, however many (2026-12-28, read in the code, not run): a compromised service that
+  leaves very many of them makes `sudo terroir resume` slow and large. Not cut at a number: a marker removed unread
+  could be a revocation, lost without a word.
 - The Project of a call (audit SEC-A04, review of 2026-12-19), one follow-up each:
   - `core.commit-forbidden` and `core.commit-message` read the directory of a commit from
     `CommitAnalysis.CommitDirectory` (one plain `-C`, by pattern), not from `GitCall.Directory`

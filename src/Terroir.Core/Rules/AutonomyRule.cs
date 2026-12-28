@@ -19,10 +19,19 @@ public sealed class AutonomyRule : IRule
     // A program, by path or not, then options (one value each, at most), then the verb.
     private const string Opts = @"(?:\s+-{1,2}[\w.:-]+(?:=\S+|\s+(?!-)[^\s;&|""']+)?)*\s+";
 
+    // Where a program's name can start: at the start of a word, or after the path it is called by.
+    private const string ByPath = @"(?i)(?<![\w.\\/-])(?:[^\s""';&|]*[\\/])?";
+
+    // The same place read from the name back: a name after a path separator, or that no word runs into.
+    // Every path starts somewhere ByPath accepts, so a text matches both ways or neither; only where the
+    // match starts differs. ByPath tries a path at every position of the text (50 ms on 1 MB, quadratic
+    // in a word such as "a,a,a,"), this looks for the name.
+    private const string AtName = @"(?i)(?<![\w.-])";
+
     // The dry-run test runs only where the program matched: placed before it, it rescanned the stage
     // at every position of a long command.
     private static string Cmd(string program, string verbs) =>
-        @"(?i)(?<![\w.\\/-])(?:[^\s""';&|]*[\\/])?(?:" + program + @")(?:\.exe|\.cmd)?(?![^;&|\r\n]*(?:--dry-run(?!=none)|\s-WhatIf\b))" +
+        ByPath + "(?:" + program + @")(?:\.exe|\.cmd)?(?![^;&|\r\n]*(?:--dry-run(?!=none)|\s-WhatIf\b))" +
         Opts + "(?:" + verbs + @")(?=[\s;&|)""']|$)";
 
     // One linear pass over the text before the patterns of a list: most commands name none of these
@@ -69,7 +78,7 @@ public sealed class AutonomyRule : IRule
         ("a Docker swarm deploy", Cmd("docker", @"stack\s+deploy|service\s+(?:update|create|rm)")),
     ];
 
-    private const string SqlProgram = @"(?i)(?<![\w.\\/-])(?:[^\s""';&|]*[\\/])?(?:sqlcmd|osql|psql|mysql|mariadb|sqlite3|duckdb|Invoke-Sqlcmd)(?:\.exe)?\b";
+    private const string SqlProgram = ByPath + @"(?:sqlcmd|osql|psql|mysql|mariadb|sqlite3|duckdb|Invoke-Sqlcmd)(?:\.exe)?\b";
 
     private const string SqlStatement =
         @"\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA|VIEW|INDEX|USER|ROLE|LOGIN)\b|TRUNCATE\s+(?:TABLE\s+)?[\w.\[\]""`]+|DELETE\s+FROM\s+[\w.\[\]`]+\s*(?:;|[""']|$)|ALTER\s+TABLE\s+\S+\s+DROP\b|GRANT\s|REVOKE\s)";
@@ -1286,7 +1295,7 @@ public sealed class AutonomyRule : IRule
     // many words the guard cannot read is the costliest to match. A reading the patterns cannot
     // finish cannot be read (fail closed).
     private static string? Through(List<(string Text, bool CallSite)> readings, string? unread, string shell, System.Buffers.SearchValues<string> words,
-        string gate, (string What, string Pattern)[] strict, bool sqlOnly)
+        string gate, (string What, string Pattern, string Test)[] strict, bool sqlOnly)
     {
         if (unread is not null)
         {
@@ -1325,7 +1334,7 @@ public sealed class AutonomyRule : IRule
     // credited (ExemptionConfirmed), so say why and how to write it for the guard to read it. The cause
     // first (final review fix wave, D5: advice must not point the wrong way): a body that is not data
     // for the dry-run call, a flag only in a comment, a backtick substitution; else the word before it.
-    private static string FlagAdvice(string raw, string norm, string shell, (string What, string Pattern)[] strict)
+    private static string FlagAdvice(string raw, string norm, string shell, (string What, string Pattern, string Test)[] strict)
     {
         if (!MentionsExemption(raw) || !Ps.Match(raw, CreditableFlag))
         {
@@ -1363,11 +1372,16 @@ public sealed class AutonomyRule : IRule
     private const string DryRunLookahead = @"(?![^;&|\r\n]*(?:--dry-run(?!=none)|\s-WhatIf\b))";
     private const string WhatIfLookahead = @"(?![^;|\r\n]*\s-WhatIf\b)";
 
-    private static (string What, string Pattern)[] Strict((string What, string Pattern)[] kinds) =>
-        [.. kinds.Select(k => (k.What, k.Pattern.Replace(DryRunLookahead, "", StringComparison.Ordinal).Replace(WhatIfLookahead, "", StringComparison.Ordinal)))];
+    // Pattern says where a call starts; Test says only whether the text holds one, and is the one to ask first.
+    private static (string What, string Pattern, string Test)[] Strict((string What, string Pattern)[] kinds) =>
+        [.. kinds.Select(k =>
+        {
+            var strict = k.Pattern.Replace(DryRunLookahead, "", StringComparison.Ordinal).Replace(WhatIfLookahead, "", StringComparison.Ordinal);
+            return (k.What, strict, strict.StartsWith(ByPath, StringComparison.Ordinal) ? AtName + strict[ByPath.Length..] : strict);
+        })];
 
-    private static readonly (string What, string Pattern)[] DeploysStrict = Strict(Deploys);
-    private static readonly (string What, string Pattern)[] RestrictedStrict = Strict(Restricted);
+    internal static readonly (string What, string Pattern, string Test)[] DeploysStrict = Strict(Deploys);
+    internal static readonly (string What, string Pattern, string Test)[] RestrictedStrict = Strict(Restricted);
 
     private const string ExemptionFlag = @"(?i)--dry-run(?!=none)|(?<=\s)-WhatIf\b";
 
@@ -1375,7 +1389,7 @@ public sealed class AutonomyRule : IRule
     // dry-run exemption of their own: a call found is judged here, and exempted only when the flag is
     // confirmed (ExemptionConfirmed). Any doubt keeps the row (fail closed).
     private static string? Judge(string raw, string norm, string shell, System.Buffers.SearchValues<string> words, string gate,
-        (string What, string Pattern)[] strict, bool sqlOnly)
+        (string What, string Pattern, string Test)[] strict, bool sqlOnly)
     {
         var found = Hit(raw, shell, words, gate, strict, sqlOnly) ?? (ReferenceEquals(raw, norm) || raw == norm ? null : Hit(norm, shell, words, gate, strict, sqlOnly));
         if (found is null)
@@ -1389,8 +1403,8 @@ public sealed class AutonomyRule : IRule
         return MentionsExemption(raw) && ExemptionConfirmed(raw, norm, shell, strict) ? null : found;
     }
 
-    private static string? PlainHit(string text, System.Buffers.SearchValues<string> words, string gate, (string What, string Pattern)[] kinds) =>
-        Ps.HoldsAny(text, words) && Ps.Match(text, gate) ? kinds.FirstOrDefault(k => Ps.Match(text, k.Pattern)).What : null;
+    private static string? PlainHit(string text, System.Buffers.SearchValues<string> words, string gate, (string What, string Pattern, string Test)[] kinds) =>
+        Ps.HoldsAny(text, words) && Ps.Match(text, gate) ? kinds.FirstOrDefault(k => Ps.Match(text, k.Test)).What : null;
 
     private static bool MentionsExemption(string text) =>
         text.Contains("dry-run", StringComparison.OrdinalIgnoreCase) || text.Contains("whatif", StringComparison.OrdinalIgnoreCase);
@@ -1398,7 +1412,7 @@ public sealed class AutonomyRule : IRule
     // Doubt: a heredoc or here-string body that is not data for the dry-run call (CommandLine), the
     // readings of the command line see different flags, a backtick substitution, a quote is
     // unmatched, or the check cannot run.
-    private static bool ExemptionDoubt(string raw, string norm, string shell, (string What, string Pattern)[] strict)
+    private static bool ExemptionDoubt(string raw, string norm, string shell, (string What, string Pattern, string Test)[] strict)
     {
         try
         {
@@ -1424,7 +1438,7 @@ public sealed class AutonomyRule : IRule
     // on its own stage too), exactly one exemption flag word stands and it is valid (ValidFlagAt). A
     // repeated flag is no exemption: kubectl takes the last value. A parser failure or no such stage is
     // no exemption.
-    private static bool ExemptionConfirmed(string raw, string norm, string shell, (string What, string Pattern)[] strict)
+    private static bool ExemptionConfirmed(string raw, string norm, string shell, (string What, string Pattern, string Test)[] strict)
     {
         try
         {
@@ -1442,7 +1456,7 @@ public sealed class AutonomyRule : IRule
             {
                 foreach (var stage in ShellParser.AllStages(ShellParser.Split(reading, bash)))
                 {
-                    if (strict.All(k => !Ps.Match(stage, k.Pattern)))
+                    if (strict.All(k => !Ps.Match(stage, k.Test)))
                     {
                         continue;
                     }
@@ -1658,7 +1672,7 @@ public sealed class AutonomyRule : IRule
     // The command line the dry-run flag is read on (final review fix wave, F1): the raw text with each
     // heredoc or here-string body taken out when that body is data for the dry-run call itself, and its
     // normalised reading made again from it. Null (doubt) when a body is not certainly such data.
-    private static (string Raw, string Norm)? CommandLine(string raw, string norm, string shell, (string What, string Pattern)[] strict)
+    private static (string Raw, string Norm)? CommandLine(string raw, string norm, string shell, (string What, string Pattern, string Test)[] strict)
     {
         var bash = shell != "powershell";
         if (!HasBody(raw, bash) && !HasBody(norm, bash))
@@ -1675,13 +1689,13 @@ public sealed class AutonomyRule : IRule
     // or backslash in it), and feeds the row call itself: a heredoc opened on the line of that call,
     // alone there, or a here-string piped straight into it. A body fed to a shell or to anything else
     // is doubt (fail closed). One pass over the text.
-    private static string? WithoutDataBodies(string s, bool bash, (string What, string Pattern)[] strict)
+    private static string? WithoutDataBodies(string s, bool bash, (string What, string Pattern, string Test)[] strict)
     {
         bool IsData(string body, bool literal) =>
             !MentionsExemption(body) && (literal || body.AsSpan().IndexOfAny(bash ? "$`\\" : "$`") < 0) &&
-            strict.All(k => !Ps.Match(body, k.Pattern) && !Ps.Match(Normalised(body, bash ? "bash" : "powershell"), k.Pattern));
+            strict.All(k => !Ps.Match(body, k.Test) && !Ps.Match(Normalised(body, bash ? "bash" : "powershell"), k.Test));
 
-        bool RowCall(string segment) => strict.Any(k => Ps.Match(segment, k.Pattern));
+        bool RowCall(string segment) => strict.Any(k => Ps.Match(segment, k.Test));
 
         var sb = new StringBuilder(s.Length);
         var from = 0;
@@ -1846,16 +1860,16 @@ public sealed class AutonomyRule : IRule
         return true;
     }
 
-    private static string? Hit(string text, string shell, System.Buffers.SearchValues<string> words, string gate, (string What, string Pattern)[] kinds, bool sqlOnly) =>
+    private static string? Hit(string text, string shell, System.Buffers.SearchValues<string> words, string gate, (string What, string Pattern, string Test)[] kinds, bool sqlOnly) =>
         Ps.HoldsAny(text, words) && Ps.Match(text, gate) ? Find(text, shell, kinds, sqlOnly) : null;
 
     // The first kind of call found outside quoted text no shell runs. A SQL statement sits in quotes
     // by nature, so for it only the client program must be outside them.
-    private static string? Find(string text, string shell, (string What, string Pattern)[] kinds, bool SqlOnly)
+    private static string? Find(string text, string shell, (string What, string Pattern, string Test)[] kinds, bool SqlOnly)
     {
-        foreach (var (what, pattern) in kinds)
+        foreach (var (what, pattern, test) in kinds)
         {
-            if (!Ps.Match(text, pattern))
+            if (!Ps.Match(text, test))
             {
                 continue;
             }

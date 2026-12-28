@@ -65,7 +65,8 @@ public sealed class ControlStateException(string message, Exception? inner = nul
 /// the lift has just created, its open handle. Only loosening calls it, for each file it writes and
 /// before the state is replaced: when it fails, the lift stops and the state stands. A kill never
 /// calls it, so an owner can never stop one. With <c>own</c>, on Linux and macOS, the lift is root in
-/// a folder of the service account: it opens the lock and the log without following a link.
+/// a folder of the service account: it opens the lock, the log, the state and the kill markers
+/// without following a link or waiting on a pipe.
 /// </para>
 /// </summary>
 public sealed class ControlStore(string dataRoot, Func<string, string>? readState = null, Action? beforeReplace = null, Action<string, SafeFileHandle?>? own = null)
@@ -79,6 +80,7 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
     private const string MarkerPattern = "control.kill.*";
     private const int MaxMarkers = 256;
     private const int MaxMarkerBytes = 64 * 1024;
+    private const int MaxStateBytes = 16 * 1024 * 1024;
     private const long TransientMs = 2000;
 
     // One immutable reference, read and written with Volatile: a reader never sees a torn pair.
@@ -93,10 +95,23 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
 
     public string LockPath => Path.Combine(dataRoot, "control.lock");
 
-    private static string ReadShared(string path)
+    // A lift by root in the folder of the service account (Linux and macOS), which could put anything there.
+    [UnsupportedOSPlatformGuard("windows")]
+    private bool AsRoot => own is not null && !OperatingSystem.IsWindows();
+
+    // Share write and delete: a reader must not make the atomic replace of a change fail.
+    private FileStream OpenShared(string path) =>
+        AsRoot ? NoFollow.OpenRead(path) : new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+    private string ReadShared(string path)
     {
-        // Share write and delete: a reader must not make the atomic replace of a change fail.
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        if (AsRoot)
+        {
+            // Not by its length: a file can grow while it is read. A mark at its start is no part of the JSON.
+            return ReadUpTo(path, MaxStateBytes).TrimStart('\uFEFF');
+        }
+
+        using var stream = OpenShared(path);
         using var reader = new StreamReader(stream, Encoding.UTF8);
         return reader.ReadToEnd();
     }
@@ -327,26 +342,26 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
         return new ControlState(all, kills, revoked.ToDictionary(p => p.Key, p => (IReadOnlyDictionary<string, ControlEntry>)p.Value, StringComparer.OrdinalIgnoreCase), s.Version);
     }
 
-    // At most MaxMarkerBytes: a longer marker is not parsed (its caller treats it as unreadable).
-    private static string ReadSmall(string path)
+    // At most max bytes: a longer file is not parsed (a marker's caller treats it as unreadable).
+    private string ReadUpTo(string path, int max)
     {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        var buffer = new byte[MaxMarkerBytes + 1];
+        using var stream = OpenShared(path);
+        var buffer = new byte[max + 1];
         var n = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
-        if (n > MaxMarkerBytes)
+        if (n > max)
         {
-            throw new InvalidOperationException("kill marker too big");
+            throw new IOException("it is too big");
         }
 
         return Encoding.UTF8.GetString(buffer, 0, n);
     }
 
     // (false, null): gone (a lift removed it). (true, null): there and unreadable.
-    private static (bool Exists, Marker? Value) ReadMarker(string path)
+    private (bool Exists, Marker? Value) ReadMarker(string path)
     {
         try
         {
-            using var doc = JsonDocument.Parse(ReadSmall(path));
+            using var doc = JsonDocument.Parse(ReadUpTo(path, MaxMarkerBytes));
             var r = doc.RootElement;
             var action = Str(r, "action");
             var project = Str(r, "project");
@@ -411,7 +426,7 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
         while (true)
         {
             Directory.CreateDirectory(dataRoot);
-            if ((own is null || OperatingSystem.IsWindows() ? TryOpenLock() : OpenThere(LockPath, exclusive: true, action)) is { } held)
+            if ((AsRoot ? OpenThere(LockPath, exclusive: true, action) : TryOpenLock()) is { } held)
             {
                 return held;
             }
@@ -512,7 +527,7 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
     }
 
     // The raw text of the state file, or null when there is none.
-    private static string? ReadRaw(string path)
+    private string? ReadRaw(string path)
     {
         try
         {
@@ -535,7 +550,9 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
         }
         catch (Exception e) when (e is IOException and not ControlStateException || e is UnauthorizedAccessException)
         {
-            throw new ControlStateException($"the control state is in use by another process (a program has control.json open), {action} stopped: close it and try again.", e);
+            throw new ControlStateException(AsRoot
+                ? $"control.json could not be read ({e.Message}), {action} stopped: look at that file, remove it, run terroir kill, then {action}."
+                : $"the control state is in use by another process (a program has control.json open), {action} stopped: close it and try again.", e);
         }
         catch (JsonException e)
         {
@@ -567,7 +584,7 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
         // Now, not by the append below, so that its owner is set, or refused, before the state is replaced.
         var created = CreateOwned(LogPath, action);
         // Kept open until the line is added: what was looked at is what is written.
-        using var log = own is null || OperatingSystem.IsWindows() ? null : OpenThere(LogPath, exclusive: false, action);
+        using var log = AsRoot ? OpenThere(LogPath, exclusive: false, action) : null;
         if (own is not null && !created)
         {
             if (log is null)
@@ -828,7 +845,9 @@ public sealed class ControlStore(string dataRoot, Func<string, string>? readStat
                 {
                     if (DateTime.UtcNow >= end)
                     {
-                        throw new ControlStateException("the control state is in use by another process (a program has control.json open); close it and try again.", e);
+                        throw new ControlStateException(AsRoot
+                            ? $"control.json could not be replaced ({e.Message}): the control state is unchanged."
+                            : "the control state is in use by another process (a program has control.json open); close it and try again.", e);
                     }
 
                     Thread.Sleep(pause);

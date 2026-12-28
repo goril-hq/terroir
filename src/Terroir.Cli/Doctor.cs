@@ -463,9 +463,14 @@ internal static class Doctor
         {
             try
             {
-                return paths.Resolve(HostPath.Join(root, relative), null) is { } local && File.Exists(local) ? File.ReadAllText(local) : null;
+                return paths.Resolve(HostPath.Join(root, relative), null) is { } local && File.Exists(local) ? PlainFile.ReadText(local) : null;
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            catch (IOException)
+            {
+                // There and no text (a pipe, too big, held): no JSON, which the findings report.
+                return "";
+            }
+            catch (UnauthorizedAccessException)
             {
                 // Reported by the access lines: the service, not the user, must read it.
                 return null;
@@ -538,7 +543,8 @@ internal static class Doctor
     }
 
     // Whether a Claude Code settings file enables the old plugin, from any marketplace: false when there
-    // is no file, null when it cannot be read. "enabledPlugins" maps <plugin>@<marketplace> to true.
+    // is no file, null when it cannot be read (a pipe or an endless device too: a session can put one in
+    // a Project, and doctor may run elevated). "enabledPlugins" maps <plugin>@<marketplace> to true.
     private static bool? EnablesLegacyPlugin(string path)
     {
         try
@@ -548,7 +554,7 @@ internal static class Doctor
                 return false;
             }
 
-            using var doc = JsonDocument.Parse(File.ReadAllText(path), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            using var doc = JsonDocument.Parse(PlainFile.ReadText(path), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             return doc.RootElement.ValueKind == JsonValueKind.Object
                 && doc.RootElement.TryGetProperty("enabledPlugins", out var plugins)
                 && plugins.ValueKind == JsonValueKind.Object
@@ -586,7 +592,7 @@ internal static class Doctor
         {
             var which = Which(roots, index, elevated);
             var set = RestrictedActions.Parse(project.AutonomyJson, project.ClientJson);
-            findings.AddRange(set.Unreadable.Select(f => $"ERROR restricted_actions: {f} cannot be read (not JSON, or restricted_actions is not a list of names): the guard refuses every change in that Project{which}"));
+            findings.AddRange(set.Unreadable.Select(f => $"ERROR restricted_actions: {f} cannot be read (not a plain file, over 16 MB, not JSON, or restricted_actions is not a list of names): the guard refuses every change in that Project{which}"));
             findings.AddRange(set.Unknown.Select(n => $"ERROR restricted_actions: unknown name \"{n}\"{which}"));
             if (set.NotEnforced.Count > 0)
             {

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Terroir.Core.Hooks;
+using Terroir.Core.Platform;
 
 namespace Terroir.Core.Projects;
 
@@ -217,7 +218,7 @@ public static class RestrictedActions
 
         try
         {
-            return File.ReadAllText(local);
+            return PlainFile.ReadText(local);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

@@ -60,10 +60,12 @@ add() {
 # The test classes of a source file; returns 1 when the map does not know it.
 cover() {
   case "$1" in
+    src/Terroir.Core/Platform/PlainFile.cs | src/Terroir.Core/Platform/NoFollow.cs)
+      add ProjectFileReadsTests RuleFileReadsTests KillSwitchTests DoctorTests CommandFileReadsTests PrivateNamesTests ;;
     src/Terroir.Core/Rules/RemoteWritesRule.cs | src/Terroir.Core/Rules/ForgePacks.cs)
       add RemoteWritesVectorTests RefusalAuditTests AnalyzerTimeoutTests PsIndirectionTests HereStringWriteTests ;;
     src/Terroir.Core/Rules/AutonomyRule.cs)
-      add AutonomyDryRunReasonTests RefusalAuditTests ;;
+      add AutonomyDryRunReasonTests AutonomyPatternTests RefusalAuditTests ;;
     src/Terroir.Core/Rules/KillSwitchRule.cs | src/Terroir.Core/Control/*)
       add KillSwitchTests RouteTierTests ;;
     src/Terroir.Core/Rules/ProjectAccessRule.cs)
@@ -84,6 +86,8 @@ cover() {
       add JoinContinuationsTests ShellNestingTests RemoteWritesVectorTests GuardPathsTests VectorRuleTests ProjectResolverTests ConcurrencyTests ;;
     src/Terroir.Core/Shell/BitShifts.cs)
       add BitShiftsTests JoinContinuationsTests ShellNestingTests RemoteWritesVectorTests GuardPathsTests VectorRuleTests ProjectResolverTests ;;
+    src/Terroir.Core/Shell/CarriedHeredocs.cs)
+      add CarriedHeredocsTests VectorRuleTests GuardVectorTests LegacyClaimsTests ProjectRulesTests ;;
     src/Terroir.Core/Shell/ShellParser.cs | src/Terroir.Core/Shell/CommitAnalysis.cs)
       add JoinContinuationsTests ShellNestingTests RemoteWritesVectorTests GuardPathsTests VectorRuleTests ProjectResolverTests ;;
     src/Terroir.Core/Shell/ShellNesting.cs)
@@ -99,7 +103,7 @@ cover() {
     src/Terroir.Core/Hooks/SecretStore.cs)
       add SecretStoreTests ;;
     src/Terroir.Core/Privacy/*)
-      add PrivateNamesTests PreCommitHookTests ;;
+      add PrivateNamesTests PreCommitHookTests CommandFileReadsTests ;;
     src/Terroir.Core/Shadow/*)
       add ShadowComparisonTests DispatcherFailClosedTests ;;
     *) return 1 ;;

@@ -511,6 +511,27 @@ jobs:
           test "$(wc -l < log-after.txt)" -eq "$(($(wc -l < log-before.txt) + 1))"
           test ! -e /etc/terroir-ci-absent
           sudo rm /etc/terroir-ci-target
+          # Nor may what root reads there hold it: a pipe nobody writes to, a link to a device that never
+          # ends. At the state the lift stops; as a kill marker it is removed with the others.
+          stops_at_state() {
+            code=0
+            sudo timeout 20 /opt/terroir/terroir resume --by ci > lift.txt 2>&1 || code=$?
+            cat lift.txt
+            test "$code" -ne 0
+            test "$code" -ne 124
+            grep -q "control.json could not be read ($1)" lift.txt
+          }
+          sudo mv /var/lib/terroir/control.json /var/lib/terroir/control.json.kept
+          sudo -u terroir mkfifo /var/lib/terroir/control.json
+          stops_at_state "it is not a regular file"
+          sudo rm /var/lib/terroir/control.json
+          sudo -u terroir ln -s /dev/zero /var/lib/terroir/control.json
+          stops_at_state "it is a link"
+          sudo mv -f /var/lib/terroir/control.json.kept /var/lib/terroir/control.json
+          sudo -u terroir mkfifo /var/lib/terroir/control.kill.ci-pipe
+          sudo -u terroir ln -s /dev/zero /var/lib/terroir/control.kill.ci-link
+          sudo timeout 20 /opt/terroir/terroir resume --by ci
+          test -z "$(sudo find /var/lib/terroir -name 'control.kill.*')"
           # A lift under root's strictest usual umask, which creates all three files: they must be the
           # service's. The restart below makes it read control.json again: closed to it, that is a kill.
           sudo rm /var/lib/terroir/control.lock /var/lib/terroir/control-log.jsonl
@@ -551,6 +572,27 @@ jobs:
             echo "::error::revoke left an entry for terroir"
             exit 1
           fi
+      - name: A pipe as a registered Project's configuration holds nothing (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          project=$RUNNER_TEMP/pipe-project
+          mkdir -p "$project/.agentic"
+          echo '{ "project": { "id": "ci-pipe" } }' > "$project/.agentic/project.json"
+          sudo sh dist/terroir-grant.sh --path "$project" --force
+          # Registered and read: its id is known. Then a program of the Project puts a pipe there.
+          sudo timeout 20 /opt/terroir/terroir kill --project ci-pipe --by ci
+          sudo timeout 20 /opt/terroir/terroir resume --project ci-pipe --by ci
+          rm "$project/.agentic/project.json"
+          mkfifo "$project/.agentic/project.json"
+          sudo -u terroir test -r "$project/.agentic/project.json"
+          printf '{"session_id":"ci","tool_name":"Bash","cwd":"%s","tool_input":{"command":"git status"}}' "$project" > pipe-call.json
+          for _ in 1 2 3; do
+            sudo curl -sSf --max-time 10 --unix-socket /run/terroir/terroir.sock -X POST -T pipe-call.json http://terroir/hook/PreToolUse
+          done
+          sudo timeout 20 /opt/terroir/terroir kill --by ci
+          sudo timeout 20 /opt/terroir/terroir resume --by ci
+          rm "$project/.agentic/project.json"
+          sudo sh dist/terroir-revoke.sh --path "$project"
       - name: Upgrade to the same binary, roll back, uninstall (Linux)
         if: runner.os == 'Linux'
         run: |

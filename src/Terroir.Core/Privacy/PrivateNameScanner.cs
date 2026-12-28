@@ -1,3 +1,5 @@
+using Terroir.Core.Platform;
+
 namespace Terroir.Core.Privacy;
 
 /// <summary>One occurrence of a private name in a file of the system repository.</summary>
@@ -17,49 +19,74 @@ public static class PrivateNameScanner
     // folder, in a linked worktree or a submodule: Git's pointer to the repository's real path.
     private static readonly HashSet<string> SkippedFiles = new(StringComparer.OrdinalIgnoreCase) { ".env", ".git" };
 
-    public static IReadOnlyList<PrivateNameFinding> Scan(string root, IReadOnlyCollection<string> names) =>
-        Scan(root, names, null, out _);
+    /// <summary>Scans the whole tree; a file that cannot be read is an <see cref="IOException"/>.</summary>
+    public static IReadOnlyList<PrivateNameFinding> Scan(string root, IReadOnlyCollection<string> names)
+    {
+        var findings = Scan(root, names, null, out _, out var unread);
+        return unread.Count == 0 ? findings : throw new IOException($"{unread[0]} cannot be read");
+    }
 
     /// <summary>
     /// Scans <paramref name="only"/> when given: root-relative paths, typically the files Git could
     /// commit (<c>git ls-files -co --exclude-standard</c>), so a git-ignored local file is not reported.
     /// A listed file that no longer exists is skipped; a path outside the root is an error.
+    /// <paramref name="unread"/> are the files that could not be read to their end (a pipe, a file held by
+    /// another program): they may hold a name, so a scan that has one is not clean.
     /// </summary>
     public static IReadOnlyList<PrivateNameFinding> Scan(
-        string root, IReadOnlyCollection<string> names, IReadOnlyCollection<string>? only, out int filesScanned)
+        string root, IReadOnlyCollection<string> names, IReadOnlyCollection<string>? only, out int filesScanned, out IReadOnlyList<string> unread)
     {
         var findings = new List<PrivateNameFinding>();
+        var notRead = new List<string>();
+        unread = notRead;
         filesScanned = 0;
         var files = only is null ? EnumerateFiles(root) : Listed(root, only);
         foreach (var file in files)
         {
-            if (IsBinary(file))
-            {
-                continue;
-            }
-
-            filesScanned++;
-            if (names.Count == 0)
-            {
-                continue;
-            }
-
             var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
-            var lineNumber = 0;
-            foreach (var line in File.ReadLines(file))
+            try
             {
-                lineNumber++;
-                foreach (var name in names)
+                if (ScanFile(file, relative, names, findings))
                 {
-                    if (line.Contains(name, StringComparison.OrdinalIgnoreCase))
-                    {
-                        findings.Add(new PrivateNameFinding(relative, lineNumber, name));
-                    }
+                    filesScanned++;
                 }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                notRead.Add(relative);
             }
         }
 
         return findings;
+    }
+
+    // False for a binary file: a NUL byte in its first 8 KB.
+    private static bool ScanFile(string file, string relative, IReadOnlyCollection<string> names, List<PrivateNameFinding> findings)
+    {
+        // Opened again for its lines: this stream only goes forward.
+        using (var stream = PlainFile.Open(file))
+        {
+            Span<byte> head = stackalloc byte[8192];
+            if (head[..stream.Read(head)].Contains((byte)0))
+            {
+                return false;
+            }
+        }
+
+        var lineNumber = 0;
+        foreach (var line in names.Count == 0 ? [] : PlainFile.ReadLines(file))
+        {
+            lineNumber++;
+            foreach (var name in names)
+            {
+                if (line.Contains(name, StringComparison.OrdinalIgnoreCase))
+                {
+                    findings.Add(new PrivateNameFinding(relative, lineNumber, name));
+                }
+            }
+        }
+
+        return true;
     }
 
     private static IEnumerable<string> Listed(string root, IReadOnlyCollection<string> relativePaths)
@@ -103,14 +130,5 @@ public static class PrivateNameScanner
                 yield return file;
             }
         }
-    }
-
-    // A NUL byte in the first 8 KB marks a binary file.
-    private static bool IsBinary(string file)
-    {
-        Span<byte> buffer = stackalloc byte[8192];
-        using var stream = File.OpenRead(file);
-        var read = stream.Read(buffer);
-        return buffer[..read].Contains((byte)0);
     }
 }

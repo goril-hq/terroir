@@ -11,9 +11,6 @@ public static class CommitAnalysis
 {
     private const string CommandBody = @"(?:-Command|-c|eval|iex|Invoke-Expression)\s+";
 
-    private static readonly Regex Heredoc =
-        new(@"(?ms)<<-?[ \t]*(['""]?)([A-Za-z_]\w*)\1([^\r\n]*)\r?\n.*?(?:^[ \t]*\2[ \t]*\r?$|\z)", RegexOptions.CultureInvariant);
-
     private static readonly Regex HereString = new(@"(?s)@(['""])\r?\n.*?\r?\n\1@", RegexOptions.CultureInvariant);
 
     private static readonly Regex QuotedOutsideBody =
@@ -27,15 +24,16 @@ public static class CommitAnalysis
     private static readonly Regex MessageOption =
         new(@"(?:^|\s)(?:-m|--message)(?:\s+|=)(""(?:[^""\\]|\\.)*""|'[^']*'|[^\s;&|]+)", RegexOptions.CultureInvariant);
 
-    private static readonly Regex HeredocWithBody =
-        new(@"(?ms)<<-?[ \t]*(['""]?)([A-Za-z_]\w*)\1[^\r\n]*\r?\n(.*?)(?:^[ \t]*\2[ \t]*\r?$|\z)", RegexOptions.CultureInvariant);
-
     private static readonly Regex HereStringWithBody = new(@"(?s)@(['""])\r?\n(.*?)\r?\n\1@", RegexOptions.CultureInvariant);
 
     private static readonly Regex GitCommitOnLine = new(@"(?i)\bgit\b.*\bcommit\b", RegexOptions.CultureInvariant);
 
     private static readonly Regex FileOption =
         new(@"(?:^|\s)(?:-F|--file)(?:\s+|=)(""[^""]+""|'[^']+'|[^\s;&|]+)", RegexOptions.CultureInvariant);
+
+    // What follows a commit, to the end of its own command: quoted text and escaped characters are passed over.
+    private static readonly Regex RestOfCommand =
+        new(@"\G(?:""(?:[^""\\]|\\.)*""|'[^']*'|[\\`]\r?\n|\\.|[^;&|\r\n""'\\])*", RegexOptions.CultureInvariant);
 
     private static readonly Regex LeadingCd =
         new(@"(?i)(?:^|[;&|]\s*)(?:cd|Set-Location|pushd)\s+(?:/d\s+)?(""[^""]+""|'[^']+'|[^\s;&|]+)", RegexOptions.CultureInvariant);
@@ -46,7 +44,7 @@ public static class CommitAnalysis
     /// </summary>
     public static string Skeleton(string command)
     {
-        var s = Heredoc.Replace(command, "<<$2$3");
+        var s = CarriedHeredocs.Without(command);
         s = HereString.Replace(s, "''");
         return QuotedOutsideBody.Replace(s, q => MentionsGit.IsMatch(q.Value) ? "''" : q.Value);
     }
@@ -66,12 +64,12 @@ public static class CommitAnalysis
         var parts = new List<string>();
         parts.AddRange(MessageOption.Matches(command).Select(m => m.Groups[1].Value.Trim('"', '\'')));
 
-        foreach (Match h in HeredocWithBody.Matches(command))
+        foreach (var h in CarriedHeredocs.Of(command))
         {
-            var lineStart = command.LastIndexOf('\n', Math.Max(0, h.Index - 1)) + 1;
-            if (GitCommitOnLine.IsMatch(command[lineStart..h.Index]))
+            var lineStart = command.LastIndexOf('\n', Math.Max(0, h.Start - 1)) + 1;
+            if (GitCommitOnLine.IsMatch(command[lineStart..h.Start]))
             {
-                parts.Add(h.Groups[3].Value);
+                parts.Add(command[h.BodyStart..h.BodyEnd]);
             }
         }
 
@@ -87,6 +85,18 @@ public static class CommitAnalysis
         }
 
         return parts.Where(p => p.Length > 0).ToArray();
+    }
+
+    /// <summary>
+    /// Whether <paramref name="path"/> is the -F of another command only (<c>tail -F log</c>): found outside
+    /// every git commit and inside none. In doubt it is the commit's.
+    /// </summary>
+    public static bool IsOtherCommandsFile(string command, string path)
+    {
+        var text = Skeleton(command);
+        var commits = CommitStage.Matches(text).Select(m => (From: m.Index, To: m.Index + m.Length + RestOfCommand.Match(text, m.Index + m.Length).Length)).ToArray();
+        var named = FileOption.Matches(text).Where(f => f.Groups[1].Value.Trim('"', '\'') == path).Select(f => f.Groups[1].Index).ToArray();
+        return named.Length > 0 && !named.Any(at => commits.Any(c => at >= c.From && at < c.To));
     }
 
     /// <summary>The directory a commit runs in: its -C, else a leading cd, else the working directory.</summary>

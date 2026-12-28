@@ -1237,4 +1237,13 @@ shifts and heredocs pass, a heredoc inside an arithmetic expansion or two subshe
 The review added a `<<` in quoted text beside an index (ip-591 to ip-595), and an opener that is only text in a
 quote, a comment or a pattern (ip-596 to ip-599); a shift after one is still seen (ip-600, ip-601). The mutations added ip-602 to ip-608.
 
-Counts: `indirect-programs.json` 608 (ip-530 and ip-531, 2026-12-28: `+=` is not `=`), `git-config.json` 333, `gate-false-blocks.json` 111, all files 4939.
+**Heredocs a command carries, 2026-12-28 (cm-026 to cm-063).** The commit after a shift, a here-string, a conflict
+marker, an opener quoted on its own line, or a heredoc closed on its whole delimiter is judged (cm-026 to cm-037, cm-050
+to cm-054, cm-057, cm-061, cm-062). The body of `<<\EOF` stays read as commands, as in the parser (cm-039). Notes that hold a commit, and
+messages that hold an opener, pass (cm-040 to cm-048, cm-055, cm-058 to cm-060, cm-063). The claims rule reads the same way:
+`CarriedHeredocsTests`.
+
+**A program's name read before its path, 2026-12-28 (dp-354 to dp-361).** A program called by an absolute, relative or
+drive path is that program (dp-354 to dp-357); a name that only ends like one is not (dp-358 to dp-361).
+
+Counts: `commit-message.json` 63, `indirect-programs.json` 608 (ip-530 and ip-531, 2026-12-28: `+=` is not `=`), `git-config.json` 333, `gate-false-blocks.json` 111, `deploy.json` 361, all files 4985.

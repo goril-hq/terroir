@@ -249,6 +249,384 @@
         "Cmd": "git status --short"
       },
       "expect": 0
+    },
+    {
+      "id": "cm-026",
+      "name": "a shift in an arithmetic expansion, then a commit",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "n=$((1 << bits))\ngit commit -m \"a \u2014 b\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-027",
+      "name": "a shift in an arithmetic command, then a commit",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "((n = 1 << bits))\ngit commit -m \"a \u2014 b\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-028",
+      "name": "a shift in an array index, then a commit",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "b[1<<k]=1\ngit commit -m \"a \u2014 b\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-029",
+      "name": "a delimiter with a dash closes on its whole word",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "cat > n.md <<END-OF\ntext\nEND-OF\ngit commit -m \"a \u2014 b\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-030",
+      "name": "a delimiter with a dot closes on its whole word",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "cat > n.md <<END.md\ntext\nEND.md\ngit commit -m \"a \u2014 b\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-031",
+      "name": "a delimiter quoted in its middle closes without its quotes",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "cat > n.md <<E'O'F\ntext\nEOF\ngit commit -m \"a \u2014 b\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-032",
+      "name": "a delimiter quoted at its start closes without its quotes",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "cat > n.md <<\"E\"OF\ntext\nEOF\ngit commit -m \"a \u2014 b\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-033",
+      "name": "a delimiter with an escaped letter closes without the backslash",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "cat > n.md <<E\\OF\ntext\nEOF\ngit commit -m \"a \u2014 b\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-034",
+      "name": "a here-string is no heredoc",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "grep -c x <<<word\ngit commit -m \"a \u2014 b\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-035",
+      "name": "an opener quoted on its line is no heredoc",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "grep -n \"<<EOF\" run.sh\ngit commit -m \"a \u2014 b\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-036",
+      "name": "the same in single quotes",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "grep -n '<<EOF' run.sh\ngit commit -m \"a \u2014 b\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-037",
+      "name": "a heredoc after a shift still gives the message",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "n=$((1 << bits))\ngit commit -F - <<'EOF'\na \u2014 b\nEOF"
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-038",
+      "name": "a message heredoc with a delimiter quoted in part",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "git commit -F - <<E'O'F\na \u2014 b\nEOF"
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-039",
+      "name": "a delimiter opened on a backslash keeps its body read as commands",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "cat > n.md <<\\EOF\ngit commit -m \"a \u2014 b\"\nEOF"
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-040",
+      "name": "a clean commit after a shift",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "n=$((1 << bits))\ngit commit -m \"a, b\""
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-041",
+      "name": "the message ends with its heredoc, whole delimiter",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "git commit -F - <<END-OF\na, b\nEND-OF\necho \"a \u2014 b\""
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-042",
+      "name": "a shift on the line of the commit opens no message",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "git commit -m \"a, b\" && n=$((1 << bits))\necho \"a \u2014 b\""
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-043",
+      "name": "a message naming an opener opens no message",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "git commit -m \"docs: explain <<EOF\"\necho \"a \u2014 b\""
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-044",
+      "name": "a commit written in a note, delimiter with a dash",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "cat > n.md <<END-OF\ngit commit -m \"a \u2014 b\"\nEND-OF"
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-045",
+      "name": "a commit written in a note after a shift",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "n=$((1 << bits))\ncat > n.md <<'EOF'\ngit commit -m \"a \u2014 b\"\nEOF"
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-046",
+      "name": "a commit written in a note that holds a shift",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "cat > n.md <<'EOF'\nn=$((1 << bits))\ngit commit -m \"a \u2014 b\"\nEOF"
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-047",
+      "name": "a commit written in a note inside a bash -c text",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "bash -lc \"cat > n.md <<'EOF'\ngit commit -m 'a \u2014 b'\nEOF\""
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-048",
+      "name": "a commit written in a note opened in a substitution",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "x=\"$(cat <<'EOF'\ngit commit -m \"a \u2014 b\"\nEOF\n)\""
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-049",
+      "name": "stages: two commits after a shift",
+      "kind": "stage",
+      "input": {
+        "Cmd": "n=$((1 << bits))\ngit commit -m x\ngit commit -m y"
+      },
+      "expect": 2
+    },
+    {
+      "id": "cm-050",
+      "name": "a commit after a conflict marker is cleaned up",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "sed -i '/^<<<<<<< HEAD$/d' a.txt\ngit commit -m \"a \u2014 b\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-051",
+      "name": "a run of four is no opener",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "echo <<<<word\ngit commit -m \"a \u2014 b\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-052",
+      "name": "a heredoc closed by an indented line",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "cat > n.md <<-EOF\n\ttext\n\tEOF\ngit commit -m \"a \u2014 b\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-053",
+      "name": "a closing line with blanks around it ends the body, so what follows is judged",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "cat > n.md <<EOF\ntext\n  EOF  \ngit commit -m \"a \u2014 b\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-054",
+      "name": "a heredoc with Windows line ends",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "cat > n.md <<EOF\r\ntext\r\nEOF\r\ngit commit -m \"a \u2014 b\""
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-055",
+      "name": "a heredoc no line closes holds the rest",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "cat > n.md <<EOF\ngit commit -m \"a \u2014 b\""
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-056",
+      "name": "stages: commits written in two notes, then one that runs",
+      "kind": "stage",
+      "input": {
+        "Cmd": "cat > a.md <<EOF\ngit commit -m x\nEOF\ncat > b.md <<END-OF\ngit commit -m y\nEND-OF\ngit commit -m z"
+      },
+      "expect": 1
+    },
+    {
+      "id": "cm-057",
+      "name": "a commit after the opener, on its line",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "cat > n.md <<EOF && git commit -m \"a \u2014 b\"\ntext\nEOF"
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-058",
+      "name": "the note of cm-048 in a text the rule reads as commands",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "bash -c \"cat > n.md <<'EOF'\ngit commit -m 'a \u2014 b'\nEOF\""
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-059",
+      "name": "a note given to bash -c, the delimiter in the same quotes",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "bash -c 'cat > n.md <<'EOF'\ngit commit -m \"a \u2014 b\"\nEOF'"
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-060",
+      "name": "the same in double quotes",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "bash -c \"cat > n.md <<\"EOF\"\ngit commit -m 'a \u2014 b'\nEOF\""
+      },
+      "expect": "ok"
+    },
+    {
+      "id": "cm-061",
+      "name": "a message given to bash -c, the delimiter in the same quotes",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "bash -c 'git commit -F - <<'EOF'\na \u2014 b\nEOF'"
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-062",
+      "name": "the same through ssh, after a cd",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "ssh host 'cd r && git commit -F - <<'EOF'\na \u2014 b\nEOF'"
+      },
+      "expect": "refuse"
+    },
+    {
+      "id": "cm-063",
+      "name": "a note after one whose body holds its delimiter in lower case and an odd quote",
+      "kind": "message",
+      "input": {
+        "Kind": "any",
+        "Cmd": "cat > a.rb <<'END'\nputs 1\nend\nit's\nEND\ncat > n.md <<'EOF'\ngit commit -m \"a \u2014 b\"\nEOF"
+      },
+      "expect": "ok"
     }
   ]
 }

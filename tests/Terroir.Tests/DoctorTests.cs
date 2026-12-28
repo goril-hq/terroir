@@ -708,6 +708,59 @@ public sealed class DoctorTests : IAsyncLifetime
         Assert.DoesNotContain("plugin     ERROR", output);
     }
 
+    // Valid JSON on both sides of the limit: only the length tells them apart.
+    [Theory]
+    [InlineData(".claude/settings.json")]
+    [InlineData("project/.claude/settings.local.json")]
+    public void Settings_over_the_limit_are_said_to_be_unread(string file)
+    {
+        const string line = "// a comment, which settings may hold\n";
+        var path = _dir.Write(file, "{}\n" + string.Concat(Enumerable.Repeat(line, 1000)));
+        Assert.DoesNotContain("\nplugin ", Doctor(PluginHost()).Output);
+
+        File.AppendAllText(path, string.Concat(Enumerable.Repeat(line, PlainFile.MaxBytes / line.Length)));
+
+        Assert.Contains("\nplugin     not checked: ", Doctor(PluginHost()).Output);
+    }
+
+    // A program run in a Project can put a pipe, or a link to a device that never ends, in their place.
+    [PosixTheory]
+    [InlineData(".claude/settings.json", "pipe")]
+    [InlineData(".claude/settings.json", "device")]
+    [InlineData("project/.claude/settings.json", "pipe")]
+    [InlineData("project/.claude/settings.local.json", "device")]
+    public async Task Settings_that_never_end_are_not_waited_for(string file, string kind)
+    {
+        var path = _dir.Write(file, "{}");
+        File.Delete(path);
+        if (kind == "device")
+        {
+            File.CreateSymbolicLink(path, "/dev/zero");
+        }
+        else
+        {
+            using var make = System.Diagnostics.Process.Start("mkfifo", [path]);
+            await make.WaitForExitAsync();
+            Assert.Equal(0, make.ExitCode);
+        }
+
+        var host = PluginHost();
+        var (_, output) = await Task.Run(() => Doctor(host)).WaitAsync(TimeSpan.FromSeconds(20));
+
+        Assert.Contains("\nplugin     not checked: ", output);
+        Assert.DoesNotContain("plugin     ERROR", output);
+    }
+
+    [PosixFact]
+    public void Settings_behind_a_link_still_read()
+    {
+        var real = _dir.Write("shared/settings.json", """{ "enabledPlugins": { "apdlc-core@apdlc": true } }""");
+        Directory.CreateDirectory(Path.Combine(_dir.Path, ".claude"));
+        File.CreateSymbolicLink(Path.Combine(_dir.Path, ".claude", "settings.json"), real);
+
+        Assert.Contains("claude plugin uninstall apdlc-core --scope user", Doctor(PluginHost()).Output);
+    }
+
     // The user's folder is the temporary one; the one registered Project is <temp>/project.
     private FakeHost PluginHost(Dictionary<string, string>? extra = null)
     {

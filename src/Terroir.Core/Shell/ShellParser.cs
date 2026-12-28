@@ -465,6 +465,23 @@ public static class ShellParser
         return found;
     }
 
+    /// <summary><see cref="ShiftsIn"/> and the open quotes of <see cref="NestedQuoteMap(string)"/>, read once.</summary>
+    internal static (HashSet<int> Shifts, int[] Quote) ShiftsAndQuotes(string s)
+    {
+        var found = new HashSet<int>();
+        return (found, NestedQuoteMap(s, found).Open);
+    }
+
+    /// <summary>
+    /// The line that closes the heredoc a <c>&lt;&lt;</c> at <paramref name="at"/> opens, and where the
+    /// opener's delimiter ends; null when the parser takes no heredoc there (<c>&lt;&lt;\EOF</c>,
+    /// <c>&lt;&lt;12</c>: the body is read as commands).
+    /// </summary>
+    internal static (string Word, int End)? HeredocDelimiter(string s, int at) =>
+        Ps.Rx(HeredocOpener, false).Match(s, at).Success && Ps.Rx(JoinHeredocOpener, false).Match(s, at) is { Success: true } m
+            ? (HeredocEnd(m.Groups[2].Value), m.Index + m.Length)
+            : null;
+
     private static (int[] Open, int[] Stmt) NestedQuoteMap(string s, HashSet<int>? shiftsFound)
     {
         var n = s.Length;
