@@ -1529,3 +1529,15 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     a 100 ms timer against a 1 s wait, and a timer waits for the thread pool, which other tests can keep busy
     (likely, not proved: with the pool kept busy it took about 900 ms, but did not fail). It now frees the file
     from its own thread; the backup tests then passed three times out of three.
+
+- **Audit P1, Task 11: architecture.md version 1.3** (2026-12-28, branch `docs/architecture-1-3`; DOC-01).
+  The document still described the design of 2026-11-29. No code changed and no test was run.
+  - **Each section says its state:** `built` (checked against `src/`), `designed` or `planned`, and so does
+    each flow of section 4.
+  - **Brought in:** the runtime adapter (2026-11-30); managed hooks, the pinned policy, the executor, the
+    presence page, route tiers and the nonce door (2026-12-09); the secret store, the Project and the mode of a
+    call as built.
+  - **Replaced:** an approved write is no longer a command the dispatcher lets through; the service runs it
+    after an approval by presence (designed).
+  - **Corrected:** state is JSON files today, not SQLite; the audit is one file per day for every Project; a
+    backup holds the data root only.
