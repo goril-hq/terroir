@@ -61,6 +61,18 @@ a version as its release notes, so each release needs its section here before it
   put a link there and have root add a line to another file, or create one. The lift now stops, names the file
   and changes nothing: look at the link, remove it, and run the command again.
 
+- **The refusal of a lift no longer names a control tower that does not exist yet.** It says to run
+  `terroir resume` or `terroir restore` in a terminal, elevated on a service install. The templates no
+  longer offer chat as an approval channel: a chat message releases no write.
+
+- **`terroir kill --project` and `terroir revoke` act even when the Project of a call cannot be told.** In
+  shadow, a call in a killed Project went through when its `project.json` was missing or broken, when the
+  service could not read its folder, when the call touched two Projects, when `git -C` was given a variable, or
+  when a git call could not be read. Each is now refused. While any Project is killed, a change through
+  `git -C "$D"` is therefore refused from every folder: write the directory literally. The same holds for a revoked
+  integration, reads included. When a `project.json` cannot be read, a kill whose id no other
+  registered Project has applies to it. Limits: `docs/known-gaps.md`, section 13.
+
 - **A Bash array assignment that stands alone no longer gets a command refused.** `files+=("$f")`,
   `a[1]=$PWD`, `a[$i]=x` and `a=("$f" "$g")` were refused as "a program held in a variable"; they run no
   program and now pass.

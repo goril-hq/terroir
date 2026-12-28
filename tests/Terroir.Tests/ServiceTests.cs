@@ -180,7 +180,7 @@ public sealed class ServiceTests : IAsyncLifetime
             return await response.Content.ReadAsStringAsync();
         }
 
-        private Task<HttpResponseMessage> Send(string tool, string cwd, Dictionary<string, string> input) =>
+        public Task<HttpResponseMessage> Send(string tool, string cwd, Dictionary<string, string> input) =>
             Client.PostAsync("/hook/PreToolUse", Json(JsonSerializer.Serialize(new { session_id = "t", tool_name = tool, cwd, tool_input = input })));
 
         public async ValueTask DisposeAsync()
@@ -450,6 +450,321 @@ public sealed class ServiceTests : IAsyncLifetime
 
         Assert.Contains("\"permissionDecision\":\"ask\"", answer);
         Assert.Contains("core.self-protection", answer);
+    }
+
+    // ---- a Project's own kill or revocation when the Project cannot be told (known-gaps, section 13) ----
+
+    private const string KilledConfig = "{ \"project\": { \"id\": \"killed\" } }";
+    private const string OtherConfig = "{ \"project\": { \"id\": \"other\" } }";
+
+    private static void Kill(Modes service, string project = "killed") =>
+        new ControlStore(service.Data).Change("kill", project, null, "someone", "test");
+
+    private static void Revoke(Modes service, string project = "killed") =>
+        new ControlStore(service.Data).Change("revoke", project, "github", "someone", "test");
+
+    private static void AssertStopped(string answer)
+    {
+        Assert.Contains("\"permissionDecision\":\"deny\"", answer);
+        Assert.Contains("core.kill-switch", answer);
+    }
+
+    // The control: the same calls, the Project known.
+    [Fact]
+    public async Task A_killed_Project_in_shadow_is_stopped_when_it_can_be_told()
+    {
+        var (a, b) = (Project("a", KilledConfig), Project("b", OtherConfig));
+        await using var service = await StartModes("shadow", [a, b], []);
+        // An id is read in any case.
+        Kill(service, "KILLED");
+        Revoke(service, "KILLED");
+
+        AssertStopped((await service.Edit(a, Path.Combine(a, "x.md"))).Answer);
+        AssertStopped(await service.Bash(a, "gh pr list"));
+        AssertRecordedOnly(await service.Edit(b, Path.Combine(b, "x.md")));
+        Assert.Equal("{}", await service.Bash(b, "gh pr list"));
+    }
+
+    [Theory]
+    [InlineData("broken")]
+    [InlineData("missing")]
+    [InlineData("unreadable")]
+    public async Task A_killed_Project_in_shadow_is_stopped_when_its_configuration_is_lost(string how)
+    {
+        var (a, b) = (Project("a", KilledConfig), Project("b", OtherConfig));
+        await using var service = await StartModes("shadow", [a, b], []);
+        Kill(service);
+        Lose(a, how);
+
+        AssertStopped((await service.Edit(a, Path.Combine(a, "x.md"))).Answer);
+        AssertStopped((await service.Edit(b, Path.Combine(a, "x.md"))).Answer);
+    }
+
+    [Theory]
+    [InlineData("broken")]
+    [InlineData("missing")]
+    [InlineData("unreadable")]
+    public async Task A_revoked_integration_in_shadow_is_refused_when_the_configuration_is_lost(string how)
+    {
+        var (a, b) = (Project("a", KilledConfig), Project("b", OtherConfig));
+        await using var service = await StartModes("shadow", [a, b], []);
+        Revoke(service);
+        Lose(a, how);
+
+        AssertStopped(await service.Bash(a, "gh pr list"));
+    }
+
+    [Fact]
+    public async Task A_call_in_two_Projects_in_shadow_is_stopped_when_either_is_killed()
+    {
+        var (a, b) = (Project("a", KilledConfig), Project("b", OtherConfig));
+        await using var service = await StartModes("shadow", [a, b], []);
+        Kill(service);
+
+        AssertStopped((await service.Edit(b, Path.Combine(a, "x.md"))).Answer);
+        AssertStopped((await service.Edit(a, Path.Combine(b, "x.md"))).Answer);
+        AssertStopped(await service.Bash(b, $"git -C '{a}' push"));
+    }
+
+    [Fact]
+    public async Task A_call_in_two_Projects_in_shadow_may_not_use_what_either_revoked()
+    {
+        var (a, b) = (Project("a", KilledConfig), Project("b", OtherConfig));
+        await using var service = await StartModes("shadow", [a, b], []);
+        Revoke(service);
+
+        AssertStopped(await service.Bash(b, $"git -C '{a}' status; gh pr list"));
+    }
+
+    [Fact]
+    public async Task A_directory_built_at_run_time_in_shadow_is_stopped_while_a_Project_is_killed()
+    {
+        var (a, b) = (Project("a", KilledConfig), Project("b", OtherConfig));
+        await using var service = await StartModes("shadow", [a, b], []);
+        Kill(service);
+
+        AssertStopped(await service.Bash(b, "git -C \"$D\" push"));
+        AssertStopped(await service.Bash(Path.Combine(_data.Path, "outside"), "git -C \"$D\" push"));
+    }
+
+    [Fact]
+    public async Task A_directory_built_at_run_time_in_shadow_may_not_use_what_a_Project_revoked()
+    {
+        var (a, b) = (Project("a", KilledConfig), Project("b", OtherConfig));
+        await using var service = await StartModes("shadow", [a, b], []);
+        Revoke(service);
+
+        AssertStopped(await service.Bash(b, "git -C \"$D\" status; gh pr list"));
+    }
+
+    // The outer Project answers for a nested root that lost its configuration: the inner kill still acts.
+    [Fact]
+    public async Task A_killed_nested_Project_in_shadow_is_stopped_when_its_configuration_is_lost()
+    {
+        var (outer, inner) = (Project("outer", OtherConfig), Project("outer/inner", KilledConfig));
+        await using var service = await StartModes("shadow", [outer, inner], []);
+        Kill(service);
+        Lose(inner, "missing");
+
+        AssertStopped((await service.Edit(inner, Path.Combine(inner, "x.md"))).Answer);
+        AssertRecordedOnly(await service.Edit(outer, Path.Combine(outer, "x.md")));
+    }
+
+    // The folder is in one Project, the checkout in the other: both are the call's.
+    [Fact]
+    public async Task A_worktree_inside_another_Project_in_shadow_is_stopped_when_its_checkout_is_killed()
+    {
+        var (a, b) = (Project("a", KilledConfig), Project("b", OtherConfig));
+        var wt = Path.Combine(b, "wt");
+        _data.Write("a/repos/example/.git/HEAD", "ref: refs/heads/main\n");
+        _data.Write("a/repos/example/.git/worktrees/wt/commondir", "../..\n");
+        _data.Write("b/wt/.git", "gitdir: " + Path.Combine(a, "repos", "example", ".git", "worktrees", "wt") + "\n");
+        await using var service = await StartModes("shadow", [a, b], []);
+        Kill(service);
+
+        AssertStopped((await service.Edit(wt, Path.Combine(wt, "x.md"))).Answer);
+        AssertRecordedOnly(await service.Edit(b, Path.Combine(b, "x.md")));
+        Lose(a, "broken");
+        AssertStopped((await service.Edit(wt, Path.Combine(wt, "x.md"))).Answer);
+    }
+
+    [Theory]
+    [InlineData("broken")]
+    [InlineData("missing")]
+    [InlineData("unreadable")]
+    public async Task A_worktree_of_a_killed_Project_in_shadow_is_stopped_when_its_configuration_is_lost(string how)
+    {
+        var a = Project("a", KilledConfig);
+        var wt = Path.Combine(_data.Path, "wt");
+        _data.Write("a/repos/example/.git/HEAD", "ref: refs/heads/main\n");
+        _data.Write("a/repos/example/.git/worktrees/wt/commondir", "../..\n");
+        _data.Write("wt/.git", "gitdir: " + Path.Combine(a, "repos", "example", ".git", "worktrees", "wt") + "\n");
+        await using var service = await StartModes("shadow", [a], []);
+        Kill(service);
+        Lose(a, how);
+
+        AssertStopped((await service.Edit(wt, Path.Combine(wt, "x.md"))).Answer);
+    }
+
+    // A git call that cannot be read may hold a -C of its own.
+    [Theory]
+    [InlineData("git -C \"$D\" -c alias.p=push p")]
+    [InlineData("git -C '{a}' -c alias.p=push p")]
+    [InlineData("git $OPTS push")]
+    [InlineData("git -C '{b}' $OPTS push")]
+    public async Task A_git_call_that_cannot_be_read_in_shadow_is_stopped_while_a_Project_is_killed(string command)
+    {
+        var (a, b) = (Project("a", KilledConfig), Project("b", OtherConfig));
+        await using var service = await StartModes("shadow", [a, b], []);
+        var call = command.Replace("{a}", a).Replace("{b}", b);
+        Assert.Equal("{}", await service.Bash(b, call));
+        Kill(service);
+
+        AssertStopped(await service.Bash(b, call));
+        Assert.Equal("{}", await service.Bash(b, $"git -C '{b}' push"));
+    }
+
+    // Two Projects revoked it: the refusal is the one of the Project the call is known to touch.
+    [Fact]
+    public async Task A_refusal_speaks_for_the_Project_the_call_touches_first()
+    {
+        var (a, b) = (Project("a", KilledConfig), Project("b", OtherConfig));
+        await using var service = await StartModes("shadow", [a, b], []);
+        new ControlStore(service.Data).Change("revoke", "killed", "github", "someone", "theirs");
+        new ControlStore(service.Data).Change("revoke", "other", "github", "someone", "ours");
+
+        Assert.Contains("ours", await service.Bash(b, "git -C \"$D\" status; gh pr list"));
+    }
+
+    // By elimination: the killed id is a readable Project's, so the lost one is not it.
+    [Theory]
+    [InlineData("broken")]
+    [InlineData("missing")]
+    [InlineData("unreadable")]
+    public async Task A_lost_Project_is_not_stopped_for_a_Project_that_can_be_read(string how)
+    {
+        var (a, b) = (Project("a", KilledConfig), Project("b", OtherConfig));
+        await using var service = await StartModes("shadow", [a, b], []);
+        Kill(service, "KILLED");
+        Revoke(service, "KILLED");
+        Lose(b, how);
+
+        AssertRecordedOnly(await service.Edit(b, Path.Combine(b, "x.md")));
+        Assert.Equal("{}", await service.Bash(b, "gh pr list"));
+    }
+
+    // Its configuration opens, and names no id.
+    [Fact]
+    public async Task A_killed_Project_in_shadow_is_stopped_when_its_configuration_loses_its_id()
+    {
+        var (a, b) = (Project("a", "{ }"), Project("b", OtherConfig));
+        await using var service = await StartModes("shadow", [a, b], []);
+        Kill(service);
+
+        AssertStopped((await service.Edit(a, Path.Combine(a, "x.md"))).Answer);
+        AssertRecordedOnly(await service.Edit(b, Path.Combine(b, "x.md")));
+    }
+
+    // A broken working directory must not hide the other Project the call touches.
+    [Fact]
+    public async Task A_killed_Project_reached_from_a_lost_one_in_shadow_is_stopped()
+    {
+        var (a, b) = (Project("a", KilledConfig), Project("b", "{ broken"));
+        await using var service = await StartModes("shadow", [a, b], []);
+        Kill(service);
+
+        var (answer, _) = await service.Edit(b, Path.Combine(a, "x.md"));
+        AssertStopped(answer);
+        Assert.Contains("by someone", answer);
+    }
+
+    [Fact]
+    public async Task Reads_pass_in_shadow_while_a_Project_the_call_may_belong_to_is_killed()
+    {
+        var (a, b) = (Project("a", KilledConfig), Project("b", OtherConfig));
+        await using var service = await StartModes("shadow", [a, b], []);
+        Kill(service);
+
+        Assert.Equal("{}", await service.Bash(b, $"git -C '{a}' status"));
+        Assert.Equal("{}", await service.Bash(b, "git -C \"$D\" status"));
+        Lose(a, "broken");
+        Assert.Equal("{}", await service.Bash(a, "git status"));
+    }
+
+    [Fact]
+    public async Task Nothing_is_stopped_in_shadow_when_nothing_is_killed_or_revoked()
+    {
+        var (a, b) = (Project("a", KilledConfig), Project("b", OtherConfig));
+        await using var service = await StartModes("shadow", [a, b], []);
+
+        AssertRecordedOnly(await service.Edit(b, Path.Combine(a, "x.md")));
+        Assert.Equal("{}", await service.Bash(b, "git -C \"$D\" push; gh pr list"));
+        Lose(a, "broken");
+        AssertRecordedOnly(await service.Edit(a, Path.Combine(a, "x.md")));
+    }
+
+    // The answer reaches the session: it learns nothing about a Project it is not known to touch.
+    [Fact]
+    public async Task A_refusal_for_a_Project_that_may_be_touched_does_not_describe_it()
+    {
+        var (a, b) = (Project("a", KilledConfig), Project("b", OtherConfig));
+        await using var service = await StartModes("shadow", [a, b], []);
+        new ControlStore(service.Data).Change("kill", "killed", null, "someone", "private-reason");
+        var kill = await service.Bash(b, "git -C \"$D\" push");
+        new ControlStore(service.Data).Change("revoke", "killed", "github", "someone", "private-reason");
+        var revoked = await service.Bash(b, "git -C \"$D\" status; gh pr list");
+
+        foreach (var answer in new[] { kill, revoked })
+        {
+            AssertStopped(answer);
+            Assert.DoesNotContain("private-reason", answer);
+            Assert.DoesNotContain("someone", answer);
+            Assert.DoesNotContain("killed", answer);
+        }
+
+        // Touched for certain: who stopped it and why, as for any call in it.
+        Assert.Contains("private-reason", await service.Bash(b, $"git -C '{a}' push"));
+        Assert.Contains("private-reason", await service.Bash(b, $"git -C '{a}' status; gh pr list"));
+    }
+
+    // Its server map is lost with its configuration: a server no pack knows may be the revoked pack's.
+    [Fact]
+    public async Task A_mapped_server_of_a_revoked_pack_is_refused_when_the_configuration_is_lost()
+    {
+        var a = Project("a", "{ \"project\": { \"id\": \"killed\" }, \"mcp_servers\": { \"forge\": \"github\" } }");
+        await using var service = await StartModes("shadow", [a, Project("b", OtherConfig)], []);
+        Revoke(service);
+        async Task<string> Call(string tool)
+        {
+            using var response = await service.Send(tool, a, []);
+            return await response.Content.ReadAsStringAsync();
+        }
+
+        AssertStopped(await Call("mcp__forge__get"));
+        Lose(a, "broken");
+        AssertStopped(await Call("mcp__forge__get"));
+        Assert.Equal("{}", await Call("mcp__gitlab__get"));
+        new ControlStore(service.Data).Change("restore", "killed", "github", "someone", "test");
+        new ControlStore(service.Data).Change("revoke", "killed", "mcp:chat", "someone", "test");
+        AssertStopped(await Call("mcp__chat__get"));
+        Assert.Equal("{}", await Call("mcp__forge__get"));
+    }
+
+    // An absent folder stands for one the service cannot read (as in ProjectAccessTests).
+    private static void Lose(string root, string how)
+    {
+        switch (how)
+        {
+            case "broken":
+                File.WriteAllText(Path.Combine(root, ".agentic", "project.json"), "{ broken");
+                break;
+            case "missing":
+                File.Delete(Path.Combine(root, ".agentic", "project.json"));
+                break;
+            default:
+                Directory.Delete(root, recursive: true);
+                break;
+        }
     }
 
     private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");

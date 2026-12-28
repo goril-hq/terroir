@@ -3,7 +3,7 @@ using Terroir.Core.Platform;
 namespace Terroir.Core.Hooks;
 
 /// <summary>Everything a rule may read: the payload, how to reach files, the secrets to watch, options.</summary>
-public sealed class HookContext(HookPayload payload, IPathResolver paths, ISecretSource secrets, RuleOptions options, Projects.ProjectContext? project = null, string? projectProblem = null)
+public sealed class HookContext(HookPayload payload, IPathResolver paths, ISecretSource secrets, RuleOptions options, Projects.ProjectContext? project = null, string? projectProblem = null, Projects.ProjectScope? projectScope = null)
 {
     /// <summary>The Project the call belongs to (its .agentic/project.json), or null outside any Project.</summary>
     public Projects.ProjectContext? Project { get; } = project;
@@ -14,6 +14,12 @@ public sealed class HookContext(HookPayload payload, IPathResolver paths, ISecre
     /// call that can change something while it is set.
     /// </summary>
     public string? ProjectProblem { get; } = projectProblem;
+
+    /// <summary>
+    /// Every Project the call may belong to, for a rule that must act even when it cannot be told (the
+    /// kill switch): <see cref="Project"/> alone when it can.
+    /// </summary>
+    public Projects.ProjectScope ProjectScope { get; } = projectScope ?? Projects.ProjectScope.Of(project);
 
     public HookPayload Payload { get; } = payload;
 
