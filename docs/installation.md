@@ -206,6 +206,21 @@ terroir service script revoke "D:\work\example" > terroir-revoke.ps1
 (`terroir service script revoke <root> > terroir-revoke.sh`, then `sudo sh terroir-revoke.sh`, on Linux
 and macOS.)
 
+### Enforce one Project first
+
+A new install is in shadow. You can enforce one registered Project and leave the others in shadow,
+elevated (`sudo` on Linux and macOS, with the file of the table above):
+
+```
+terroir service config --file "$env:ProgramData\terroir\config\service.json" --enforce-project "D:\work\example"
+Restart-Service terroir
+```
+
+On Linux restart with `sudo systemctl restart terroir`, on macOS with
+`sudo launchctl kickstart -k system/terroir`. `terroir doctor` then says how many Projects are enforced.
+`--shadow-project <root>` puts it back in shadow, `--default-project <root>` lets it follow the global
+mode again. Which mode a call gets: `docs/usage.md`, "Shadow and enforce".
+
 ### Folders of scripts sessions run
 
 A script a command runs is read before it runs, and one the service cannot read is refused
@@ -528,6 +543,24 @@ terroir service script rollback > terroir-rollback.ps1
 (`sudo sh terroir-rollback.sh` on Linux and macOS.) It swaps the running binary and the previous one,
 starts the service and checks `/health`; on failure the binaries go back as they were. Rolling back
 twice returns to where you started.
+
+**Before going back to v0.4.0, take the modes of single Projects out of `service.json`.** v0.4.0 does not
+know `projectModes` and does not start with it; the rollback then fails and puts the binaries back. For
+each root under `projectModes`, elevated:
+
+```
+terroir service config --file "$env:ProgramData\terroir\config\service.json" --default-project "D:\work\example"
+```
+
+On Linux and macOS:
+
+```
+sudo terroir service config --file /etc/terroir/service.json --default-project /home/someone/example
+sudo terroir service config --file "/Library/Application Support/terroir/config/service.json" --default-project /Users/someone/example
+```
+
+The field goes with its last entry. Every Project then has the global mode, so check `mode` first. A
+`service.json` that never gave a Project its own mode needs nothing.
 
 ## Uninstall
 

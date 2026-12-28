@@ -7,6 +7,22 @@ namespace Terroir.Core.Projects;
 public sealed record ProjectResolution(ProjectContext? Project, string? Problem);
 
 /// <summary>
+/// One place a call names: a normalised host path, or null for a <c>-C</c> directory that cannot be
+/// read before the call runs. Its main checkout is looked up once, when first asked for.
+/// </summary>
+public sealed class CallTarget(string? path, bool isCwd, IPathResolver paths)
+{
+    private readonly Lazy<string?> _main = new(() => path is null ? null : ProjectResolver.MainCheckout(path, paths));
+
+    public string? Path { get; } = path;
+
+    public bool IsCwd { get; } = isCwd;
+
+    /// <summary>The main checkout of the linked worktree holding the path (<see cref="ProjectResolver.MainCheckout"/>), or null.</summary>
+    public string? MainCheckout => _main.Value;
+}
+
+/// <summary>
 /// The Project of a call from every target it names (SEC-A04): its working directory, each git
 /// call's <c>-C</c> directory, and the file of an edit. A target in a linked worktree belongs to the
 /// Project of its main checkout. D3, narrow reading: a call is refused (<c>core.project-scope</c>)
@@ -38,14 +54,25 @@ public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string
     // The tools whose input names the file they change.
     private static readonly string[] FileTools = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
 
-    public ProjectResolution Resolve(HookPayload payload)
+    public ProjectResolution Resolve(HookPayload payload) => Resolve(payload, []);
+
+    /// <summary>
+    /// The same, adding the call's targets to <paramref name="targets"/> before any Project is looked
+    /// up: when this throws, the caller still knows what the call touches (<see cref="ProjectModes"/>).
+    /// </summary>
+    public ProjectResolution Resolve(HookPayload payload, ICollection<CallTarget> targets)
     {
+        foreach (var target in Targets(payload))
+        {
+            targets.Add(target);
+        }
+
         var found = new Dictionary<string, ProjectContext>(StringComparer.OrdinalIgnoreCase);
         var unconfigured = false;
         var builtAtRunTime = false;
-        foreach (var (target, isCwd) in Targets(payload))
+        foreach (var named in targets)
         {
-            if (target is null)
+            if (named.Path is not { } target)
             {
                 // A -C directory built when the call runs: it may lie under any registered root.
                 builtAtRunTime |= _roots.Length > 0;
@@ -56,14 +83,14 @@ public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string
             // the cwd there is core.project-access's to judge; any other target there is unknown.
             if (unreadableRoot?.Invoke(target) is not null)
             {
-                unconfigured |= !isCwd;
+                unconfigured |= !named.IsCwd;
                 continue;
             }
 
             var project = locator.Find(target);
             // The main checkout of a linked worktree is a target too: the root checks below hold for
             // it as for the path as written (a worktree outside every root, its checkout inside one).
-            var main = project is null || _roots.Length > 0 ? MainCheckout(target, paths) : null;
+            var main = project is null || _roots.Length > 0 ? named.MainCheckout : null;
             if (main is not null && unreadableRoot?.Invoke(main) is not null)
             {
                 unconfigured = true;
@@ -96,13 +123,12 @@ public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string
         return roots.Length > 0 && (project is null || !roots.Any(r => HostPath.Within(project.HostRoot, r)));
     }
 
-    // The call's targets as normalised host paths (null: a -C directory that cannot be read), the
-    // working directory first.
-    private static IEnumerable<(string? Target, bool IsCwd)> Targets(HookPayload payload)
+    // The call's targets, the working directory first.
+    private IEnumerable<CallTarget> Targets(HookPayload payload)
     {
         if (HostPath.Normalise(payload.Cwd, null) is { } cwd)
         {
-            yield return (cwd, true);
+            yield return new CallTarget(cwd, true, paths);
         }
 
         if (payload.IsShellTool)
@@ -113,11 +139,11 @@ public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string
             {
                 if (call.DirectoryUnreadable)
                 {
-                    yield return (null, false);
+                    yield return new CallTarget(null, false, paths);
                 }
                 else if (call.Directory is { } d && HostPath.Normalise(d, payload.Cwd) is { } dir)
                 {
-                    yield return (dir, false);
+                    yield return new CallTarget(dir, false, paths);
                 }
             }
         }
@@ -127,7 +153,7 @@ public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string
             {
                 if (HostPath.Normalise(payload.Input(field), payload.Cwd) is { } file)
                 {
-                    yield return (file, false);
+                    yield return new CallTarget(file, false, paths);
                 }
             }
         }

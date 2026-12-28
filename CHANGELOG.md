@@ -6,7 +6,23 @@ a version as its release notes, so each release needs its section here before it
 
 ## [Unreleased]
 
+### Added
+
+- **Shadow or enforce per registered Project** (audit CTRL-06). There was one switch for the whole
+  service. `terroir service config` now takes `--enforce-project <root>`, `--shadow-project <root>`,
+  `--default-project <root>` (follow the global mode again) and `--mode <shadow|enforce>`; restart the
+  service after it. A call that names an enforced Project is enforced, from wherever it is made (its limits:
+  `docs/known-gaps.md`, section 12). The
+  Project's own mode wins over `TERROIR_MODE`. `terroir doctor` and `/health` (`enforcedProjects`) count the
+  enforced Projects. Nothing changes until you give a Project a mode. **Before rolling back to v0.4.0,
+  take these modes out of `service.json`** (`docs/installation.md`, "Roll back"): v0.4.0 does not start
+  with them.
+
 ### Fixed
+
+- **`terroir service config` keeps the owner and access of `service.json`** (its mode bits on Linux and
+  macOS). It replaced the file with a new one that had the caller's, which only the grant and revoke
+  scripts repaired. When they cannot be kept, nothing is written.
 
 - **Two sessions racing for one checkout no longer both pass** (audit SEC-A05, CTRL-07). The claims
   rule read the claim while judging and wrote it later, with nothing holding the two together. A claim
