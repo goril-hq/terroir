@@ -171,7 +171,8 @@ public static class ShellParser
         var sb = new StringBuilder(s.Length);
         var n = s.Length;
         var q = '\0'; // '\'' single quotes, '$' ANSI-C quotes, '"' double quotes
-        var arith = 0; // open parentheses of an arithmetic (( )) or $(( )): its << is a shift
+        var arith = 0; // open parentheses of an arithmetic (( )) or $(( )): a # there is no comment
+        var shifts = new BitShifts(s);
         var brace = 0; // open ${ of a parameter expansion: a # in it is no comment
         var tick = false; // inside backticks: a # there is no comment
         var heredocs = new List<(string Word, bool Strip, bool Quoted)>();
@@ -222,6 +223,7 @@ public static class ShellParser
                 continue;
             }
 
+            shifts.Open(i);
             if (c == '\'' || c == '"')
             {
                 q = c;
@@ -268,7 +270,7 @@ public static class ShellParser
             {
                 arith += c == '(' ? 1 : -1;
             }
-            else if (c == '<' && i + 1 < n && s[i + 1] == '<' && arith == 0)
+            else if (c == '<' && i + 1 < n && s[i + 1] == '<' && !shifts.Holds(i))
             {
                 if (i + 2 < n && s[i + 2] == '<')
                 {
@@ -283,7 +285,7 @@ public static class ShellParser
                 if (m.Success)
                 {
                     var word = m.Groups[2].Value;
-                    heredocs.Add((Ps.RxReplace(word, @"'([^']*)'|""([^""]*)""|\\(.)", "$1$2$3"), m.Groups[1].Value == "-",
+                    heredocs.Add((HeredocEnd(word), m.Groups[1].Value == "-",
                         word.IndexOfAny(['\'', '"', '\\']) >= 0 && !quotedHeredocs));
                     sb.Append(m.Value);
                     i += m.Length;
@@ -453,7 +455,17 @@ public static class ShellParser
     /// or -1). A model, not bash (a <c>case</c> pattern's <c>)</c> closes a substitution): readers
     /// use it beside the flat map and keep the stricter answer.
     /// </summary>
-    internal static (int[] Open, int[] Stmt) NestedQuoteMap(string s)
+    internal static (int[] Open, int[] Stmt) NestedQuoteMap(string s) => NestedQuoteMap(s, null);
+
+    /// <summary>Where a <c>&lt;&lt;</c> shifts bits, comments, quoted text and heredoc bodies left out.</summary>
+    internal static HashSet<int> ShiftsIn(string s)
+    {
+        var found = new HashSet<int>();
+        NestedQuoteMap(s, found);
+        return found;
+    }
+
+    private static (int[] Open, int[] Stmt) NestedQuoteMap(string s, HashSet<int>? shiftsFound)
     {
         var n = s.Length;
         var open = new int[n + 1];
@@ -467,6 +479,7 @@ public static class ShellParser
         var at = -1;
         var from = 0;
         var lastBacktick = s.LastIndexOf('`');
+        var shifts = new BitShifts(s);
 
         int Base() => frames.Count == 0 || frames[^1].Kind != '{' ? -1 : frames[^1].Open;
 
@@ -522,6 +535,7 @@ public static class ShellParser
                 }
                 else if (c == '$' && nx is '(' or '{')
                 {
+                    shifts.Open(j);
                     frames.Add((nx, at, from, 0, 0));
                     q = '\0';
                     Mark(++j);
@@ -579,6 +593,7 @@ public static class ShellParser
                 }
             }
 
+            shifts.Open(j);
             var inBrace = frames.Count > 0 && frames[^1].Kind == '{';
             if (c is '\'' or '"')
             {
@@ -598,6 +613,11 @@ public static class ShellParser
                     Mark(++j);
                 }
             }
+            else if (c == '<' && nx == '<' && shifts.Holds(j))
+            {
+                shiftsFound?.Add(j);
+                Mark(++j);
+            }
             else if (c == '<' && nx == '<' && !inBrace)
             {
                 if (j + 2 < n && s[j + 2] == '<')
@@ -610,7 +630,7 @@ public static class ShellParser
                 var m = Ps.Rx(JoinHeredocOpener, false).Match(s, j);
                 if (m.Success)
                 {
-                    heredocs.Add((Ps.RxReplace(m.Groups[2].Value, @"'([^']*)'|""([^""]*)""|\\(.)", "$1$2$3"), m.Groups[1].Value == "-"));
+                    heredocs.Add((HeredocEnd(m.Groups[2].Value), m.Groups[1].Value == "-"));
                     while (j + 1 < m.Index + m.Length)
                     {
                         Mark(++j);
@@ -656,13 +676,19 @@ public static class ShellParser
         return (open, stmt);
     }
 
-    // A bash heredoc opener at the position a match starts from, as the parser reads it: <<, <<-,
-    // a name delimiter, quoted or not.
+    // The heredoc openers the parser takes, at the position a match starts from: a delimiter that
+    // starts with a name, bare or alone in its quotes. Its whole word is read by JoinHeredocOpener
+    // (<<E'O'F, <<E.x). Any other (<<\EOF, <<'E x', <<'END-OF', <<12) is left out on purpose: its body is read as commands, and
+    // taking it as data would let bash <<\EOF through (fail closed).
     private const string HeredocOpener = @"\G<<(-?)[ \t]*(['""]?)([A-Za-z_][A-Za-z0-9_]*)\2";
 
     // A bash heredoc opener as the join reads it: <<, <<-, then any delimiter word (quoted parts,
     // escaped characters, anything up to a blank or an operator).
     private const string JoinHeredocOpener = @"\G<<(-?)[ \t]*((?:'[^'\n]*'|""[^""\n]*""|\\[^\n]|[^\s;&|<>()'""\\])+)";
+
+    // The line that closes a heredoc whose delimiter is written as word: its quotes and backslashes
+    // removed, those of $'...' included.
+    private static string HeredocEnd(string word) => Ps.RxReplace(word, @"\$?'([^']*)'|""([^""]*)""|\\(.)", "$1$2$3");
 
     /// <summary>The name of the variable that stands for substitution <paramref name="index"/>.</summary>
     public static string SubstitutionVariable(int index) => "__terroir_sub" + index + "__";
@@ -672,6 +698,8 @@ public static class ShellParser
         public string S { get; } = s;
         public bool Bash { get; } = bash;
         public int I { get; set; }
+        public BitShifts Shifts { get; } = new(bash ? s : "");
+        public int CommentEnd { get; set; }
         public bool HeredocLeft { get; set; }
         public List<string>? Substitutions { get; init; }
         public bool LookThrough { get; init; } = true;
@@ -885,6 +913,7 @@ public static class ShellParser
                     if (d == '$' && st.I + 1 < n && s[st.I + 1] == '(')
                     {
                         var dyn = ShellPatterns.IsDynTargetPosition(stage.ToString());
+                        st.Shifts.Open(st.I);
                         st.I += 2;
                         var from = st.I;
                         ReadCommandList(st, ')', children);
@@ -902,6 +931,18 @@ public static class ShellParser
                 }
 
                 continue;
+            }
+
+            // A comment opens no arithmetic: # handle ${VAR would be read down to a } far below.
+            if (bash && c == '#' && st.I >= st.CommentEnd && (st.I == 0 || s[st.I - 1] is ' ' or '\t' or '\n' or ';' or '&' or '|' or '('))
+            {
+                var eol = s.IndexOf('\n', st.I);
+                st.CommentEnd = eol < 0 ? n : eol;
+            }
+
+            if (st.I >= st.CommentEnd)
+            {
+                st.Shifts.Open(st.I);
             }
 
             // Command substitution; a bash >(cmd) is an output sink.
@@ -961,12 +1002,14 @@ public static class ShellParser
             }
 
             // Bash heredoc: the body, on the lines after this one, is data of this stage.
-            if (bash && c == '<' && nx == '<')
+            if (bash && c == '<' && nx == '<' && !st.Shifts.Holds(st.I))
             {
                 var m = Ps.Rx(HeredocOpener, false).Match(s, st.I);
                 if (m.Success)
                 {
-                    heredocs.Add(new PendingHeredoc { Word = m.Groups[3].Value, Strip = m.Groups[1].Value == "-", Quoted = m.Groups[2].Value != "" });
+                    m = Ps.Rx(JoinHeredocOpener, false).Match(s, st.I);
+                    var word = m.Groups[2].Value;
+                    heredocs.Add(new PendingHeredoc { Word = HeredocEnd(word), Strip = m.Groups[1].Value == "-", Quoted = word.IndexOfAny(['\'', '"', '\\']) >= 0 });
                     stage.Append(m.Value);
                     st.I += m.Length;
                     continue;

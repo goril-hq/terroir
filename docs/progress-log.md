@@ -1621,3 +1621,26 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     and was removed.
     **Counts now:** 4860 vectors (unchanged); 2200 tests passed, 18 skipped, 0 failed (`Category!=Timing`, in parts),
     and 104 timing tests passed, run alone.
+- **Lines after a Bash bit shift or a partly quoted heredoc are judged again** (2026-12-28, branch
+  `fix/heredoc-reading`; the last row of section 3 of the known gaps). After `b[1<<k]=1` or `cat <<E'O'F` ... `EOF`,
+  the lines `p=git` and `$p push` passed.
+  - **Causes, proved on `main`:** `Split` and `NestedQuoteMap` knew no arithmetic, so a `<<k` opened a heredoc and the
+    rest of the text was its body; `Split` also took only the first name of a delimiter (`E` of `E'O'F`), so no line
+    closed it. Wider than recorded: `$[1<<k]`, `${x:1<<k}`, `for ((...))`, `<<E.x` and `<<END-OF` had the same faults.
+  - **Built:** `BitShifts.cs` finds the shifts for the three readers (join, quote map, split); the delimiter is the
+    whole word, quotes removed, in all three. `ArithmeticAsCommand` blanks a shift, which its `$(:` turned back into a
+    heredoc. The workaround of the array slice (`BitShift`) is gone.
+  - **After the review:** it found three false refusals in the first version, each now a vector: `grep "<<EOF"` beside
+    an array index, a `$((` written in a heredoc's text, a `${` or `[` left open in a comment or a pattern. A quoted
+    here-string beside an index (`<<<"$x"`), refused before the slice, passes. The commit message rule's own heredoc
+    pattern has the same two faults; recorded in the known gaps, not fixed here.
+  - **Left on purpose:** `<<\EOF`, `<<'E x'` and `<<'END-OF'` still have their body read as commands: taking it as data
+    would let `bash <<\EOF` through with a program held in a variable (`docs/known-gaps.md`).
+  - **Mutations:** 36 of the first 51 were caught. The survivors gave seven vectors, two direct tests or the removal of
+    a redundant part; the changed lines were then mutated again, and every mutation of what remains is caught.
+  - **Release gate:** replay of 82,170 calls (311 sessions, packs `azure-devops,tfvc`, enforce): v0.4.0 and the new
+    code both allow 75409, deny 2785, ask 3976; no verdict changed. Questions 12.78 per session, as v0.4.0. A first
+    run failed on latency alone (p99 124 ms) while other test suites loaded the machine; the rerun with nothing
+    beside it: p50 8 ms, p90 23, p99 33, max 344. Gate: pass.
+    **Counts now:** 4939 vectors (4862 before); 2208 tests passed, 18 skipped, 0 failed (`Category!=Timing`), and 104
+    timing tests passed.
