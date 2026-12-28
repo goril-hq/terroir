@@ -178,8 +178,8 @@
     },
     {
       "id": "wt-022",
-      "name": "e2e: raw UTF-8 em dash in an Edit",
-      "kind": "e2e",
+      "name": "dispatch: raw UTF-8 em dash in an Edit",
+      "kind": "dispatch",
       "input": {
         "Json": "{\"tool_input\":{\"file_path\":\"D:\\\\work\\\\project-a\\\\x.md\",\"new_string\":\"a \u2014 b\",\"old_string\":\"a\"},\"cwd\":\"D:\\\\work\\\\project-a\",\"tool_name\":\"Edit\",\"session_id\":\"harness\"}"
       },
@@ -187,8 +187,8 @@
     },
     {
       "id": "wt-023",
-      "name": "e2e: JSON-escaped em dash in an Edit",
-      "kind": "e2e",
+      "name": "dispatch: JSON-escaped em dash in an Edit",
+      "kind": "dispatch",
       "input": {
         "Json": "{\"tool_input\":{\"file_path\":\"D:\\\\work\\\\project-a\\\\x.md\",\"new_string\":\"a \\u2014 b\",\"old_string\":\"a\"},\"cwd\":\"D:\\\\work\\\\project-a\",\"tool_name\":\"Edit\",\"session_id\":\"harness\"}"
       },
@@ -196,8 +196,8 @@
     },
     {
       "id": "wt-024",
-      "name": "e2e: accented French text, no em dash",
-      "kind": "e2e",
+      "name": "dispatch: accented French text, no em dash",
+      "kind": "dispatch",
       "input": {
         "Json": "{\"tool_input\":{\"file_path\":\"D:\\\\work\\\\project-a\\\\x.md\",\"new_string\":\"Crit\u00e8res appliqu\u00e9s \u2610\",\"old_string\":\"a\"},\"cwd\":\"D:\\\\work\\\\project-a\",\"tool_name\":\"Edit\",\"session_id\":\"harness\"}"
       },
@@ -205,8 +205,8 @@
     },
     {
       "id": "wt-026",
-      "name": "e2e: unparsable input fails open",
-      "kind": "e2e",
+      "name": "dispatch: unparsable input fails open",
+      "kind": "dispatch",
       "input": {
         "Json": "{not json"
       },

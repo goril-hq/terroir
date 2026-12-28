@@ -1,0 +1,1 @@
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"[core.em-dash] This Write adds 1 em dash(es) (U\u002B2014) to /e2e/notes.md. No em dash in a document (Markdown, text, HTML, no extension): use a comma, a colon, parentheses or two sentences. Code and data files may hold one."}}

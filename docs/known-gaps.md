@@ -205,6 +205,25 @@ service only reads it: it checks the folder, then takes its own claim.
   control-file pattern also reads `terroir/data/control.json` in any folder, a Project's included. A
   fix would read the name only where the product is the program run, and flips those pins on
   purpose.
+- False denies, not bypasses (2026-12-27, audit P1 Task 7): in Bash, an assignment to an array element, or
+  with `+=`, is refused as "a program held in a variable" by `core.remote-writes` and `core.autonomy` when
+  its value or its index holds a variable. It runs no program, and the call should pass. Seen refused:
+  `a[1]=$PWD; ls`, `a[$i]=x; ls`, `declare -A m; m[key]=$HOME; ls`, `a+=("$f"); ls`, `a+=$x; ls`,
+  `for f in *.md; do files+=("$f"); done`. `a[1]=x`, `a+=(x)`, `a=$PWD/x` and `a=("$f" b)` pass, and a push
+  after such an assignment is still refused as a push. gf-414 pins it: asked by its own rule, refused by
+  the service; a fix flips its `service` on purpose. Likely cause, not proved: the patterns that skip a
+  leading assignment (`RemoteWriteAnalyzer`, `GitCallAnalysis`) know `name=` but not every `name[index]=` and
+  `+=` form. Follow-up: its own rule slice.
+- A reason that names the wrong program (2026-12-27): with a `trap` in the command every call is read as
+  each guarded program, so the refusal of ip-341 speaks of `az`, which the command does not hold. The
+  verdict stands; only the wording misleads.
+- An uninstall refused after a lift, on Windows (2026-12-27, found by the end-to-end run in CI): on a service
+  install, `terroir resume` and `restore` write `control.json` themselves, so the file belongs to the account
+  that ran them. From the built-in Administrator account (probably also with UAC off, not tested) that is the
+  account, not Administrators, and `terroir-uninstall.ps1 -RemoveData` stops with "is owned by". The upgrade
+  and migrate scripts have owner checks of the same kind. It refuses, it does not weaken the guard. Way out,
+  elevated: `icacls <data root>\control.json /setowner *S-1-5-32-544`, as the CI step does. Follow-up: the
+  elevated write sets the owner itself, as `DoorClient` does for the nonce file.
 - The Project of a call (audit SEC-A04, review of 2026-12-19), one follow-up each:
   - `core.commit-forbidden` and `core.commit-message` read the directory of a commit from
     `CommitAnalysis.CommitDirectory` (one plain `-C`, by pattern), not from `GitCall.Directory`

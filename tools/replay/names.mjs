@@ -14,11 +14,21 @@ export function productOfVersion(version) {
   return Number(m[1]) === 0 && Number(m[2]) < 4 ? legacy : current;
 }
 
+// The binaries no check of the project runs: after v0.4.0 their names end in -experimental.
+const experimental = ['win-arm64', 'osx-x64'];
+
+function afterV040(version) {
+  const [major, minor, patch] = version.split(/[.-]/).map(Number);
+  return major > 0 || minor > 4 || (minor === 4 && patch > 0);
+}
+
 // The release asset for a machine (release.yml's names), or null when none is published for it.
 export function assetName(version, platform = process.platform, arch = process.arch) {
   const os = { win32: 'win', linux: 'linux', darwin: 'osx' }[platform];
   if (!os || !['x64', 'arm64'].includes(arch)) return null;
-  return `${productOfVersion(version)}-${version}-${os}-${arch}${os === 'win' ? '.exe' : ''}`;
+  const product = productOfVersion(version);
+  const suffix = experimental.includes(`${os}-${arch}`) && afterV040(version) ? '-experimental' : '';
+  return `${product}-${version}-${os}-${arch}${suffix}${os === 'win' ? '.exe' : ''}`;
 }
 
 // What `<binary> version` printed: which program it is, and its version; null for anything else. A

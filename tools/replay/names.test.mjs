@@ -18,6 +18,18 @@ test('the release asset carries the name of its version', () => {
   assert.equal(assetName('0.4.0', 'aix', 'x64'), null);
 });
 
+test('after 0.4.0 a binary nothing runs is named experimental', () => {
+  for (const v of ['0.4.1', '0.5.0', '0.10.0', '1.0.0']) {
+    assert.equal(assetName(v, 'win32', 'arm64'), `terroir-${v}-win-arm64-experimental.exe`);
+    assert.equal(assetName(v, 'darwin', 'x64'), `terroir-${v}-osx-x64-experimental`);
+    assert.equal(assetName(v, 'win32', 'x64'), `terroir-${v}-win-x64.exe`);
+    assert.equal(assetName(v, 'linux', 'arm64'), `terroir-${v}-linux-arm64`);
+    assert.equal(assetName(v, 'darwin', 'arm64'), `terroir-${v}-osx-arm64`);
+  }
+  assert.equal(assetName('0.4.0', 'darwin', 'x64'), 'terroir-0.4.0-osx-x64');
+  assert.equal(assetName('0.3.1', 'darwin', 'x64'), 'apdlc-0.3.1-osx-x64');
+});
+
 test('a binary says itself which one it is, whatever its version', () => {
   assert.deepEqual(parseVersion('apdlc 0.3.1\n'), { product: 'apdlc', version: '0.3.1' });
   assert.deepEqual(parseVersion('terroir 0.3.1\r\n'), { product: 'terroir', version: '0.3.1' });

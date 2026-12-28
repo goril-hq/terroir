@@ -12,7 +12,8 @@
 # and the reason on stderr. When in doubt it prints full: running more is never wrong.
 #
 # Rules:
-#   - The vectors always run (GuardVectorTests, VectorFileTests): they are the rules' proof.
+#   - The vectors always run (GuardVectorTests, RemoteWritesVectorTests, VectorFileTests): they are the
+#     rules' proof. So does EndToEndExpectationTests: its files hold what several rules answer.
 #   - A source file adds its test classes (map in cover() below). The dispatcher, ServiceRules, the
 #     service (src/Terroir.Cli), the Project layer, the shared hook types, the platform and install
 #     code, a build file (csproj, props, rsp, global.json, slnx) and any source file the map does not
@@ -49,7 +50,7 @@ if [ -z "$doc_filter" ]; then
 fi
 doc_terms=$(printf '%s' "$doc_filter" | grep -o 'FullyQualifiedName~[A-Za-z0-9_]*' | sed 's/FullyQualifiedName~//')
 
-classes=" GuardVectorTests VectorFileTests "
+classes=" GuardVectorTests RemoteWritesVectorTests VectorFileTests EndToEndExpectationTests "
 add() {
   for name in "$@"; do
     case "$classes" in *" $name "*) ;; *) classes="$classes$name " ;; esac
@@ -134,7 +135,7 @@ while IFS= read -r path || [ -n "$path" ]; do
       cover "$path" || full_reason="$path has no known test class" ;;
     src/*)
       full_reason="$path is a source file of a kind the map does not know" ;;
-    tests/vectors/* | tests/expected-skips/*) ;; # the vectors always run
+    tests/vectors/* | tests/e2e/* | tests/expected-skips/*) ;; # their tests always run
     tests/Terroir.Tests/*/*) full_reason="$path is a test fixture" ;;
     tests/Terroir.Tests/FakeHost.cs | tests/Terroir.Tests/HostFixture.cs | tests/Terroir.Tests/VectorCorpus.cs | tests/Terroir.Tests/Timing.cs | tests/Terroir.Tests/ConditionalFacts.cs)
       full_reason="$path is a helper shared by the tests" ;;

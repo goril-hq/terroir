@@ -16,7 +16,8 @@ do with it once it runs: `docs/usage.md`. Why it is built this way: ADR 0012.
 Run one install per machine, not both: `terroir doctor` refuses a machine where both answer.
 
 Examples use the account `someone` and a Project `example`. `<version>` is the release you install,
-`<arch>` is `x64` or `arm64`.
+`<arch>` is `x64` or `arm64`. Two binaries carry `-experimental` at the end of their name after v0.4.0,
+`win-arm64` and `osx-x64`: they are built, but no check of the project ever runs them.
 
 ## The service install
 
@@ -36,7 +37,7 @@ The binary and `service.json` are written by administrators only. The data root 
 service account: your own account cannot read or write it, so you read it through the service
 (`docs/usage.md`).
 
-**macOS is untested.** The scripts are generated and checked by unit tests, but have never run on a
+**The macOS install is untested.** The scripts are generated and checked by unit tests, but have never run on a
 Mac. Read them closely before you run them there.
 
 ### 1. Download and check the binary

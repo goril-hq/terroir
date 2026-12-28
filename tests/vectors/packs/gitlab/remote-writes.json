@@ -1490,23 +1490,25 @@
     },
     {
       "id": "gl-148",
-      "name": "MCP server with a longer name is not gitlab",
+      "name": "MCP server with a longer name is not gitlab; the service refuses, no pack and no Project map covers that server (core.tools)",
       "kind": "mcp",
       "input": {
         "Tool": "mcp__gitlabx__create_issue",
         "In": {}
       },
-      "expect": "allow"
+      "expect": "allow",
+      "service": "deny by core.tools"
     },
     {
       "id": "gl-149",
-      "name": "MCP github is not covered by the gitlab pack",
+      "name": "MCP github is not covered by the gitlab pack; the service refuses, that pack is not enabled here (core.tools)",
       "kind": "mcp",
       "input": {
         "Tool": "mcp__github__create_issue",
         "In": {}
       },
-      "expect": "allow"
+      "expect": "allow",
+      "service": "deny by core.tools"
     },
     {
       "id": "gl-150",

@@ -35,9 +35,9 @@ internal readonly record struct VectorVerdict(string Text, string Reasons = "")
 internal sealed record VectorService(IReadOnlyList<IRule> Rules, ProjectResolver Resolver);
 
 /// <summary>
-/// The call-level vector files (kind <c>call</c>) and the service each one assumes: its packs, its
-/// registered Projects, its fixtures. Shared by the tests that replay them, so all judge the same calls
-/// the same way.
+/// The call-level vector files (kind <c>call</c>) and the service each vector file assumes: its packs,
+/// its registered Projects, its fixtures. Shared by the tests that replay them, so all judge the same
+/// calls the same way.
 /// </summary>
 internal static class VectorCorpus
 {
@@ -55,6 +55,11 @@ internal static class VectorCorpus
         ["core/repository-scope.json"] = "azure-devops,tfvc,github,gitlab",
         ["core/network-paths.json"] = "azure-devops,tfvc,github,gitlab",
         ["core/here-strings.json"] = "azure-devops,tfvc,github,gitlab",
+        ["packs/azure-devops/remote-writes.json"] = "azure-devops",
+        ["packs/azure-devops/guard-parity.json"] = "azure-devops",
+        ["packs/tfvc/remote-writes.json"] = "azure-devops,tfvc",
+        ["packs/github/remote-writes.json"] = "github",
+        ["packs/gitlab/remote-writes.json"] = "gitlab",
     };
 
     // The Project roots each file's vectors assume registered in service.json ({fixture-root} names
@@ -94,10 +99,13 @@ internal static class VectorCorpus
             return new VectorCall(v.GetProperty("id").GetString()!, json, cwd, v.GetProperty("expect").GetString()!)
             {
                 Name = v.GetProperty("name").GetString()!,
-                Service = v.TryGetProperty("service", out var service) ? service.GetString() : null,
+                Service = ServiceField(v),
             };
         }).ToArray();
     }
+
+    /// <summary>The core and the packs the file's remote-write vectors assume.</summary>
+    public static RemoteWritePolicy Policy(string relative) => RemoteWritePolicy.FromList(FilePacks.GetValueOrDefault(relative, ""));
 
     /// <summary>The rules the service runs (<see cref="ServiceRules.Build"/>) with the file's packs and Projects, its state in <paramref name="dataRoot"/>.</summary>
     public static VectorService Service(string relative, HostFixture fixture, string dataRoot)
@@ -105,9 +113,20 @@ internal static class VectorCorpus
         var registered = FileRegistered.GetValueOrDefault(relative, []).Select(r => Subst(r, fixture)).ToArray();
         var access = new ProjectAccessRule(registered, fixture.Paths);
         var claims = new FileClaimStore(Path.Combine(dataRoot, "claims"));
-        var rules = ServiceRules.Build(new ControlStore(dataRoot).Read, access, RemoteWritePolicy.FromList(FilePacks.GetValueOrDefault(relative, "")), _ => claims);
+        var rules = ServiceRules.Build(new ControlStore(dataRoot).Read, access, Policy(relative), _ => claims);
         return new VectorService(rules, new ProjectResolver(new ProjectLocator(fixture.Paths), registered, fixture.Paths, access.UnreadableRoot));
     }
+
+    /// <summary>
+    /// True when the whole service's annotated verdict is the one the vector states: it starts with
+    /// <paramref name="service"/> when the vector has that field, and its first word is exactly
+    /// <paramref name="expect"/> (<c>allow</c>, <c>ask</c> or <c>deny</c>) otherwise. A stated verdict
+    /// whose first word is none of the three (an empty one included) is a mistake, never a match.
+    /// </summary>
+    public static bool ServiceGives(string whole, string expect, string? service) =>
+        service is null
+            ? whole.Split(' ')[0] == expect
+            : service.Split(' ')[0] is "allow" or "ask" or "deny" && whole.StartsWith(service, StringComparison.Ordinal);
 
     /// <summary>The verdict on one call: <c>allow</c>, <c>ask</c> or <c>deny</c>, with the rules that gave it when <paramref name="annotate"/>.</summary>
     public static string Verdict(IReadOnlyList<IRule> rules, string json, ProjectResolver resolver, HostFixture fixture, bool annotate = false) =>
@@ -142,6 +161,9 @@ internal static class VectorCorpus
             return new("exception: " + e.GetType().Name + ": " + e.Message, e.GetType().Name);
         }
     }
+
+    /// <summary>The vector's optional <c>service</c> field: the start of the whole service's verdict, where it differs from its own rule's or to pin the rules that give it. A <c>null</c> is a mistake, read as empty.</summary>
+    public static string? ServiceField(JsonElement vector) => vector.TryGetProperty("service", out var service) ? service.GetString() ?? "" : null;
 
     private static string Subst(string text, HostFixture fixture, bool json = false) =>
         text.Replace("{fixture-root}", json ? JsonEncodedText.Encode(fixture.HostRoot).ToString() : fixture.HostRoot, StringComparison.Ordinal);

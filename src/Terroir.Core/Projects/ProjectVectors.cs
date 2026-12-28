@@ -98,7 +98,8 @@ public static class ProjectVectors
                 return Through(json, project, paths) == Decision.Deny ? "deny" : "allow";
             }
 
-            case ("written-text", "e2e"):
+            // A payload as sent, through the dispatcher. "e2e" is the kind's name before 2026-12-27, still in Projects' own files.
+            case ("written-text", "dispatch" or "e2e"):
                 try
                 {
                     return Through(S(input, "Json"), project, paths) == Decision.Deny ? "2" : "0";

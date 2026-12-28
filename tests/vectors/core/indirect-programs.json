@@ -4437,7 +4437,7 @@
     },
     {
       "id": "ip-341",
-      "name": "powershell: C2, self-protection twin of the hoisted trap",
+      "name": "powershell: C2, self-protection twin of the hoisted trap; the service also refuses: with a trap every call is judged at its call site, and this one may be a deploy",
       "kind": "call",
       "input": {
         "Tool": "PowerShell",
@@ -4446,7 +4446,8 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask"
+      "expect": "ask",
+      "service": "deny by core.self-protection,core.autonomy"
     },
     {
       "id": "ip-342",
