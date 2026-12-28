@@ -1598,5 +1598,5 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   - **Shown to catch:** 28 mutations of the changed lines, then 7 of the lines the review changed, each caught
     by at least one test. Four survivors of the first round each gave a test; one condition of the second did nothing
     and was removed.
-    **Counts now:** 4860 vectors (unchanged); 2199 tests passed, 18 skipped, 0 failed (`Category!=Timing`, in parts),
+    **Counts now:** 4860 vectors (unchanged); 2200 tests passed, 18 skipped, 0 failed (`Category!=Timing`, in parts),
     and 104 timing tests passed, run alone.
