@@ -5565,7 +5565,7 @@
     },
     {
       "id": "gf-414",
-      "name": "DIRSTACK rewritten from $PWD before popd: not placed; a known false deny of the service (docs/known-gaps.md, follow-ups): the array element assignment is read as a program held in a variable",
+      "name": "DIRSTACK rewritten from $PWD before popd: not placed",
       "kind": "call",
       "input": {
         "Tool": "Bash",
@@ -5574,8 +5574,7 @@
         },
         "Cwd": "{fixture-root}"
       },
-      "expect": "ask",
-      "service": "deny by core.self-protection,core.remote-writes,core.autonomy"
+      "expect": "ask"
     },
     {
       "id": "gf-415",

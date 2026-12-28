@@ -1544,3 +1544,25 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   - **After the reviews:** the document says what the kill switch, the tiers and the approvals do not cover.
     Recorded, not closed: in shadow, a Project's own kill is missed when the Project of a call cannot be told
     (`docs/known-gaps.md`, section 13).
+- **Bash array assignments are no longer read as a program** (2026-12-27, branch `fix/array-assignments`; the
+  false deny recorded by audit P1, Task 7). `files+=("$f")`, `a[1]=$PWD`, `a[$i]=x` and `m[key]=$HOME` were
+  refused by `core.remote-writes` and `core.autonomy` as "a program held in a variable".
+  - **Cause, proved:** the pattern for a stage that only assigns (`AssignmentsOnly`, `RemoteWriteAnalyzer`) knew
+    `name=value` only. `GitCallAnalysis`, suspected in the known gaps, plays no part.
+  - **Built:** `PosixArrayAssignments.cs` reads `a[i]=v`, `a+=v` and lists as assignments. A program after them,
+    a substitution in them and a word that does not close are judged as before.
+  - **Closed on the way:** element 0 is the variable itself, so `p=ls; p[0]=git; $p push` and `p=gi; p+=t; $p push`
+    are now refused, in loops too, and `GIT_SSH_COMMAND+=` is asked as `=` is.
+  - **An index is evaluated by bash:** in a call that also holds a quoted substitution, an index that is not a
+    number is refused when the assignment holds a variable.
+  - **After the reviews:** two adversarial rounds found bypasses of that check, each now a vector: an index inside a
+    list, a text that comes through `$1`, `read` or `$_`, a bit shift read as a heredoc, an index inside an
+    `eval`, `bash -c` or `trap` text. What stays open is in `docs/known-gaps.md`.
+  - **Shown to catch:** each mutation of the final lines fails at least one vector; the survivors of the first
+    rounds each gave a vector or removed a redundant part.
+  - **Release gate:** a first run found 1 new refusal (a `[ ]` checkbox in a quoted value read as an index), fixed
+    and pinned by gf-070 and gf-071. Final run: replay of 82,170 calls (311 sessions, packs `azure-devops,tfvc`,
+    enforce): v0.4.0 and the new code both allow 75409, deny 2785, ask 3976; no verdict changed. Questions 12.78 per
+    session, as v0.4.0. p50 8 ms, p90 22, p99 32, max 244; no `core.deadline` refusal. Gate: pass.
+    **Counts now:** 4860 vectors (4756 before), 81 with a `service` verdict; 2154 tests passed, 17 skipped, 0 failed
+    (`Category!=Timing`), and 104 timing tests passed.

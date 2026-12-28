@@ -1217,4 +1217,17 @@ their `name`: 82 vectors carry `service` (63 before). No `expect` changed and no
 - a lift of the kill switch, asked by self-protection and refused by the kill switch: sps-157 to 159, 210,
   216, 236 to 238, and the known false deny sps-218;
 - a call that cannot be read before it runs, refused beside the question: sps-081, 191, 193, 229, ip-341;
-- a known false deny, a bash array element assignment read as a program: gf-414 (`docs/known-gaps.md`).
+- a known false deny, a bash array element assignment read as a program: gf-414, fixed the same day (below).
+
+**Bash array assignments, 2026-12-27 (ip-433 to ip-529, gc-331 to gc-333, gf-414).** A stage that only assigns
+an array element, appends or sets a list runs no program: it passes with a variable in its value or index
+(ip-433 to ip-453). A program after it, a substitution in it and a word its quotes do not close are judged
+as before (ip-454 to ip-469, ip-489 to ip-491, ip-514). Bash evaluates an index, so in a command that also holds a
+quoted substitution an index that is not a number is refused when the assignment holds a variable, whatever
+road the text takes (ip-470 to ip-472, ip-485 to ip-488, ip-494 to ip-506, ip-515, ip-516, ip-518 to ip-529); other quoted text changes
+nothing (ip-482 to ip-484, ip-493, ip-508 to ip-513, ip-517). Element 0 is the variable itself and an append changes
+its value, so a program held in it is unknown from there on (ip-473 to ip-481, ip-492). `BASH_CMDS` elements
+stay refused (ip-507). The release gate found a `[ ]` in a quoted value read as an index: gf-070 to
+gf-073 of `gate-false-blocks.json` pin the pass, a glob (`[0-9]*`) included. gf-414 no longer states a `service` verdict: 81 vectors carry one.
+
+Counts: `indirect-programs.json` 529, `git-config.json` 333, `gate-false-blocks.json` 111, all files 4860.

@@ -1424,6 +1424,58 @@
         "Cwd": "{fixture-root}\\.claude\\hooks"
       },
       "expect": "allow"
+    },
+    {
+      "id": "gf-070",
+      "name": "a checkbox in a quoted value is no array index, beside a heredoc with escaped backticks",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "L=\"$(grep '^- ' notes.md)\n- [ ] one more\"\ncat > out.md <<EOF\n\\`x\\`\n$L\nEOF"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-071",
+      "name": "a checkbox in a quoted list element is no array index",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "L+=(\"- [ ] $x\"); echo '`y`'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-072",
+      "name": "a bracket pattern after a quoted folder is no array index",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "a+=(\"$d\"[0-9]*); echo '$(x)'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "gf-073",
+      "name": "a bracket pattern at the head of a list element is no array index",
+      "kind": "call",
+      "input": {
+        "Tool": "Bash",
+        "In": {
+          "command": "files=([0-9]*-$x.log); git log --format='%h' | grep '`'"
+        },
+        "Cwd": "{fixture-root}"
+      },
+      "expect": "allow"
     }
   ]
 }
