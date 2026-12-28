@@ -1723,3 +1723,23 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   - **Found, not fixed:** the rules read other files the same way (known gaps).
   - **Counts now:** 2232 tests passed, 26 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
     alone (Windows).
+- **A file the rules cannot read is refused, and never waited for** (2026-12-28, branch `fix/rule-file-reads`; the
+  gap recorded by the slice before). Rules changed: remote writes, kill switch, commit message, commit forbidden.
+  - **Fault:** the rules read the files they check with a plain open. On Linux and macOS a pipe kept a thread of the
+    service on each call; on every system, a held message file, or a held script the command only names, passed.
+  - **Built:** every read of the rules, of a worktree link and of a claim goes through `PlainFile`. What must be
+    checked and cannot be is refused; what only adds detail stays unknown (decision log).
+  - **Tests:** `RuleFileReadsTests`. A vector can hold neither a pipe nor 16 MB, so there is none. The
+    pipe and device tests need POSIX and were not seen to fail first.
+  - **After the review:** two new false refusals found before the gate, a held or big log whose content the command
+    uses, and the `-F` of another command (`tail -F`) taken for the commit's; a message file under `/dev/shm` passed;
+    a script with no right to read passed inside `bash -c`. All four have a test. The limit went from 16 to 256 MB.
+  - **Mutations:** 14 on the changed lines that run on Windows; 12 caught, and two tests added for the other two (a held
+    script, a data file over the limit). The lines for Linux and macOS were not mutated.
+  - **Release gate:** replay of 83,115 calls (316 sessions, packs `azure-devops,tfvc`, enforce): v0.4.0 and the new
+    code both allow 76209, deny 2878, ask 4028. No new refusal, no new question (12.75 per session, as v0.4.0), p99
+    33 ms. Gate: pass.
+  - **After the first CI run:** the `/dev/shm` test failed on Linux, by its own fault: it ran with a container's path
+    map, which shows no `/dev`, so the rule opened nothing. It now runs as a native install does. No code changed.
+  - **Counts now:** 2254 tests passed, 30 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
+    alone (Windows).

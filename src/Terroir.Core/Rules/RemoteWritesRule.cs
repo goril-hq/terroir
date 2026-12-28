@@ -538,14 +538,10 @@ public sealed class RemoteWritesRule(RemoteWritePolicy policy, Func<string, stri
             }
 
             var local = analyser.ExistingFile(p);
-            string body;
-            try
+            var body = "";
+            if (local is not null && !TryNamedText(local, out body))
             {
-                body = local is null ? "" : ScriptText(local);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                body = "";
+                return Unread(leaf);
             }
 
             if (ShellNesting.Exceeds(body))
@@ -643,9 +639,13 @@ public sealed class RemoteWritesRule(RemoteWritePolicy policy, Func<string, stri
             {
                 body = local is null ? "" : ScriptText(local);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
             {
                 body = "";
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return Unread(Leaf(p));
             }
 
             if (ShellNesting.Exceeds(body))
@@ -731,7 +731,7 @@ public sealed class RemoteWritesRule(RemoteWritePolicy policy, Func<string, stri
 
             if (body is null)
             {
-                return $"this command runs {leaf}, a script the guard cannot read before it runs: it is not there, or the service has no right to read its folder. " +
+                return $"this command runs {leaf}, a script the guard cannot read before it runs: it is not there, is no plain file, is over 256 MB, or the service has no right to read its folder. " +
                        "Keep the scripts you run in the Project or in a session scratch folder the service reads.";
             }
 
@@ -764,12 +764,10 @@ public sealed class RemoteWritesRule(RemoteWritePolicy policy, Func<string, stri
     // A script by its extension stays read, so one written with NUL bytes is judged on its text.
     internal static string ScriptText(string path)
     {
+        // Opened once: a program is told by its first bytes, whatever its size, and the text read on from there.
         var head = new byte[8192];
-        int read;
-        using (var file = File.OpenRead(path))
-        {
-            read = file.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
-        }
+        using var file = PlainFile.Open(path);
+        var read = file.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
 
         var unicode = read >= 2 && (head[0] == 0xFF && head[1] == 0xFE || head[0] == 0xFE && head[1] == 0xFF) ||
             read >= 4 && head[0] == 0 && head[1] == 0 && head[2] == 0xFE && head[3] == 0xFF;
@@ -778,8 +776,32 @@ public sealed class RemoteWritesRule(RemoteWritePolicy policy, Func<string, stri
             return "";
         }
 
-        return File.ReadAllText(path);
+        return PlainFile.ReadRest(file, head.AsSpan(0, read), PlainFile.MaxCheckedBytes);
     }
+
+    // The text of a file the command names, "" where there is none to judge; false when it is there, gives no
+    // text (a pipe, a device, too big) and may hold any write. Not only scripts are named: a data file whose
+    // content the command uses later is too, and a log is held by its writer every day.
+    internal static bool TryNamedText(string path, out string text)
+    {
+        text = "";
+        try
+        {
+            text = ScriptText(path);
+            return true;
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+        catch (IOException e)
+        {
+            return !Ps.Match(path, ScriptExtension) && (PlainFile.IsHeld(e) || PlainFile.IsOwnStream(path));
+        }
+    }
+
+    private static string Unread(string leaf) =>
+        $"this command uses {leaf}, which the guard cannot read before it runs: it is no plain file, is over 256 MB, another program holds it, or the service has no right to it. Put what the command needs in a plain file.";
 
     private const string ScriptExtension = @"(?i)\.(?:ps1|psm1|psd1|sh|bash|zsh|ksh|cmd|bat)$";
 

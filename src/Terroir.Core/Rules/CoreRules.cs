@@ -82,6 +82,7 @@ public sealed class CommitMessageRule : IRule
 
         var directory = CommitAnalysis.CommitDirectory(command, payload.Cwd);
         var network = false;
+        string? unread = null;
         var texts = CommitAnalysis.MessageText(command, path =>
         {
             // A message file on a network or device path is never opened, so it cannot be checked.
@@ -91,13 +92,22 @@ public sealed class CommitMessageRule : IRule
                 return null;
             }
 
-            return ReadFile(context, path, directory, payload.Cwd);
+            var text = ReadFile(context, path, directory, payload.Cwd, out var failed);
+            unread = failed && !CommitAnalysis.IsOtherCommandsFile(command, path) ? path : unread;
+            return text;
         });
         if (network)
         {
             return new RuleVerdict(Id, Decision.Deny,
                 "This commit reads its message from a file on a network or device path (UNC, WebDAV, \\\\?\\, \\\\.\\). " +
                 "terroir never opens one, so it cannot check the message. Write the message to a local file, or pass it with -m.");
+        }
+
+        if (unread is not null)
+        {
+            return new RuleVerdict(Id, Decision.Deny,
+                $"This commit reads its message from {unread}, which is there and cannot be read (no plain file, over 256 MB, or held by another program), " +
+                "so terroir cannot check the message. Write the message to a plain file, or pass it with -m.");
         }
 
         var requireCard = context.Options.RequireCardReference ||
@@ -183,17 +193,21 @@ public sealed class CommitMessageRule : IRule
     }
 
     // A relative -F path resolves against the commit's directory, itself relative to the working directory.
-    private static string? ReadFile(HookContext context, string path, string directory, string cwd)
+    // Failed: there, and it gives no text. A standard stream has not: a message on the standard input is not checked.
+    private static string? ReadFile(HookContext context, string path, string directory, string cwd, out bool failed)
     {
+        failed = false;
         var rooted = directory.StartsWith('/') || directory.StartsWith('\\') || (directory.Length >= 2 && directory[1] == ':');
         var baseDirectory = rooted ? directory : cwd.TrimEnd('\\', '/') + "/" + directory;
         var local = context.Paths.Resolve(path, baseDirectory);
         try
         {
-            return local is not null && File.Exists(local) ? File.ReadAllText(local, Encoding.UTF8) : null;
+            return local is not null && File.Exists(local) ? PlainFile.ReadChecked(local) : null;
         }
-        catch (IOException)
+        catch (IOException e)
         {
+            failed = e is not (FileNotFoundException or DirectoryNotFoundException) &&
+                !PlainFile.IsOwnStream(local!);
             return null;
         }
     }
@@ -376,7 +390,7 @@ public sealed class EmDashRule : IRule
         var local = context.Paths.Resolve(hostPath, cwd);
         try
         {
-            return local is not null && File.Exists(local) ? File.ReadAllText(local, Encoding.UTF8) : "";
+            return local is not null && File.Exists(local) ? PlainFile.ReadText(local) : "";
         }
         catch (IOException)
         {

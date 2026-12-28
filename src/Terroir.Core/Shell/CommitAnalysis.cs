@@ -31,6 +31,10 @@ public static class CommitAnalysis
     private static readonly Regex FileOption =
         new(@"(?:^|\s)(?:-F|--file)(?:\s+|=)(""[^""]+""|'[^']+'|[^\s;&|]+)", RegexOptions.CultureInvariant);
 
+    // What follows a commit, to the end of its own command: quoted text and escaped characters are passed over.
+    private static readonly Regex RestOfCommand =
+        new(@"\G(?:""(?:[^""\\]|\\.)*""|'[^']*'|[\\`]\r?\n|\\.|[^;&|\r\n""'\\])*", RegexOptions.CultureInvariant);
+
     private static readonly Regex LeadingCd =
         new(@"(?i)(?:^|[;&|]\s*)(?:cd|Set-Location|pushd)\s+(?:/d\s+)?(""[^""]+""|'[^']+'|[^\s;&|]+)", RegexOptions.CultureInvariant);
 
@@ -81,6 +85,18 @@ public static class CommitAnalysis
         }
 
         return parts.Where(p => p.Length > 0).ToArray();
+    }
+
+    /// <summary>
+    /// Whether <paramref name="path"/> is the -F of another command only (<c>tail -F log</c>): found outside
+    /// every git commit and inside none. In doubt it is the commit's.
+    /// </summary>
+    public static bool IsOtherCommandsFile(string command, string path)
+    {
+        var text = Skeleton(command);
+        var commits = CommitStage.Matches(text).Select(m => (From: m.Index, To: m.Index + m.Length + RestOfCommand.Match(text, m.Index + m.Length).Length)).ToArray();
+        var named = FileOption.Matches(text).Where(f => f.Groups[1].Value.Trim('"', '\'') == path).Select(f => f.Groups[1].Index).ToArray();
+        return named.Length > 0 && !named.Any(at => commits.Any(c => at >= c.From && at < c.To));
     }
 
     /// <summary>The directory a commit runs in: its -C, else a leading cd, else the working directory.</summary>
