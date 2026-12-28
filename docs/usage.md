@@ -48,11 +48,30 @@ Every verdict is recorded in the audit, as hashes, never the command's text.
 
 **Shadow and enforce.** In `shadow` mode, the default of a new install, the service records what it
 would decide and lets every call through: compare it with reality first (`terroir compare`, run
-elevated on a service install). In `enforce` mode it refuses. To switch a service install, edit
-`mode` in `service.json` in an elevated editor, then restart the service (Windows:
+elevated on a service install). In `enforce` mode it refuses. To switch a service install, run
+`terroir service config --file <service.json> --mode <shadow|enforce>` elevated (below), then restart the service (Windows:
 `Restart-Service terroir` elevated; Linux: `sudo systemctl restart terroir`). For the container, set
 `TERROIR_MODE` in `.env`. The mode is exactly `shadow` or `enforce`, in lower case, in every install:
 anything else (`Enforce`, a typo) stops the start with the reason, and unset means `shadow`.
+
+**One Project at a time.** On a service install, a registered Project can have a mode of its own; the
+others follow `mode`. Switch it with `terroir service config` (below), then restart the service.
+
+- A call has the mode of the registered Project it touches: its working directory, the main checkout of
+  a worktree, the directory of a `git -C`, the file of an edit. When it touches two, enforce wins: an
+  edit from a Project in shadow into an enforced one is judged in enforce.
+- A call that touches no registered Project has the global mode.
+- When roots nest, the innermost one decides. Without a mode of its own it has the global mode, not
+  the mode of the Project around it.
+- `TERROIR_MODE` replaces the global mode only, never a Project's own.
+- The kill switch and revoked integrations act in every mode. The audit gives each call its own mode.
+- `terroir doctor` and `/health` say how many registered Projects are enforced, never which.
+- A link, an 8.3 short name or a trailing dot that leads into an enforced Project counts as that Project.
+  The other way it loosens nothing: with the global mode in enforce, a link outside every registered
+  Project that leads into one in shadow is still judged in enforce.
+- Revoking a Project drops its mode. Granting it again gives it the global one.
+
+What this reading does not see is in `docs/known-gaps.md`, section 12.
 
 **Fail closed.** If the service does not answer, the hook exits 2 and Claude Code refuses the call.
 
@@ -298,6 +317,34 @@ Project list of `service.json`. The grant and revoke scripts call it; you rarely
 and it needs an administrator's rights on an installed `service.json`. With `--from <old service.json>`
 it writes a new `service.json` from the one of an `apdlc` install: the migrate script calls it.
 
+The same command switches modes:
+
+| Flag | What it does |
+|---|---|
+| `--enforce-project <root>` | this registered Project is enforced, whatever the global mode |
+| `--shadow-project <root>` | this registered Project is in shadow, whatever the global mode |
+| `--default-project <root>` | this registered Project follows the global mode again |
+| `--mode <shadow\|enforce>` | the global mode |
+
+```
+terroir service config --file "$env:ProgramData\terroir\config\service.json" --enforce-project "D:\work\example"
+```
+
+Flags are applied in the order given. A root that is not registered is refused and nothing is written:
+write it as `projects` in `service.json` lists it. On Windows the file keeps its owner and
+access list. On Linux and macOS it keeps its mode bits, not its owner and group: run the command with
+`sudo`, and keep the file readable by the service (the install makes it root's, mode 0644). When they
+cannot be kept, nothing is written. The command does not restart the
+service: the change takes effect at the next restart (Windows: `Restart-Service terroir` elevated; Linux:
+`sudo systemctl restart terroir`; macOS: `sudo launchctl kickstart -k system/terroir`). A session that
+runs it is asked where the call is in enforce; in shadow it is only recorded, and the rights on the
+installed file are what stops it.
+
+In `service.json` the modes are in `projectModes`, for example
+`"projectModes": { "/home/someone/example": "enforce" }`. The service does not start when a key is not a
+registered root or a value is neither `shadow` nor `enforce`. **v0.4.0 does not know this field and does
+not start with it**: see "Roll back" in `docs/installation.md`.
+
 ### `terroir uninstall-hint`
 
 Prints the removal steps for the install present.
@@ -336,7 +383,7 @@ terroir version
 | `TERROIR_SOCKET` | the socket path the hook and the CLI use (and the service, if set in its own environment; on a service install `kill`, `revoke`, `status` and an elevated `doctor` ignore it and use the install's own socket); at most 103 bytes in UTF-8 on macOS, 107 elsewhere (the OS limit, 104 or 108 bytes, counts the terminating NUL) | Claude Code's settings `env`; for the service, `socket` in `service.json` |
 | `TERROIR_PORT` | the TCP port, default 27613 | `.env` and Claude Code's settings `env` (container); a hand-run `terroir serve` honours it |
 | `TERROIR_LISTEN` | the one address a hand-run `serve` or the container listens on: `http://<loopback IP address>:<port>` or `http://localhost:<port>`; any other address (`0.0.0.0`, `*`, `+`) only inside the container: a hand-run `serve` refuses it. A list or a host name is refused | the container image; a hand-run `serve` |
-| `TERROIR_MODE` | `shadow` or `enforce` | `.env`; `mode` in `service.json` |
+| `TERROIR_MODE` | `shadow` or `enforce` | `.env`; `mode` in `service.json`. It does not replace a Project's own mode (`projectModes`) |
 | `TERROIR_PACKS` | packs on for every Project, comma-separated | `.env`; `packs` in `service.json` |
 | `TERROIR_DATA` | the data root of a hand-run `serve` or the container | process environment |
 

@@ -223,6 +223,9 @@ internal static class Doctor
                         Line("secrets", $"ok: the secret store holds {Port(secretCount)}");
                     }
 
+                    Line("enforced", a.EnforcedProjects is { } enforced
+                        ? $"{Port(enforced)} registered Project(s), global mode {a.Mode}"
+                        : "not reported: the service is older than this client");
                     break;
                 case Answer.Other o:
                     Error("service", $"not terroir: {o.What} answers on {client.Where}; the hooks would send it every call");
@@ -690,8 +693,8 @@ internal static class Doctor
 
     private abstract record Answer
     {
-        /// <summary>A terroir service; <c>Secrets</c> is null when it does not report the count (an older version).</summary>
-        public sealed record Terroir(string Version, string Install, string Transport, string Mode, int? Secrets) : Answer;
+        /// <summary>A terroir service; <c>Secrets</c> and <c>EnforcedProjects</c> are null when it does not report the count (an older version).</summary>
+        public sealed record Terroir(string Version, string Install, string Transport, string Mode, int? Secrets, int? EnforcedProjects) : Answer;
 
         public sealed record Other(string What) : Answer;
 
@@ -718,8 +721,8 @@ internal static class Doctor
             string S(string name) => r.ValueKind == JsonValueKind.Object && r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
             if (answer.Status == 200 && S("product") == ProductInfo.Name)
             {
-                int? secrets = r.TryGetProperty("secrets", out var s) && s.ValueKind == JsonValueKind.Number && s.TryGetInt32(out var count) ? count : null;
-                return new Answer.Terroir(S("version"), S("install"), S("transport"), S("mode"), secrets);
+                int? Count(string name) => r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var count) ? count : null;
+                return new Answer.Terroir(S("version"), S("install"), S("transport"), S("mode"), Count("secrets"), Count("enforcedProjects"));
             }
 
             if (S("product") is { Length: > 0 } product)
