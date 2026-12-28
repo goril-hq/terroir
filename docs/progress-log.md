@@ -1665,3 +1665,19 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     beside it: p50 8 ms, p90 23, p99 33, max 344. Gate: pass.
     **Counts now:** 4939 vectors (4862 before); 2208 tests passed, 18 skipped, 0 failed (`Category!=Timing`), and 104
     timing tests passed.
+- **A lift run as root does not wait on a pipe or an endless file it reads** (2026-12-28, branch `fix/control-lift-reads`; the gap
+  recorded by the slice before). No rule changed.
+  - **Fault:** on Linux and macOS root read `control.json` and the kill markers with a plain open in a folder of the
+    service account. A pipe there held the lift for ever, a link to an endless device or a huge file filled its
+    memory.
+  - **Built:** `NoFollow.OpenRead`, used for both by a lift on the service's data root only, and a limit of 16 MB on
+    the state. Windows, the service, a hand-run service and `kill` or `revoke` read as before.
+  - **CI:** on the installed Linux service, under a time limit: a pipe, then a link to `/dev/zero`, as `control.json`
+    stop the lift; as kill markers they are removed by `resume`.
+  - **Not run here:** the new tests need POSIX, so they were not seen to fail first. The macOS constants run in the
+    weekly `e2e-macos` job only, those for Linux arm64 nowhere. No mutation of the new lines was tried: they do not
+    run on Windows.
+  - **Found, not fixed:** a Project's own `project.json` can hold a lift or a kill the same way (known gaps).
+  - **After the review:** the pipe tests let a waiting lift go, so that a regression fails and does not hang the job;
+    two messages say what is wrong and what to do; a lift still reads every marker, however many (known gaps).
+@@COUNTS@@

@@ -900,19 +900,117 @@ public sealed class KillSwitchTests : IDisposable
     public async Task A_lift_as_root_stops_at_a_pipe(bool read)
     {
         KilledWithNoLockNorLog();
-        using (var make = System.Diagnostics.Process.Start("mkfifo", [_store.LogPath]))
-        {
-            make.WaitForExit();
-            Assert.Equal(0, make.ExitCode);
-        }
+        MakePipe(_store.LogPath);
 
         // Open for both, a pipe opens at once and has a reader.
         using var reader = read ? new FileStream(_store.LogPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite) : null;
 
-        await Assert.ThrowsAsync<ControlStateException>(() =>
-            Task.Run(() => new ControlStore(_data.Path, own: (_, _) => { }).Change("resume", null, null, "user", "")).WaitAsync(TimeSpan.FromSeconds(20)));
+        await Assert.ThrowsAsync<ControlStateException>(() => LiftAsRoot(null));
 
         Assert.NotNull(new ControlStore(_data.Path).Read().KillAll);
+    }
+
+    private string? _pipe;
+
+    private void MakePipe(string path)
+    {
+        _pipe = path;
+        using var make = System.Diagnostics.Process.Start("mkfifo", [path]);
+        make.WaitForExit();
+        Assert.Equal(0, make.ExitCode);
+    }
+
+    private async Task<ControlState> LiftAsRoot(string? project)
+    {
+        try
+        {
+            return await Task.Run(() => new ControlStore(_data.Path, own: (_, _) => { }).Change("resume", project, null, "user", "")).WaitAsync(TimeSpan.FromSeconds(20));
+        }
+        finally
+        {
+            // A lift that waits on the pipe is let go: it holds the store's gate, and every later test with it.
+            if (_pipe is not null && File.Exists(_pipe))
+            {
+                using var both = new FileStream(_pipe, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+            }
+        }
+    }
+
+    // What root reads there could be a link (to a device that never ends), a pipe nobody writes to, or a
+    // file made to fill its memory: the lift stops and says which.
+    [PosixTheory]
+    [InlineData("link", "it is a link")]
+    [InlineData("pipe", "it is not a regular file")]
+    [InlineData("big", "it is too big")]
+    public async Task A_lift_as_root_stops_at_a_state_that_is_no_plain_file(string kind, string why)
+    {
+        _store.Change("kill", null, null, "user", "stop");
+        var target = Path.Combine(_data.Path, "outside");
+        File.Move(_store.StatePath, target);
+        var before = File.ReadAllText(target);
+        if (kind == "link")
+        {
+            File.CreateSymbolicLink(_store.StatePath, target);
+        }
+        else if (kind == "pipe")
+        {
+            MakePipe(_store.StatePath);
+        }
+        else
+        {
+            using var big = File.Create(_store.StatePath);
+            big.SetLength(16 * 1024 * 1024 + 1);
+        }
+
+        var stopped = await Assert.ThrowsAsync<ControlStateException>(() => LiftAsRoot(null));
+
+        Assert.Contains($"control.json could not be read ({why}), resume stopped", stopped.Message);
+        Assert.Equal(before, File.ReadAllText(target));
+        Assert.Single(File.ReadAllLines(_store.LogPath));
+    }
+
+    // A marker that is a link or a pipe is one that cannot be read: a lift of one Project leaves the kill
+    // on, a lift of everything removes it, and never what a link names.
+    [PosixTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_lift_as_root_takes_a_link_or_a_pipe_for_an_unreadable_marker(bool pipe)
+    {
+        _store.Change("kill", "sample", null, "user", "stop");
+        var target = Path.Combine(_data.Path, "outside");
+        File.WriteAllText(target, """{"action":"kill","project":"other","set_by":"user","set_at":"2026-12-28T00:00:00Z","reason":"r"}""");
+        var marker = Path.Combine(_data.Path, "control.kill.planted");
+        if (pipe)
+        {
+            MakePipe(marker);
+        }
+        else
+        {
+            File.CreateSymbolicLink(marker, target);
+        }
+
+        var one = await LiftAsRoot("sample");
+        Assert.DoesNotContain("other", one.KillProjects.Keys);
+        Assert.Contains(marker, Directory.GetFiles(_data.Path));
+
+        await LiftAsRoot(null);
+        Assert.DoesNotContain(marker, Directory.GetFiles(_data.Path));
+        Assert.True(File.Exists(target));
+    }
+
+    // It does read the state and the markers: what is not lifted stays.
+    [Fact]
+    public void A_lift_as_root_keeps_what_it_does_not_lift()
+    {
+        _store.Change("kill", "sample", null, "user", "stop");
+        _store.Change("kill", "other", null, "user", "stop");
+        File.WriteAllText(Path.Combine(_data.Path, "control.kill.one"),
+            """{"action":"kill","project":"third","set_by":"user","set_at":"2026-12-28T00:00:00Z","reason":"r"}""");
+
+        var state = new ControlStore(_data.Path, own: (_, _) => { }).Change("resume", "sample", null, "user", "");
+
+        Assert.Equal(["other", "third"], state.KillProjects.Keys.Order());
+        Assert.Equal(["other", "third"], new ControlStore(_data.Path).Read().KillProjects.Keys.Order());
     }
 
     // The lock root takes and the one the service takes (.NET's) are the same lock, both ways.

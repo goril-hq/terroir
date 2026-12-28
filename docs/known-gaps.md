@@ -300,10 +300,15 @@ the global `terroir kill` (read in the code, not run).
   `control-log.jsonl` in a data root the service account owns, and stops at a symbolic link there, but a hard
   link looks like the file itself. A compromised service that can make one to a file of root would get a log
   line added to it. Linux refuses that by default (`fs.protected_hardlinks`); macOS was not checked.
-- A lift can be made to wait, on Linux and macOS (2026-12-28, read in the code, not run): root reads
-  `control.json` and the kill markers with a plain open. A compromised service that puts a pipe there, or a link
-  to a device that never ends, holds `sudo terroir resume` until it is stopped by hand. Nothing is written or
-  shown, and the switch stays on. Follow-up: read them as the lock and the log are opened.
+- A Project's own files can make terroir wait, on Linux and macOS (2026-12-28, read in the code, not run): the
+  `.agentic/project.json` of each registered Project is read with a plain open, by a lift and by the service, which
+  reads them before it applies a `kill` too. A pipe put there by a program run in the Project holds that command, or
+  that request, until a program writes to the pipe or the process is stopped (removing the pipe frees only later
+  calls); a link to a device that never ends fills its memory. The rules refuse a tool call that writes in that folder, not what a
+  program does by itself. Follow-up: read a Project's files without waiting, and a kill that never needs them.
+- A lift reads every kill marker, however many (2026-12-28, read in the code, not run): a compromised service that
+  leaves very many of them makes `sudo terroir resume` slow and large. Not cut at a number: a marker removed unread
+  could be a revocation, lost without a word.
 - The Project of a call (audit SEC-A04, review of 2026-12-19), one follow-up each:
   - `core.commit-forbidden` and `core.commit-message` read the directory of a commit from
     `CommitAnalysis.CommitDirectory` (one plain `-C`, by pattern), not from `GitCall.Directory`
