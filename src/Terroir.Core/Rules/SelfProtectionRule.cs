@@ -573,7 +573,7 @@ public sealed class SelfProtectionRule : IRule
             var local = context.Paths.Resolve(HostPath.Join(dir, name), null);
             try
             {
-                if (local is not null && File.Exists(local) && Ps.Match(File.ReadAllText(local), @"(?i)\bterroir\b"))
+                if (local is not null && File.Exists(local) && Ps.Match(PlainFile.ReadText(local), @"(?i)\bterroir\b"))
                 {
                     return true;
                 }

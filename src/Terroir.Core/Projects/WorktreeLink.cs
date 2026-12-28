@@ -54,7 +54,7 @@ public static class WorktreeLink
                 return null;
             }
 
-            return File.ReadAllText(local);
+            return PlainFile.ReadText(local);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {

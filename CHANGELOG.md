@@ -70,6 +70,11 @@ a version as its release notes, so each release needs its section here before it
   16 MB on any system, is now unreadable at once: an enforcing service refuses the calls there (changes only, for the policy
   files) until it is repaired, and `terroir doctor` says so. A policy file that cannot be read also puts each of
   its rows at the strictest level: a local commit then asks. A `kill` or `resume` of everything no longer reads any Project's file.
+- **A file the rules must check, and that is there but cannot be read, is refused.** A script, a commit's message
+  file or a file `commit_forbidden` lists, when it is a pipe, over 16 MB or held by another program, passed as if
+  there were nothing in it, or on Linux and macOS kept the call waiting. The call is now refused at once and the
+  refusal names the file. A script that cannot be read may also use a revoked integration. Large programs are
+  still told by their first bytes, and git, worktree, compose and claim files are read without waiting too.
 
 - **The refusal of a lift no longer names a control tower that does not exist yet.** It says to run
   `terroir resume` or `terroir restore` in a terminal, elevated on a service install. The templates no

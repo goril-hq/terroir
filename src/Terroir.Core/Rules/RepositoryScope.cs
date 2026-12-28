@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Terroir.Core.Hooks;
+using Terroir.Core.Platform;
 using Terroir.Core.Projects;
 using Terroir.Core.Shell;
 
@@ -372,7 +373,7 @@ public static class RepositoryScope
                 return null;
             }
 
-            return File.Exists(config) ? ParseRemotes(File.ReadAllText(config)) : null;
+            return File.Exists(config) ? ParseRemotes(PlainFile.ReadText(config)) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {

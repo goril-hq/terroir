@@ -1,5 +1,6 @@
 using Terroir.Core.Control;
 using Terroir.Core.Hooks;
+using Terroir.Core.Platform;
 using Terroir.Core.Shell;
 
 namespace Terroir.Core.Rules;
@@ -143,13 +144,18 @@ public sealed class KillSwitchRule(Func<ControlState> control) : IRule, IEnforce
             {
                 try
                 {
-                    if (Ps.Match(File.ReadAllText(local), pattern))
+                    if (Ps.Match(PlainFile.ReadText(local), pattern))
                     {
                         return true;
                     }
                 }
-                catch (IOException)
+                catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
                 {
+                    // Gone since: nothing runs.
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    return true; // there and not read: it may use the integration (fail closed)
                 }
             }
         }

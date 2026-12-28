@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Terroir.Core.Hooks;
+using Terroir.Core.Platform;
 using Terroir.Core.Projects;
 using Terroir.Core.Shell;
 
@@ -632,7 +633,7 @@ internal static class GitRunConfig
                 return null;
             }
 
-            return File.ReadAllText(local);
+            return PlainFile.ReadText(local);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {

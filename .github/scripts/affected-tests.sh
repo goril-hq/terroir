@@ -60,6 +60,8 @@ add() {
 # The test classes of a source file; returns 1 when the map does not know it.
 cover() {
   case "$1" in
+    src/Terroir.Core/Platform/PlainFile.cs | src/Terroir.Core/Platform/NoFollow.cs)
+      add ProjectFileReadsTests RuleFileReadsTests KillSwitchTests DoctorTests ;;
     src/Terroir.Core/Rules/RemoteWritesRule.cs | src/Terroir.Core/Rules/ForgePacks.cs)
       add RemoteWritesVectorTests RefusalAuditTests AnalyzerTimeoutTests PsIndirectionTests HereStringWriteTests ;;
     src/Terroir.Core/Rules/AutonomyRule.cs)

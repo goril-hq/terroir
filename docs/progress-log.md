@@ -1723,3 +1723,13 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   - **Found, not fixed:** the rules read other files the same way (known gaps).
   - **Counts now:** 2232 tests passed, 26 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
     alone (Windows).
+@@COUNTS2@@
+- **A file the rules cannot read is refused, and never waited for** (2026-12-28, branch `fix/rule-file-reads`; the
+  gap recorded by the slice before). Rules changed: remote writes, kill switch, commit message, commit forbidden.
+  - **Fault:** the rules read the files they check with a plain open. On Linux and macOS a pipe kept a thread of the
+    service on each call; on every system, a script, a message or a listed file that gave no text passed.
+  - **Built:** every read of the rules, of a worktree link and of a claim goes through `PlainFile`. What must be
+    checked and cannot be is refused; what only adds detail stays unknown (decision log).
+  - **Tests:** `RuleFileReadsTests`. A vector can hold neither a pipe nor 16 MB, so there is none. The four tests over the
+    limit fail on the code before; the pipe and device tests need POSIX and were not seen to fail first.
+@@COUNTS3@@

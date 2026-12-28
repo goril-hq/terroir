@@ -13,12 +13,22 @@ public static class PlainFile
     /// <summary>Counted as it is read: a device has no length, and a file can grow.</summary>
     public const int MaxBytes = 16 * 1024 * 1024;
 
-    public static string ReadText(string path)
+    public static string ReadText(string path, FileShare share = FileShare.Read)
     {
-        using var file = OperatingSystem.IsWindows()
-            ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)
-            : NoFollow.OpenReadThroughLinks(path);
+        using var file = Open(path, share);
+        return ReadRest(file, []);
+    }
+
+    /// <summary>The file, to read forward only. <paramref name="share"/> is what Windows lets others do meanwhile.</summary>
+    internal static FileStream Open(string path, FileShare share = FileShare.Read) => OperatingSystem.IsWindows()
+        ? new FileStream(path, FileMode.Open, FileAccess.Read, share)
+        : NoFollow.OpenReadThroughLinks(path);
+
+    /// <summary>The text of <paramref name="head"/>, the bytes already read, and of what follows them.</summary>
+    internal static string ReadRest(FileStream file, ReadOnlySpan<byte> head)
+    {
         using var text = new MemoryStream();
+        text.Write(head);
         var chunk = new byte[16 * 1024];
         int n;
         while ((n = file.Read(chunk, 0, chunk.Length)) > 0)

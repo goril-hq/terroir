@@ -1,4 +1,5 @@
 using Terroir.Core.Hooks;
+using Terroir.Core.Platform;
 using Terroir.Core.Projects;
 using Terroir.Core.Shell;
 
@@ -351,8 +352,20 @@ public sealed class CommitForbiddenRule : IRule
                     continue;
                 }
 
+                string text;
+                try
+                {
+                    text = PlainFile.ReadText(local);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    return new RuleVerdict(Id, Decision.Deny,
+                        $"{file} is there and cannot be read (no plain file, over 16 MB, held by another program, or no right to it), so terroir cannot check that this commit may carry it. Repair it and commit again.");
+                }
+
                 var n = 0;
-                foreach (var line in File.ReadLines(local))
+                using var lines = new StringReader(text);
+                while (lines.ReadLine() is { } line)
                 {
                     n++;
                     if (rule.Pattern.Match(line) is { Success: true } m)
