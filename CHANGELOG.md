@@ -57,6 +57,9 @@ a version as its release notes, so each release needs its section here before it
   A `control.lock` or `control-log.jsonl` an older lift left to root stays so: `docs/known-gaps.md`, "Control
   files left to root".
 
+- **The refusal of a lift no longer names a control tower that does not exist yet.** It says to run
+  `terroir resume` or `terroir restore` in a terminal, elevated on a service install. The templates no
+  longer offer chat as an approval channel: a chat message releases no write.
 - **A Bash array assignment that stands alone no longer gets a command refused.** `files+=("$f")`,
   `a[1]=$PWD`, `a[$i]=x` and `a=("$f" "$g")` were refused as "a program held in a variable"; they run no
   program and now pass.
