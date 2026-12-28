@@ -28,7 +28,10 @@ A Project is a folder you work in, with its own configuration. Three steps:
    not depend on the service. Remove any hand-written copy of the same hooks from the Project's
    settings, or each call is sent twice.
 
-The service finds the Project from each call's working directory.
+The service finds the Project from what each call targets: its working directory, each `git -C`
+directory, the file of an edit, and the main checkout when one of them is in a linked worktree. A call
+that can change something is refused when its targets lie in two Projects, or when its Project cannot be told
+(`docs/security-and-autonomy.md`, section 2); in shadow this is only recorded.
 
 ## What the guard does
 
