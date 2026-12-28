@@ -880,8 +880,9 @@ public static class Service
     /// <summary>
     /// Readies a socket path before Kestrel binds it: refuses a path over the OS limit, creates the
     /// folder, deletes a stale socket file (one nobody answers on), and refuses to take over a live one.
-    /// Only a refused connection proves a file stale; any other outcome (access denied, a full accept
-    /// queue, a timeout) cannot tell a live service from a dead one, so the file is left alone.
+    /// Only a refused connection, or a file that is not a socket, proves it stale; any other outcome
+    /// (access denied, a full accept queue, a timeout) cannot tell a live service from a dead one, so
+    /// the file is left alone.
     /// </summary>
     public static void PrepareSocket(string path) => PrepareSocket(path, Probe);
 
@@ -941,13 +942,15 @@ public static class Service
 
     /// <summary>
     /// What a failed connect says about the file. ConnectionRefused is what a socket file with no
-    /// listener gives, and also what a plain file gives (measured on Windows; ECONNREFUSED on Linux
-    /// and macOS). Everything else is Unknown: EACCES (the service's socket, the caller not allowed),
-    /// EAGAIN (a full accept queue), a timeout (a busy service), an invalid argument.
+    /// listener gives, and also what a plain file gives on Windows and Linux. macOS says NotSocket
+    /// (ENOTSOCK) for a plain file, which no service can answer on either. Everything else is Unknown:
+    /// EACCES (the service's socket, the caller not allowed), EAGAIN (a full accept queue), a timeout
+    /// (a busy service), an invalid argument.
     /// </summary>
     internal static SocketProbe Classify(Exception e) => e switch
     {
         SocketException { SocketErrorCode: SocketError.ConnectionRefused } => new SocketProbe(SocketProbeOutcome.Stale, "connection refused"),
+        SocketException { SocketErrorCode: SocketError.NotSocket } => new SocketProbe(SocketProbeOutcome.Stale, "not a socket"),
         SocketException s => new SocketProbe(SocketProbeOutcome.Unknown, $"connect failed: {s.SocketErrorCode}"),
         OperationCanceledException => new SocketProbe(SocketProbeOutcome.Unknown, "no answer within 2 seconds"),
         _ => new SocketProbe(SocketProbeOutcome.Unknown, $"connect failed: {e.GetType().Name}: {e.Message}"),

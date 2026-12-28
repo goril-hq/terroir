@@ -1766,3 +1766,14 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     to wait. The file is now opened again for its lines.
   - **Counts now:** 2261 tests passed, 34 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
     alone (Windows).
+- **The suite on a Mac** (2026-12-28, branch `fix/macos-suite`; its first two runs there, 16 failures each). No rule
+  changed.
+  - **Test folders (15 failures):** the temp folder of macOS is under `/var`, a link to `/private/var`. The product
+    follows links, and answers for no folder reached through one; the tests compared with the path as written. The
+    test folders are now named by their real path (`TestTemp`).
+  - **Socket path (1 failure):** a connect to a plain file fails with ENOTSOCK on macOS, not ECONNREFUSED as the code
+    said, so a stray file at the socket path stopped the service. It is now stale there too, and removed.
+  - **Seen to fail first:** on Windows, with the test folders behind a junction, 12 of the 15 failed on the old code
+    and none on the new. The other three and the socket on a real Mac: only a macOS run can tell.
+  - **Counts now:** 2262 tests passed, 35 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
+    alone (Windows).
