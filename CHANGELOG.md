@@ -83,6 +83,8 @@ a version as its release notes, so each release needs its section here before it
   and macOS a pipe in the repository or among the vectors made the command wait until it was stopped. On every
   system a file held by another program stopped it with a stack trace. The file is now reported as not checked, or not
   run, the others still are, and the command fails (exit 1). A vectors file over 16 MB is not run.
+- **On macOS, a plain file left at the socket path no longer stops the service from starting.** It is removed, as on
+  Windows and Linux; macOS gives it an error of its own, which was read as "cannot tell".
 
 - **The refusal of a lift no longer names a control tower that does not exist yet.** It says to run
   `terroir resume` or `terroir restore` in a terminal, elevated on a service install. The templates no

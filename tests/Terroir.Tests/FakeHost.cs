@@ -34,7 +34,7 @@ internal static class ChildEnvironment
 /// <summary>A temporary directory deleted after the test.</summary>
 internal sealed class TempDir : IDisposable
 {
-    public string Path { get; } = Directory.CreateTempSubdirectory("terroir-test-").FullName;
+    public string Path { get; } = TestTemp.Create("terroir-test-");
 
     public string Write(string relative, string content)
     {

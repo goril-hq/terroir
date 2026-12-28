@@ -302,6 +302,9 @@ the global `terroir kill` (read in the code, not run).
   `control-log.jsonl` in a data root the service account owns, and stops at a symbolic link there, but a hard
   link looks like the file itself. A compromised service that can make one to a file of root would get a log
   line added to it. Linux refuses that by default (`fs.protected_hardlinks`); macOS was not checked.
+- A Project registered through a link reads as one the service cannot list (`/access`, 2026-12-28, seen in the tests
+  on macOS): no folder reached through a link is listed there. On macOS `/tmp`, `/var` and `/etc` are links, so
+  register such a Project by its real path (`/private/tmp/...`).
 - A script or a log of some 16 MB or more can be refused on a busy machine (2026-12-28, seen in a test; as before):
   each regex has 200 ms, and one pass over such a text takes about that. The refusal says that the rule failed.
 - A script that a command only names and the service has no right to read is not judged (2026-12-28, as before); one
