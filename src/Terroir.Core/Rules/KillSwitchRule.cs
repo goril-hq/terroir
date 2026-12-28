@@ -48,13 +48,13 @@ public sealed class KillSwitchRule(Func<ControlState> control) : IRule, IEnforce
         var shell = payload.ToolName == "PowerShell" ? "powershell" : "bash";
         var analyser = new RemoteWriteAnalyzer(path => context.Paths.Resolve(path, payload.Cwd));
 
-        // Lifting is the user's act, in their own terminal or the tower.
+        // Lifting is the user's act, in their own terminal (the tower later, I5).
         if (SelfProtectionRule.Commands(command, LiftCommand) ||
             (Ps.Match(command, ControlFile) && !analyser.IsStrictlyReadOnly(command, shell)) ||
             (payload.ToolName is "Edit" or "Write" or "MultiEdit" && Ps.Match(payload.Input("file_path"), ControlFile)))
         {
             return new RuleVerdict(Id, Decision.Deny,
-                "Lifting the kill switch or restoring an integration is the user's own act: they run terroir resume or terroir restore themselves, or use the tower. A session never does, and never edits the control files.");
+                "Lifting the kill switch or restoring an integration is the user's own act: they run terroir resume or terroir restore themselves, in their own terminal (elevated on a service install). A session never does, and never edits the control files.");
         }
 
         var state = control();

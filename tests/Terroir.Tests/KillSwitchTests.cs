@@ -149,6 +149,16 @@ public sealed class KillSwitchTests : IDisposable
         Assert.Equal(Decision.None, Run("Bash", new() { ["command"] = "terroir kill --reason stop" }).Decision);
     }
 
+    // The reason names the way that exists: a terminal. The control tower is not built (I5).
+    [Fact]
+    public void The_refusal_of_a_lift_sends_the_user_to_a_terminal()
+    {
+        var reason = Run("Bash", new() { ["command"] = "terroir resume" }).Reason;
+
+        Assert.Contains("in their own terminal (elevated on a service install)", reason);
+        Assert.DoesNotContain("tower", reason);
+    }
+
     // The name before v0.4.0: a data root it wrote may still be live, so its control files stay refused...
     [Fact]
     public void The_control_files_of_a_data_root_named_before_the_rename_stay_refused()

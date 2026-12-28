@@ -48,6 +48,9 @@ a version as its release notes, so each release needs its section here before it
   killed: it lifts nothing and corrects the owners. For data kept after an uninstall, run
   `icacls <file> /setowner *S-1-5-32-544`, elevated, on each file the install names.
 
+- **The refusal of a lift no longer names a control tower that does not exist yet.** It says to run
+  `terroir resume` or `terroir restore` in a terminal, elevated on a service install. The templates no
+  longer offer chat as an approval channel: a chat message releases no write.
 - **A Bash array assignment that stands alone no longer gets a command refused.** `files+=("$f")`,
   `a[1]=$PWD`, `a[$i]=x` and `a=("$f" "$g")` were refused as "a program held in a variable"; they run no
   program and now pass.
