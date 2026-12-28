@@ -3,7 +3,7 @@
 # runtime-dependencies image runs it as a non-root user. Images for linux/amd64 and linux/arm64.
 # Base images are pinned by the digest of their multi-platform index; Dependabot keeps the digests
 # current (.github/dependabot.yml).
-FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:2a660309f71c98a08ed4f643fa97af262918c1ceb692121c05b08ad9b5e36e01 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831 AS build
 # Native AOT on Linux needs a C toolchain and zlib.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends clang zlib1g-dev \
@@ -20,7 +20,7 @@ RUN case "${TARGETARCH:-amd64}" in \
     esac \
     && dotnet publish src/Terroir.Cli -c Release -r "$rid" -o /out --disable-build-servers
 
-FROM mcr.microsoft.com/dotnet/runtime-deps:11.0@sha256:68290ec568683f4ad342146591b11bf24204367e47b06cd3dfc5b0f046323613
+FROM mcr.microsoft.com/dotnet/runtime-deps:11.0@sha256:df0ffe61a018c67f82a4e12b9cf7197aa163ec5395e6ed8ecd9d4d6ac3dc3257
 COPY --from=build /out/terroir /usr/local/bin/terroir
 ENV TERROIR_LISTEN=http://0.0.0.0:27613 \
     TERROIR_DATA=/data
