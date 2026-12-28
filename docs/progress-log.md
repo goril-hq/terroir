@@ -1717,6 +1717,9 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
   - **After the review:** an unreadable `autonomy-policy.json` gave a local commit its default, AUTONOMOUS, when the
     restricted list had been read before it changed behind a link: it now gives the strictest level of each row.
     `terroir doctor` and `check-names` read these files the same way, and doctor reports one it cannot read.
+  - **After the first CI run:** on Linux and macOS a .NET read takes a shared lock, and fails while a program holds the
+    file for itself. The new reader took none and could read a half-written policy; a test that was there caught it.
+    It now takes the same lock.
   - **Found, not fixed:** the rules read other files the same way (known gaps).
   - **Counts now:** 2232 tests passed, 26 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
     alone (Windows).

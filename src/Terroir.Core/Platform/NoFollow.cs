@@ -16,8 +16,25 @@ internal static partial class NoFollow
     /// <summary>The file for reading, from its start.</summary>
     public static FileStream OpenRead(string path) => Regular(Handle(path, 0), FileAccess.Read);
 
-    /// <summary>The file for reading, or the one a link there leads to.</summary>
-    public static FileStream OpenReadThroughLinks(string path) => Regular(Handle(path, 0, followLinks: true), FileAccess.Read);
+    /// <summary>
+    /// The file for reading, or the one a link there leads to. As every .NET read, it shares the file and fails
+    /// while a program holds it for itself (<see cref="FileShare.None"/>): it may be half written.
+    /// </summary>
+    public static FileStream OpenReadThroughLinks(string path)
+    {
+        var handle = Handle(path, 0, followLinks: true);
+        const int sharedNoWait = 0x1 | 0x4;
+        if (!Lock(handle, sharedNoWait))
+        {
+            handle.Dispose();
+            throw new IOException("another program holds it", SharingViolation);
+        }
+
+        return Regular(handle, FileAccess.Read);
+    }
+
+    /// <summary>What Windows answers for a file another program holds; used here for the same case.</summary>
+    internal const int SharingViolation = unchecked((int)0x80070020);
 
     /// <summary>
     /// The file for writing, at its end; null when <paramref name="exclusive"/> is asked and another holder has
@@ -33,7 +50,7 @@ internal static partial class NoFollow
         var handle = Handle(path, writeOnly | append);
 
         const int exclusiveNoWait = 0x2 | 0x4;
-        if (exclusive && flock(handle, exclusiveNoWait) != 0 && Marshal.GetLastPInvokeError() == (mac ? 35 : 11))
+        if (exclusive && !Lock(handle, exclusiveNoWait))
         {
             handle.Dispose();
             return null;
@@ -41,6 +58,10 @@ internal static partial class NoFollow
 
         return Regular(handle, FileAccess.Write);
     }
+
+    // False only when another holder has it: a file system without locks is no reason to stop, as for .NET.
+    private static bool Lock(SafeFileHandle handle, int operation) =>
+        flock(handle, operation) == 0 || Marshal.GetLastPInvokeError() != (OperatingSystem.IsMacOS() ? 35 : 11);
 
     private static SafeFileHandle Handle(string path, int access, bool followLinks = false)
     {
