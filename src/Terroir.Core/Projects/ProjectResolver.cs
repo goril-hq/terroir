@@ -3,8 +3,12 @@ using Terroir.Core.Shell;
 
 namespace Terroir.Core.Projects;
 
-/// <summary>The Project a call belongs to, or why it cannot be told (<see cref="ProjectResolver.Resolve"/>).</summary>
-public sealed record ProjectResolution(ProjectContext? Project, string? Problem);
+/// <summary>
+/// The Project a call belongs to, or why it cannot be told (<see cref="ProjectResolver.Look"/>).
+/// <paramref name="Scope"/> is every Project it may belong to, null when that is <paramref name="Project"/>
+/// alone. <paramref name="Failure"/> is what a configuration that cannot be parsed threw.
+/// </summary>
+public sealed record ProjectResolution(ProjectContext? Project, string? Problem, ProjectScope? Scope = null, Exception? Failure = null);
 
 /// <summary>
 /// One place a call names: a normalised host path, or null for a <c>-C</c> directory that cannot be
@@ -17,6 +21,12 @@ public sealed class CallTarget(string? path, bool isCwd, IPathResolver paths)
     public string? Path { get; } = path;
 
     public bool IsCwd { get; } = isCwd;
+
+    /// <summary>
+    /// True for a git call that cannot be read (an alias defined on the line, options in a variable): it may
+    /// hold a <c>-C</c> of its own. It has no path, and counts for the kill switch alone (<see cref="ProjectScope"/>).
+    /// </summary>
+    public bool UnreadCall { get; init; }
 
     /// <summary>The main checkout of the linked worktree holding the path (<see cref="ProjectResolver.MainCheckout"/>), or null.</summary>
     public string? MainCheckout => _main.Value;
@@ -54,20 +64,44 @@ public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string
     // The tools whose input names the file they change.
     private static readonly string[] FileTools = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
 
-    public ProjectResolution Resolve(HookPayload payload) => Resolve(payload, []);
+    public ProjectResolution Resolve(HookPayload payload)
+    {
+        var resolution = Look(payload, []);
+        if (resolution.Failure is { } failure)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
+        }
+
+        return resolution;
+    }
 
     /// <summary>
-    /// The same, adding the call's targets to <paramref name="targets"/> before any Project is looked
-    /// up: when this throws, the caller still knows what the call touches (<see cref="ProjectModes"/>).
+    /// The same without throwing: a target that cannot be looked up gives the resolution its failure (it
+    /// then names no Project), and the others are still looked up. The call's targets are added to
+    /// <paramref name="targets"/>: the caller knows what the call touches (<see cref="ProjectModes"/>).
     /// </summary>
-    public ProjectResolution Resolve(HookPayload payload, ICollection<CallTarget> targets)
+    public ProjectResolution Look(HookPayload payload, ICollection<CallTarget> targets)
     {
-        foreach (var target in Targets(payload))
+        Exception? failure = null;
+        // For the scope: a target in a Project whose id cannot be read, and one that may lie anywhere.
+        var unidentified = false;
+        var anywhere = false;
+        try
         {
-            targets.Add(target);
+            foreach (var target in Targets(payload))
+            {
+                targets.Add(target);
+            }
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            // The targets not read may lie anywhere.
+            failure = e;
+            anywhere = true;
         }
 
         var found = new Dictionary<string, ProjectContext>(StringComparer.OrdinalIgnoreCase);
+        var touched = new Dictionary<string, ProjectContext>(StringComparer.OrdinalIgnoreCase);
         var unconfigured = false;
         var builtAtRunTime = false;
         foreach (var named in targets)
@@ -75,45 +109,120 @@ public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string
             if (named.Path is not { } target)
             {
                 // A -C directory built when the call runs: it may lie under any registered root.
-                builtAtRunTime |= _roots.Length > 0;
+                builtAtRunTime |= _roots.Length > 0 && !named.UnreadCall;
+                anywhere = true;
                 continue;
             }
 
-            // A registered root the service cannot read is not looked up (reading it would fail):
-            // the cwd there is core.project-access's to judge; any other target there is unknown.
-            if (unreadableRoot?.Invoke(target) is not null)
+            ProjectContext? project;
+            string? main;
+            try
             {
-                unconfigured |= !named.IsCwd;
-                continue;
-            }
+                // A registered root the service cannot read is not looked up (reading it would fail):
+                // the cwd there is core.project-access's to judge; any other target there is unknown.
+                if (unreadableRoot?.Invoke(target) is not null)
+                {
+                    unconfigured |= !named.IsCwd;
+                    unidentified = true;
+                    continue;
+                }
 
-            var project = locator.Find(target);
-            // The main checkout of a linked worktree is a target too: the root checks below hold for
-            // it as for the path as written (a worktree outside every root, its checkout inside one).
-            var main = project is null || _roots.Length > 0 ? named.MainCheckout : null;
-            if (main is not null && unreadableRoot?.Invoke(main) is not null)
+                project = locator.Find(target);
+                if (project is not null)
+                {
+                    // Before the checkout is looked at: it may be out of reach.
+                    touched.TryAdd(project.HostRoot, project);
+                }
+
+                // The main checkout of a linked worktree is a target too: the root checks below hold for
+                // it as for the path as written (a worktree outside every root, its checkout inside one).
+                main = project is null || _roots.Length > 0 ? named.MainCheckout : null;
+                if (main is not null && unreadableRoot?.Invoke(main) is not null)
+                {
+                    unconfigured = true;
+                    unidentified = true;
+                    continue;
+                }
+
+                project ??= main is not null ? locator.Find(main) : null;
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
             {
-                unconfigured = true;
+                failure ??= e;
+                unidentified = true;
                 continue;
             }
 
-            project ??= main is not null ? locator.Find(main) : null;
             if (project is not null)
             {
                 found.TryAdd(project.HostRoot, project);
+                touched.TryAdd(project.HostRoot, project);
+                unidentified |= project.Config.Id.Length == 0;
+            }
+
+            // A worktree in the folder of one Project whose checkout is in another touches both. When the
+            // checkout cannot be told (its root is out of reach), the git folder the worktree names lies in it.
+            if ((main ?? (_roots.Length > 0 ? Link(target, paths)?.Folders.GitDir : null)) is { } place)
+            {
+                try
+                {
+                    var other = locator.Find(place);
+                    if (other is not null)
+                    {
+                        touched.TryAdd(other.HostRoot, other);
+                    }
+
+                    unidentified |= InLostRoot(place, other);
+                }
+                catch (Exception e) when (e is not OutOfMemoryException)
+                {
+                    unidentified = true;
+                }
             }
 
             // Under a registered root, the target's Project must be that root's own (at or below it),
             // not one above it that a root without its own project.json would fall back to.
             unconfigured |= NotOwn(target, project) || (main is not null && NotOwn(main, project));
+            unidentified |= InLostRoot(target, project);
+        }
+
+        var scope = touched.Count > 1 || unidentified || anywhere
+            ? new ProjectScope([.. touched.Values], unidentified, anywhere, ReadableIds)
+            : null;
+        if (failure is not null)
+        {
+            return new ProjectResolution(null, null, scope, failure);
         }
 
         if (found.Count > 1)
         {
-            return new ProjectResolution(null, TwoProjects);
+            return new ProjectResolution(null, TwoProjects, scope);
         }
 
-        return new ProjectResolution(found.Values.FirstOrDefault(), unconfigured ? Unconfigured : builtAtRunTime ? DirectoryBuiltAtRunTime : null);
+        return new ProjectResolution(found.Values.FirstOrDefault(), unconfigured ? Unconfigured : builtAtRunTime ? DirectoryBuiltAtRunTime : null, scope);
+    }
+
+    // The ids of the registered Projects that can be read now. A root the service cannot list gives
+    // none, even when its project.json opens: a call there counts as one whose Project has no id.
+    private HashSet<string> ReadableIds()
+    {
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var root in _roots)
+        {
+            try
+            {
+                if (unreadableRoot?.Invoke(root) is null && locator.FindOwn(root)?.Config.Id is { Length: > 0 } id)
+                {
+                    ids.Add(id);
+                }
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                // Not read: no id.
+            }
+        }
+
+        return ids;
     }
 
     // True when the path lies under a registered root and the Project found is not that root's own.
@@ -122,6 +231,11 @@ public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string
         var roots = _roots.Where(r => HostPath.Within(path, r)).ToArray();
         return roots.Length > 0 && (project is null || !roots.Any(r => HostPath.Within(project.HostRoot, r)));
     }
+
+    // True when the most specific registered root holding the path has no Project of its own. Stricter
+    // than NotOwn when roots nest: there, the Project of the outer root answers for the inner one.
+    private bool InLostRoot(string path, ProjectContext? project) =>
+        _roots.Where(r => HostPath.Within(path, r)).MaxBy(r => r.Length) is { } root && (project is null || !HostPath.Within(project.HostRoot, root));
 
     // The call's targets, the working directory first.
     private IEnumerable<CallTarget> Targets(HookPayload payload)
@@ -137,6 +251,11 @@ public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string
             // A call in text no shell runs as such (a string given to perl or python) is not a target.
             foreach (var call in GitCallAnalysis.Calls(payload.Input("command"), shell).Where(c => !c.Foreign))
             {
+                if (call.Unreadable is not null)
+                {
+                    yield return new CallTarget(null, false, paths) { UnreadCall = true };
+                }
+
                 if (call.DirectoryUnreadable)
                 {
                     yield return new CallTarget(null, false, paths);
@@ -193,6 +312,21 @@ public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string
     // The top of the linked worktree holding the path, and its main checkout.
     private static (string Top, string Main)? Linked(string hostPath, IPathResolver paths)
     {
+        if (Link(hostPath, paths) is not var (dir, folders))
+        {
+            return null;
+        }
+
+        var name = folders.CommonDir.TrimEnd('\\', '/');
+        return name.EndsWith(".git", StringComparison.OrdinalIgnoreCase) && name.Length > 4 && name[^5] is '\\' or '/' &&
+               HostPath.Parent(name) is { } main
+            ? (dir, main)
+            : null;
+    }
+
+    // The nearest folder at or above the path whose .git is a file, and the folders that file names.
+    private static (string Top, WorktreeLink.Folders Folders)? Link(string hostPath, IPathResolver paths)
+    {
         string? Resolve(string p) => paths.Resolve(p, null);
         try
         {
@@ -210,12 +344,7 @@ public sealed class ProjectResolver(ProjectLocator locator, IReadOnlyList<string
                     continue;
                 }
 
-                var common = WorktreeLink.Read(dotGit, dir, Resolve)?.CommonDir;
-                var name = common?.TrimEnd('\\', '/');
-                return name is not null && name.EndsWith(".git", StringComparison.OrdinalIgnoreCase) && name.Length > 4 && name[^5] is '\\' or '/' &&
-                       HostPath.Parent(name) is { } main
-                    ? (dir, main)
-                    : null;
+                return WorktreeLink.Read(dotGit, dir, Resolve) is { } folders ? (dir, folders) : null;
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)

@@ -69,9 +69,7 @@ public static class Service
             {
                 // The root's own configuration only: a root without its own project.json does not
                 // take the id of a Project above it.
-                var project = locator.Find(root);
-                var own = project is not null && HostPath.Normalise(root, null) is { } r && HostPath.Within(project.HostRoot, r);
-                found.Add((root, own && project!.Config.Id is { Length: > 0 } id ? id : null, false));
+                found.Add((root, locator.FindOwn(root)?.Config.Id is { Length: > 0 } id ? id : null, false));
             }
             catch (Exception)
             {
@@ -283,19 +281,16 @@ public static class Service
             // closed when enforcing (HTTP 500, the shim exits 2); in shadow mode nothing may block,
             // so the call is judged without its Project. A registered Project the service cannot
             // read is not looked up (that would be a 500): core.project-access judges the call.
-            // The mode is the call's own, from the same targets, which are known even when this throws.
+            // The mode is the call's own, from the same targets, which are known even when this fails.
+            // The kill switch acts in shadow too: it is given every Project the call may belong to.
             var targets = new List<CallTarget>();
-            var resolution = new ProjectResolution(null, null);
-            try
+            var resolution = resolver.Look(payload, targets);
+            if (resolution.Failure is { } failure && modes.Of(targets) != DispatchMode.Shadow)
             {
-                resolution = resolver.Resolve(payload, targets);
-            }
-            catch (Exception) when (modes.Of(targets) == DispatchMode.Shadow)
-            {
-                resolution = new ProjectResolution(null, null);
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
             }
 
-            var context = new HookContext(payload, paths, secretStore, new RuleOptions(), resolution.Project, resolution.Problem);
+            var context = new HookContext(payload, paths, secretStore, new RuleOptions(), resolution.Project, resolution.Problem, resolution.Scope);
             return Results.Text(dispatcher.Answer(context, modes.Of(targets)), "application/json");
         }).WithMetadata(new RouteTier(Tier.Local));
 

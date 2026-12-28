@@ -376,6 +376,13 @@ public sealed class ProjectLocator(IPathResolver paths)
 {
     private readonly ConcurrentDictionary<string, (DateTime Stamp, ProjectConfig Config)> _cache = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// The Project of <paramref name="root"/>'s own configuration: null for a root without one, which does
+    /// not take the Project above it. Throws as <see cref="Find"/> does.
+    /// </summary>
+    public ProjectContext? FindOwn(string root) =>
+        Find(root) is { } project && HostPath.Normalise(root, null) is { } r && HostPath.Within(project.HostRoot, r) ? project : null;
+
     public ProjectContext? Find(string? hostPath)
     {
         if (string.IsNullOrWhiteSpace(hostPath))

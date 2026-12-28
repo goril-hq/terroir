@@ -39,6 +39,107 @@ public sealed class ProjectResolverTests : IDisposable
         "{\"session_id\":\"s\",\"tool_name\":\"" + tool + "\",\"cwd\":" + JsonSerializer.Serialize(cwd) +
         ",\"tool_input\":{" + JsonSerializer.Serialize(field) + ":" + JsonSerializer.Serialize(path) + "}}", "PreToolUse");
 
+    // ---- the Projects a call may belong to (the kill switch reads them) ----
+
+    [Fact]
+    public void A_known_Project_or_none_has_no_scope_of_its_own()
+    {
+        var resolver = Resolver(_root.Host("proj"), _root.Host("other"));
+
+        Assert.Null(resolver.Look(Bash("git status", _root.Host("proj")), []).Scope);
+        Assert.Null(resolver.Look(Bash("git status", _root.Host("elsewhere")), []).Scope);
+    }
+
+    // A root the service cannot list, whose project.json still opens: its id must not be ruled out.
+    [Fact]
+    public void An_unlistable_root_keeps_its_own_id_in_the_scope()
+    {
+        var root = _root.Host("proj");
+        var resolver = new ProjectResolver(new ProjectLocator(_root.Paths), [root, _root.Host("other")], _root.Paths,
+            path => HostPath.Within(HostPath.Normalise(path, null)!, HostPath.Normalise(root, null)!) ? root : null);
+
+        foreach (var cwd in new[] { _root.Host("proj"), _root.Host("wt") })
+        {
+            var scope = resolver.Look(Bash("git status", cwd), []).Scope!;
+            Assert.True(scope.MayBe("example"));
+            Assert.False(scope.MayBe("other"));
+        }
+    }
+
+    // A registered root without its configuration, under a Project of its own: the one above is
+    // touched, and the root's own id is unknown.
+    [Fact]
+    public void A_root_that_lost_its_configuration_under_another_Project_may_be_a_third()
+    {
+        var scope = Resolver(_root.Host("proj"), _root.Host("proj", "inner")).Look(Bash("git status", _root.Host("proj", "inner")), []).Scope!;
+
+        Assert.NotNull(scope.Touched("example"));
+        Assert.True(scope.MayBe("lost"));
+    }
+
+    // The checkout is in a folder no root registers, its configuration broken: its id is unknown.
+    [Fact]
+    public void A_worktree_in_a_Project_whose_checkout_is_in_a_broken_one_has_an_unknown_Project()
+    {
+        _root.Write("proj/.agentic/project.json", "{ broken");
+        _root.Write("other/wt/.git", "gitdir: " + _root.Host("proj", "repos", "example", ".git", "worktrees", "wt") + "\n");
+
+        var r = Resolver(_root.Host("other")).Look(Bash("git status", _root.Host("other", "wt")), []);
+
+        Assert.Null(r.Failure);
+        Assert.Equal("other", r.Project?.Config.Id);
+        Assert.True(r.Scope!.MayBe("example"));
+    }
+
+    // The folder is in a Project that can be read, the checkout in one that cannot be listed.
+    [Fact]
+    public void A_worktree_whose_checkout_cannot_be_listed_still_touches_the_Project_of_its_folder()
+    {
+        _root.Write("other/wt/.git", "gitdir: " + _root.Host("proj", "repos", "example", ".git", "worktrees", "wt") + "\n");
+        var root = HostPath.Normalise(_root.Host("proj"), null)!;
+        var resolver = new ProjectResolver(new ProjectLocator(_root.Paths), [root, _root.Host("other")], _root.Paths,
+            path => HostPath.Within(HostPath.Normalise(path, null)!, root) ? root : null);
+
+        var scope = resolver.Look(Bash("git status", _root.Host("other", "wt")), []).Scope!;
+
+        Assert.NotNull(scope.Touched("other"));
+        Assert.True(scope.MayBe("example"));
+    }
+
+    // Unread git calls widen the scope of the kill switch only: core.project-scope judges as before.
+    [Fact]
+    public void A_git_call_that_cannot_be_read_gives_no_problem()
+    {
+        var r = Resolver(_root.Host("proj")).Look(Bash("git $OPTS push", _root.Host("proj")), []);
+
+        Assert.Null(r.Problem);
+        Assert.Equal("example", r.Project?.Config.Id);
+        Assert.True(r.Scope!.MayBe("other"));
+    }
+
+    // Shadow may block nothing but the kill: an access check that fails is a failure kept, not thrown.
+    [Fact]
+    public void An_access_check_that_fails_does_not_throw()
+    {
+        var resolver = new ProjectResolver(new ProjectLocator(_root.Paths), [_root.Host("proj")], _root.Paths, _ => throw new InvalidOperationException("x"));
+
+        var r = resolver.Look(Bash("git status", _root.Host("proj")), []);
+
+        Assert.IsType<InvalidOperationException>(r.Failure);
+        Assert.True(r.Scope!.MayBe("example"));
+    }
+
+    // Targets that cannot be read to the end: the call may be anywhere, and the failure is kept.
+    [Fact]
+    public void Targets_that_cannot_be_read_may_be_anywhere()
+    {
+        using var passed = Deadline.Start(TimeSpan.Zero);
+        var r = Resolver(_root.Host("proj")).Look(Bash("git -C x status && git push", _root.Host("proj")), []);
+
+        Assert.NotNull(r.Failure);
+        Assert.True(r.Scope!.MayBe("example"));
+    }
+
     [Fact]
     public void Cwd_inside_the_Project_finds_it()
     {
@@ -166,7 +267,7 @@ public sealed class ProjectResolverTests : IDisposable
         Assert.Equal(ProjectResolver.DirectoryBuiltAtRunTime, registered.Problem);
         Assert.Contains("write the directory literally", registered.Problem);
         Assert.DoesNotContain(".agentic/project.json", registered.Problem);
-        Assert.Equal(new ProjectResolution(null, null), none);
+        Assert.Equal((null, null), (none.Project, none.Problem));
     }
 
     [Fact]
@@ -189,7 +290,8 @@ public sealed class ProjectResolverTests : IDisposable
             p => HostPath.Within(HostPath.Normalise(p, null)!, unreadable) ? unreadable : null);
 
         // The cwd there is core.project-access's to judge; another target there is a problem here.
-        Assert.Equal(new ProjectResolution(null, null), resolver.Resolve(Bash("git status", _root.Host("other"))));
+        var here = resolver.Resolve(Bash("git status", _root.Host("other")));
+        Assert.Equal((null, null), (here.Project, here.Problem));
         Assert.NotNull(resolver.Resolve(Tool("Write", "file_path", _root.Host("other", "a.md"), _root.Host("elsewhere"))).Problem);
     }
 
