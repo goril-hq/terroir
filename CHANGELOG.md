@@ -76,6 +76,9 @@ a version as its release notes, so each release needs its section here before it
   is now refused at once and the refusal names the file, which is also refused over 256 MB. A script that cannot
   be read may also use a revoked integration. A log held by its writer still passes, and a program is still told
   by its first bytes. Git, worktree, compose and claim files are read without waiting too.
+- **`terroir doctor` no longer waits on a pipe in place of a `.claude` settings file.** On Linux and macOS a pipe
+  there made the command wait until it was stopped, and a link to a device that never ends filled its memory. Such a file, or
+  one over 16 MB on any system, is now reported as not checked.
 
 - **The refusal of a lift no longer names a control tower that does not exist yet.** It says to run
   `terroir resume` or `terroir restore` in a terminal, elevated on a service install. The templates no

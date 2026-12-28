@@ -1743,3 +1743,12 @@ final run. Hygiene passes; the private-name check finds only the worktree's own 
     map, which shows no `/dev`, so the rule opened nothing. It now runs as a native install does. No code changed.
   - **Counts now:** 2254 tests passed, 30 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
     alone (Windows).
+- **`terroir doctor` does not wait on a settings file** (2026-12-28, branch `fix/doctor-settings-reads`; the gap left
+  by the slice before). No rule changed.
+  - **Fault:** the check for the plugin of the old name read `.claude/settings*.json`, the user's and each registered
+    Project's, with a plain open.
+  - **Built:** the read goes through `PlainFile`. A file it will not read is "not checked", as invalid JSON already was.
+  - **Tests:** three in `DoctorTests`. The length test failed before the change; the pipe, device and link tests need
+    POSIX and were not seen to fail first.
+  - **Counts now:** 2256 tests passed, 32 skipped, 0 failed (`Category!=Timing`), and 104 timing tests passed, run
+    alone (Windows).

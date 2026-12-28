@@ -543,7 +543,8 @@ internal static class Doctor
     }
 
     // Whether a Claude Code settings file enables the old plugin, from any marketplace: false when there
-    // is no file, null when it cannot be read. "enabledPlugins" maps <plugin>@<marketplace> to true.
+    // is no file, null when it cannot be read (a pipe or an endless device too: a session can put one in
+    // a Project, and doctor may run elevated). "enabledPlugins" maps <plugin>@<marketplace> to true.
     private static bool? EnablesLegacyPlugin(string path)
     {
         try
@@ -553,7 +554,7 @@ internal static class Doctor
                 return false;
             }
 
-            using var doc = JsonDocument.Parse(File.ReadAllText(path), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            using var doc = JsonDocument.Parse(PlainFile.ReadText(path), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             return doc.RootElement.ValueKind == JsonValueKind.Object
                 && doc.RootElement.TryGetProperty("enabledPlugins", out var plugins)
                 && plugins.ValueKind == JsonValueKind.Object
