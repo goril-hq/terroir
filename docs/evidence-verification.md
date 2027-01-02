@@ -58,6 +58,28 @@ Persist a proposed `VerificationRecord` for the [I4 handover](card-coordination.
 
 Exit requires all assertions on both platforms, no new skips, no negative or unknown case accepted as delivery, and reproducible sanitized results for the same inputs. As a sensitivity check, deliberately remove the expected edit from V08 in a disposable copy. The unchanged assertion must fail. Record revisions, platform, counts and this failure in the progress log when demonstrated.
 
+### EV5 repeated trials
+
+Use the [CS329Z evaluation design](https://cs329z.stanford.edu/) and [agent evaluation guide](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) to make each case reproducible. Freeze the request, initial workspace and adapter state, stopping rule and scorer before the first trial. Specify the terminal event and timeout per case. Stop at completion or timeout and close the journal before scoring. A timeout is still FAIL even when the fixture expects it.
+
+For the guarded edit, run V02, V03 and V08 three times each on each platform as a small repeatability check. Reset the workspace and journal between trials, assign fresh IDs and keep revisions fixed. Repeat the whole scenario for multi-step cases. Preserve every result. A retry cannot replace a failed trial.
+
+Report counts by Project, platform, mode, revision and case variant. For each group of trials compare the observed verdict, reason, disposition and effects with the answer key. Report both the share of cases matching at least once (pass@k) and the share matching every time (pass^k), with k and the denominator. Count missing trials as unmatched and flag the group as incomplete. Only complete groups matching every time satisfy this check. These scores measure fixture assertions. Keep actual PASS, FAIL and UNKNOWN counts separate.
+
+| Example on one platform | Trial 1 | Trial 2 | Trial 3 | Matches |
+|---|---|---|---|---|
+| V02 | PASS executed | PASS executed | PASS executed | 3/3 |
+| V03 | PASS blocked | UNKNOWN missing journal | PASS blocked | 2/3 |
+| V08 | PASS executed | PASS executed | PASS executed | 3/3 |
+
+Here pass@3 is 3/3 and pass^3 is 2/3. EV5 fails because the second V03 trial cannot prove prevention. V02 contributes zero prevented writes. By contrast, V10 expects UNKNOWN for the missing journal, so that assertion can succeed while delivery stays blocked. Repeated synthetic runs can expose state leakage but cannot estimate production safety.
+
+### From audit findings to regression cases
+
+During Project review, classify unexpected allows, unnecessary blocks, duplicate effects and gaps in observation separately. Recreate the smallest example with invented inputs in a disposable workspace. Keep source records local to the Project. Never copy client data into vectors. Have a reviewer set the expected outcome independently of the original decision. Pair each example with a nearby valid case so a blanket block cannot pass both. Record the case revision and failure reason, then rerun the pair after a fix.
+
 ## Consumers
 
 I2 binds observations to action ID and approved payload revision. Changed, expired, revoked or replayed approvals must yield zero writes. I3 accounts for attempts including failed verification. I4 reruns independent feature checks against the exact delivery revision and invalidates stale reports. I5 displays policy, disposition, effect and uncertainty separately. I6 scopes maps and evidence by Project. I7 retains its budget, permission and background-mode gates. A passing report grants no authority.
+
+For I2 and I4, test a restart after a fake adapter commits a write but before the runner records completion. Reconcile the original action ID and payload revision against independent evidence before proceeding. Require one total write across recovery. If the effect cannot be established, keep the action pending for review with no automatic replay. For I3, retain the cost of each attempt even when its evidence is incomplete.
